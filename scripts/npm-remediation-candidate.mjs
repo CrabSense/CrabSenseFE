@@ -6,7 +6,7 @@ import {summarizeAudit} from "./npm-audit-report.mjs";
 const dir="candidate-output";
 mkdirSync(dir,{recursive:true});
 const npm=process.platform==="win32"?"npm.cmd":"npm";
-const env={...process.env,npm_config_registry:"https://registry.npmjs.org/"};
+const env={...process.env,npm_config_registry:"https://registry.npmjs.org/",npm_config_force:"false",npm_config_legacy_peer_deps:"false",npm_config_strict_peer_deps:"true",npm_config_engine_strict:"true"};
 function run(args,accepted=[0]){
   const result=spawnSync(npm,args,{env,encoding:"utf8",timeout:180000,maxBuffer:32*1024*1024});
   if(result.error||result.signal||!accepted.includes(result.status)){
@@ -18,6 +18,9 @@ function run(args,accepted=[0]){
 const read=p=>JSON.parse(readFileSync(p,"utf8"));
 const sha=p=>createHash("sha256").update(readFileSync(p)).digest("hex");
 const oldManifest=read("package.json"),oldLock=read("package-lock.json"),baseSha=sha("package-lock.json");
+const baselineVite=oldLock.packages["node_modules/vite"]?.version;
+if(typeof baselineVite!=="string"||!/^\d+\.\d+\.\d+$/.test(baselineVite))throw new Error("Invalid baseline Vite version");
+const baselineViteMajor=baselineVite.split(".")[0];
 // Keep the CSS provider: shadcn/tailwind.css is an actual build dependency.
 // Resolve within major 4; do not accept force, legacy-peer-deps, or unrelated direct upgrades.
 const registry=run(["view","shadcn@^4.23.1","version","--json"]);
@@ -38,8 +41,9 @@ for(const field of ["dependencies","devDependencies"]){
 }
 if(manifest.dependencies.shadcn!==shadcn||lock.packages["node_modules/shadcn"]?.version!==shadcn)
   throw new Error("Candidate did not retain exact shadcn version");
-if(!lock.packages["node_modules/vite"]?.version.startsWith("5."))throw new Error("Unexpected Vite major change");
-const evidence={baseLockSha256:baseSha,candidateLockSha256:sha("package-lock.json"),shadcn,reports:{}};
+const candidateVite=lock.packages["node_modules/vite"]?.version;
+if(typeof candidateVite!=="string"||!/^\d+\.\d+\.\d+$/.test(candidateVite)||candidateVite.split(".")[0]!==baselineViteMajor)throw new Error("Unexpected Vite major change");
+const evidence={baselineVite,candidateVite,baseLockSha256:baseSha,candidateLockSha256:sha("package-lock.json"),shadcn,reports:{}};
 for(const [scope,flags] of [["full",["--include=dev"]],["omit-dev",["--omit=dev"]]]){
   const audit=run(["audit","--json",...flags],[0,1]);
   writeFileSync(dir+"/"+scope+".json",audit.stdout);
