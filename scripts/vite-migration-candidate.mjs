@@ -18,16 +18,20 @@ function run(args,accepted=[0]){
 const read=p=>JSON.parse(readFileSync(p,"utf8"));
 const sha=p=>createHash("sha256").update(readFileSync(p)).digest("hex");
 const oldManifest=read("package.json"),oldLock=read("package-lock.json"),baseSha=sha("package-lock.json");
-// Explicit major migration, isolated from the already verified shadcn patch.
-// The audit recommendation at FE main 123e5a5 was Vite 8.4.0.
-const vite="8.4.0";
-if(!oldLock.packages["node_modules/vite"]?.version.startsWith("5."))throw new Error("Unexpected baseline Vite version");
+// Original migration from Vite 5; main has already adopted Vite 8.
+// On Vite 8 revalidate the exact reviewed version, never downgrade or silently migrate again.
+const baselineVite=oldLock.packages["node_modules/vite"]?.version;
+const baselinePlugin=oldLock.packages["node_modules/@vitejs/plugin-react"]?.version;
+if(typeof baselineVite!=="string"||!/^([58])\.\d+\.\d+$/.test(baselineVite))throw new Error("Unexpected baseline Vite version");
+const migrated=baselineVite.startsWith("8.");
+const vite=migrated?baselineVite:"8.4.0";
+if(migrated&&(oldManifest.devDependencies.vite!==vite||oldManifest.devDependencies["@vitejs/plugin-react"]!==baselinePlugin||!/^5\.\d+\.\d+$/.test(baselinePlugin??"")))throw new Error("Expected exact reviewed Vite 8 and React plugin 5 baseline");
 // Major 6.3.0 failed strict resolution: optional Rolldown Babel peers selected
 // Babel 8 against the existing Babel 7 tree. Try stable major 5 without relaxing peers.
 const registryVersions=JSON.parse(run(["view","@vitejs/plugin-react@^5","version","--json"]).stdout);
 const stable=(Array.isArray(registryVersions)?registryVersions:[registryVersions]).filter(v=>typeof v==="string"&&/^5\.\d+\.\d+$/.test(v));
 stable.sort((a,b)=>{const x=a.split(".").map(Number),y=b.split(".").map(Number);return x[1]-y[1]||x[2]-y[2]});
-const plugin=stable.at(-1);
+const plugin=migrated?baselinePlugin:stable.at(-1);
 if(!plugin)throw new Error("No stable React plugin 5 candidate");
 const pluginMeta=JSON.parse(run(["view","@vitejs/plugin-react@"+plugin,"version","peerDependencies","engines","--json"]).stdout);
 if(pluginMeta.version!==plugin)throw new Error("React plugin registry version mismatch");
@@ -48,7 +52,7 @@ if(JSON.stringify(normalize(manifest))!==JSON.stringify(normalize(expected)))thr
 for(const [name,version] of [["vite",vite],["@vitejs/plugin-react",plugin]]){
   if(lock.packages["node_modules/"+name]?.version!==version)throw new Error("Resolved version mismatch: "+name);
 }
-const evidence={baseLockSha256:baseSha,candidateLockSha256:sha("package-lock.json"),vite,reactPlugin:plugin,metadata,reports:{}};
+const evidence={mode:migrated?"revalidate-vite8":"migrate-vite5-to-vite8",baselineVite,baseLockSha256:baseSha,candidateLockSha256:sha("package-lock.json"),vite,reactPlugin:plugin,metadata,reports:{}};
 for(const [scope,flags] of [["full",["--include=dev"]],["omit-dev",["--omit=dev"]]]){
   const audit=run(["audit","--json",...flags],[0,1]);
   writeFileSync(dir+"/"+scope+".json",audit.stdout);

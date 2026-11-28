@@ -71,6 +71,7 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: dist
+          retention-days: 1
 
   # Main deployments must pass the same real browser contract used on pull requests.
   browser:
