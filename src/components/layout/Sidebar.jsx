@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
   ClipboardList,
   FlaskConical,
+  Grid3x3,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,13 @@ const MAIN_NAV_ITEMS = [
     to: "/farm-management",
     labelKey: "nav.farmManagement",
     icon: Boxes,
+  },
+  // 2026-11-30 00:25 (+07): Quản trị viên trại xếp hộp vào ô khung ray.
+  {
+    to: "/rail-setup",
+    labelKey: "nav.railSetup",
+    icon: Grid3x3,
+    adminOnly: true,
   },
   {
     to: "/farm-users",

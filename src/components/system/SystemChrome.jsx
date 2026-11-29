@@ -1,13 +1,14 @@
 import PropTypes from "prop-types";
 import { useLocation } from "react-router-dom";
-import { Activity, Cpu, Cctv, Brain, HardDrive, Rocket, Shield, ScrollText, RefreshCw, AlertCircle, Inbox } from "lucide-react";
+import { Activity, Cpu, Cctv, MoveHorizontal, Brain, HardDrive, Rocket, Shield, ScrollText, RefreshCw, AlertCircle, Inbox } from "lucide-react";
 import "./system-desktop.css";
 
 const pageIcons = { "/system": Activity, "/system/devices": Cpu, "/system/devices/cameras": Cctv, "/system/devices/sensors": Activity, "/system/devices/controllers": Cpu, "/system/device-monitoring": Activity, "/system/backup": HardDrive, "/system/cameras": Cctv, "/system/ai": Brain, "/system/storage": HardDrive, "/system/deployment": Rocket, "/system/security": Shield, "/system/logs": ScrollText };
 
 export function SystemPageHeader({ title, description, actions }) {
   const { pathname } = useLocation();
-  const Icon = pageIcons[pathname] || Activity;
+  // 2026-11-30 00:25 (+07): màn khung ray (kể cả chi tiết) dùng một biểu tượng.
+  const Icon = pathname.startsWith("/system/rails") ? MoveHorizontal : pageIcons[pathname] || Activity;
   return (
     <header className="system-page-header">
       <div className="system-page-identity">

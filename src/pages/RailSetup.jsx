@@ -1,0 +1,268 @@
+// 2026-11-30 00:25 (+07): M06 Quản trị viên trại đặt kích thước giá và xếp hộp vào ô của khung ray.
+// 2026-11-30 00:47 (+07): chọn khu bằng bộ chọn khu trên đầu trang; danh sách hộp đổi sang nút chọn.
+import { useCallback, useMemo, useState } from "react";
+import PropTypes from "prop-types";
+import { RefreshCw } from "lucide-react";
+import PageReveal from "../components/ui/PageReveal";
+import useSelectedArea from "../hooks/useSelectedArea";
+import farmManagementService from "../services/farmManagementService";
+import railService from "../services/railService";
+import useRailData, { useRailAction } from "../components/rails/useRailData";
+import { ActionMessage, ConfirmModal, Field, Pill, RailModal, SlotGrid } from "../components/rails/RailUi";
+import { cellName, buildGrid, MAX_COLUMNS, MAX_TIERS, stopInfo } from "../components/rails/railModel";
+
+const card = "rounded-2xl border border-[#24382a] bg-[#0d1510] p-5";
+const range = max => Array.from({ length: max }, (_, index) => index + 1);
+
+function Card({ title, children }) {
+  return (
+    <section className={card}>
+      {title && <h2 className="mb-4 text-base font-bold text-[#f4f7f4]">{title}</h2>}
+      <div className="rail-stack">{children}</div>
+    </section>
+  );
+}
+Card.propTypes = { title: PropTypes.string, children: PropTypes.node };
+
+function Waiting({ state }) {
+  if (state.loading) return <p role="status" className="rail-note">Đang tải dữ liệu...</p>;
+  return (
+    <div className="rail-stack">
+      <ActionMessage error={state.error} />
+      <div><button type="button" className="rail-button" onClick={state.reload}>Thử lại</button></div>
+    </div>
+  );
+}
+Waiting.propTypes = { state: PropTypes.object.isRequired };
+
+function AssignModal({ rail, cell, boxes, onClose, onDone }) {
+  const [search, setSearch] = useState("");
+  const [boxId, setBoxId] = useState("");
+  const { busy, run, error } = useRailAction();
+  const text = search.trim().toLocaleLowerCase("vi");
+  const matches = boxes.filter(box => !text || (box.code + " " + (box.rowName || "")).toLocaleLowerCase("vi").includes(text));
+  const chosen = matches.some(box => box.id === boxId) ? boxId : "";
+  // Ô chọn nhiều dòng của trình duyệt tự tô dòng đầu dù chưa chọn, nên dùng nút chọn.
+  const submit = async event => {
+    event.preventDefault();
+    if (!chosen) return;
+    if (await run(() => railService.assignSlot(rail.id, chosen, cell.tier, cell.column))) onDone("Đã xếp hộp vào " + cellName(cell.tier, cell.column) + ".");
+    else onDone("");
+  };
+  return (
+    <RailModal title={"Xếp hộp vào " + cellName(cell.tier, cell.column)} theme="dark" busy={busy} onClose={onClose}>
+      <form onSubmit={submit} className="rail-stack">
+        <Field label="Tìm theo mã hộp hoặc dãy"><input type="search" value={search} onChange={e => setSearch(e.target.value)} /></Field>
+        <fieldset className="rail-options">
+          <legend>Hộp chưa nằm trên khung nào ({matches.length})</legend>
+          {matches.map(box => (
+            <label key={box.id} className="rail-option">
+              <input type="radio" name="rail-box" value={box.id} checked={chosen === box.id} onChange={() => setBoxId(box.id)} />
+              <span>{box.code}{box.rowName ? " · " + box.rowName : ""}</span>
+            </label>
+          ))}
+          {boxes.length > 0 && matches.length === 0 && <p className="rail-note">Không có hộp khớp từ khóa.</p>}
+        </fieldset>
+        {boxes.length === 0 && <p className="rail-note">Mọi hộp của khu đã được xếp. Thêm hộp ở trang Quản lý trại.</p>}
+        <ActionMessage error={error} />
+        <div className="rail-actions rail-actions-end">
+          <button type="button" className="rail-button" onClick={onClose} disabled={busy}>Đóng</button>
+          <button type="submit" className="rail-button rail-button-primary" disabled={busy || !chosen}>{busy ? "Đang lưu..." : "Xếp hộp"}</button>
+        </div>
+      </form>
+    </RailModal>
+  );
+}
+AssignModal.propTypes = {
+  rail: PropTypes.object.isRequired, cell: PropTypes.object.isRequired, boxes: PropTypes.array.isRequired,
+  onClose: PropTypes.func.isRequired, onDone: PropTypes.func.isRequired,
+};
+
+function SlotModal({ rail, slot, slots, onClose, onDone }) {
+  const [target, setTarget] = useState("");
+  const [removing, setRemoving] = useState(false);
+  const { busy, run, error } = useRailAction();
+  const empty = buildGrid(rail.tiers, rail.columns, slots).flat().filter(cell => !cell.slot);
+  const act = async (task, notice) => {
+    const ok = await run(task);
+    onDone(ok ? notice : "", ok);
+  };
+  if (removing) {
+    return (
+      <ConfirmModal title={"Gỡ hộp " + slot.boxCode + " khỏi ô?"} theme="dark" confirmLabel="Gỡ hộp" danger busy={busy} error={error}
+        onClose={() => setRemoving(false)} onConfirm={() => act(() => railService.removeSlot(rail.id, slot.boxId), "Đã gỡ hộp " + slot.boxCode + ".")}>
+        Khung sẽ không chụp hộp này nữa và yêu cầu chụp đang chờ của hộp bị hủy. Điểm dừng đã lưu bị xóa.
+      </ConfirmModal>
+    );
+  }
+  return (
+    <RailModal title={"Hộp " + slot.boxCode} theme="dark" busy={busy} onClose={onClose}>
+      <div className="rail-actions">
+        <span className="rail-note">{cellName(slot.tier, slot.column)}</span>
+        <Pill tone={slot.enabled ? "ok" : "neutral"}>{slot.enabled ? "Đang bật" : "Đang tắt"}</Pill>
+        <Pill tone={stopInfo(slot.stopStatus).tone}>Điểm dừng: {stopInfo(slot.stopStatus).label.toLowerCase()}</Pill>
+        {slot.paused && <Pill tone="warn">Tạm dừng chụp: {slot.pauseReason}</Pill>}
+      </div>
+      <form className="rail-form" onSubmit={event => {
+        event.preventDefault();
+        if (!target) return;
+        const [tier, column] = target.split(":").map(Number);
+        act(() => railService.moveSlot(rail.id, slot.boxId, tier, column), "Đã chuyển hộp " + slot.boxCode + " sang " + cellName(tier, column) + ".");
+      }}>
+        <Field label="Chuyển sang ô trống">
+          <select value={target} onChange={e => setTarget(e.target.value)} disabled={!empty.length}>
+            <option value="">{empty.length ? "Chọn ô" : "Không còn ô trống"}</option>
+            {empty.map(cell => <option key={cell.key} value={cell.key}>{cellName(cell.tier, cell.column)}</option>)}
+          </select>
+        </Field>
+        <button type="submit" className="rail-button" disabled={busy || !target}>Chuyển ô</button>
+      </form>
+      <p className="rail-note">Chuyển ô thì Quản trị hệ thống phải kiểm tra lại điểm dừng.</p>
+      <ActionMessage error={error} />
+      <div className="rail-actions rail-actions-end">
+        <button type="button" className="rail-button rail-button-danger" disabled={busy} onClick={() => setRemoving(true)}>Gỡ khỏi ô</button>
+        <button type="button" className="rail-button rail-button-primary" disabled={busy}
+          onClick={() => act(() => railService.setSlotEnabled(rail.id, slot.boxId, !slot.enabled), "Đã " + (slot.enabled ? "tắt" : "bật") + " hộp " + slot.boxCode + ".")}>
+          {slot.enabled ? "Tắt hộp" : "Bật hộp"}
+        </button>
+      </div>
+    </RailModal>
+  );
+}
+SlotModal.propTypes = {
+  rail: PropTypes.object.isRequired, slot: PropTypes.object.isRequired, slots: PropTypes.array.isRequired,
+  onClose: PropTypes.func.isRequired, onDone: PropTypes.func.isRequired,
+};
+
+function LayoutForm({ rail, onSaved }) {
+  const [tiers, setTiers] = useState(rail.tiers);
+  const [columns, setColumns] = useState(rail.columns);
+  const [confirm, setConfirm] = useState(false);
+  const { busy, run, error, notice, clear } = useRailAction();
+  const changed = tiers !== rail.tiers || columns !== rail.columns;
+  return (
+    <Card title="Kích thước giá">
+      <form className="rail-form" onSubmit={event => { event.preventDefault(); if (changed) { clear(); setConfirm(true); } }}>
+        <Field label="Số tầng">
+          <select value={tiers} onChange={e => { clear(); setTiers(Number(e.target.value)); }}>{range(MAX_TIERS).map(n => <option key={n} value={n}>{n}</option>)}</select>
+        </Field>
+        <Field label="Số cột">
+          <select value={columns} onChange={e => { clear(); setColumns(Number(e.target.value)); }}>{range(MAX_COLUMNS).map(n => <option key={n} value={n}>{n}</option>)}</select>
+        </Field>
+        <button type="submit" className="rail-button rail-button-primary" disabled={busy || !changed}>Lưu kích thước</button>
+      </form>
+      <ActionMessage error={confirm ? "" : error} notice={notice} />
+      {confirm && (
+        <ConfirmModal title="Đổi kích thước giá?" theme="dark" confirmLabel="Lưu kích thước" busy={busy} error={error} onClose={() => setConfirm(false)}
+          onConfirm={async () => {
+            if (await run(() => railService.setLayout(rail.id, tiers, columns), "Đã lưu kích thước giá.")) { setConfirm(false); onSaved(); }
+          }}>
+          Giá mới {tiers} tầng × {columns} cột. Quản trị hệ thống phải kiểm tra lại mọi điểm dừng.
+        </ConfirmModal>
+      )}
+    </Card>
+  );
+}
+LayoutForm.propTypes = { rail: PropTypes.object.isRequired, onSaved: PropTypes.func.isRequired };
+
+function RailBoard({ areaId, rail, areaRails, reloadRails }) {
+  const load = useCallback(async signal => {
+    const [boxes, ...slotLists] = await Promise.all([
+      farmManagementService.getBoxes({ farmingAreaId: areaId }),
+      ...areaRails.map(item => railService.slots(item.id, signal)),
+    ]);
+    return { boxes, slotsByRail: new Map(areaRails.map((item, index) => [item.id, slotLists[index]])) };
+  }, [areaId, areaRails]);
+  const state = useRailData(load);
+  const [cell, setCell] = useState(null);
+  const [notice, setNotice] = useState("");
+
+  if (!state.data) return <Card><Waiting state={state} /></Card>;
+  const slots = state.data.slotsByRail.get(rail.id) || [];
+  const used = new Set([...state.data.slotsByRail.values()].flat().map(slot => slot.boxId));
+  const free = state.data.boxes.filter(box => !used.has(box.id));
+  const slot = cell && slots.find(item => item.tier === cell.tier && item.column === cell.column);
+  const done = (message, close = Boolean(message)) => {
+    if (close) setCell(null);
+    setNotice(message);
+    state.reload();
+  };
+
+  return (
+    <Card title="Ô và hộp">
+      <div className="rail-actions">
+        <Pill tone="ok">Đã xếp {slots.length} hộp</Pill>
+        <Pill>Ô trống {rail.tiers * rail.columns - slots.length}</Pill>
+        <Pill>Hộp chưa xếp trong khu {free.length}</Pill>
+        <button type="button" className="rail-button" onClick={() => { setNotice(""); state.reload(); reloadRails(); }}><RefreshCw size={15} aria-hidden="true" />Làm mới</button>
+      </div>
+      <ActionMessage error={state.error} notice={notice} />
+      <SlotGrid tiers={rail.tiers} columns={rail.columns} slots={slots} onSelect={selected => { setNotice(""); setCell(selected); }}
+        renderCell={item => {
+          if (!item.slot) return { title: "+ Xếp hộp", lines: ["Ô trống"], label: cellName(item.tier, item.column) + ", ô trống, bấm để xếp hộp" };
+          const stop = stopInfo(item.slot.stopStatus);
+          const status = !item.slot.enabled ? "Đang tắt" : item.slot.paused ? "Tạm dừng chụp" : "Đang bật";
+          return {
+            title: item.slot.boxCode,
+            tone: !item.slot.enabled ? "neutral" : item.slot.paused || item.slot.stopStatus !== "valid" ? "warn" : "ok",
+            lines: [status, item.slot.stopStatus === "valid" ? null : stop.label],
+            label: cellName(item.tier, item.column) + ", hộp " + item.slot.boxCode + ", " + status,
+          };
+        }} />
+      <p className="rail-note">Mỗi ô một hộp, mỗi hộp chỉ nằm ở một ô của một khung. Bấm ô để xếp, chuyển, bật tắt hoặc gỡ hộp.</p>
+      {cell && !slot && <AssignModal rail={rail} cell={cell} boxes={free} onClose={() => setCell(null)} onDone={done} />}
+      {cell && slot && <SlotModal key={slot.boxId} rail={rail} slot={slot} slots={slots} onClose={() => setCell(null)} onDone={done} />}
+    </Card>
+  );
+}
+RailBoard.propTypes = {
+  areaId: PropTypes.string.isRequired, rail: PropTypes.object.isRequired,
+  areaRails: PropTypes.array.isRequired, reloadRails: PropTypes.func.isRequired,
+};
+
+const NO_RAILS = [];
+
+export default function RailSetup() {
+  // Khu được chọn ở đầu trang; chưa chọn khu nào thì liệt kê khung của mọi khu.
+  const { areas, selectedAreaId, areasLoading, areasError } = useSelectedArea();
+  const layouts = useRailData(railService.layouts);
+  const [railId, setRailId] = useState("");
+
+  const rails = layouts.data || NO_RAILS;
+  const choices = selectedAreaId ? rails.filter(item => item.farmingAreaId === selectedAreaId) : rails;
+  const rail = choices.find(item => item.id === railId) || choices[0];
+  const areaId = rail?.farmingAreaId || "";
+  const areaRails = useMemo(() => rails.filter(item => item.farmingAreaId === areaId), [rails, areaId]);
+  const areaName = id => areas.find(area => area.id === id)?.name || "Khu chưa rõ";
+
+  return (
+    <div className="rail-dark mx-auto flex w-full max-w-[1600px] flex-col gap-5">
+      <PageReveal>
+        <header>
+          <h1 className="text-[30px] font-bold tracking-tight text-[#f4f7f4]">Xếp hộp vào khung ray</h1>
+          <p className="mt-1 text-sm text-[#8c9a90]">Đặt số tầng, số cột của giá và cho biết hộp nào nằm ở ô nào để khung camera dừng đúng hộp.</p>
+        </header>
+      </PageReveal>
+      <Card>
+        {layouts.data && !areasLoading ? (
+          <div className="rail-form">
+            <Field label="Khung ray" hint="Chọn khu nuôi ở thanh trên cùng.">
+              <select value={rail?.id || ""} onChange={e => setRailId(e.target.value)} disabled={!choices.length}>
+                {!choices.length && <option value="">Khu này chưa có khung</option>}
+                {choices.map(item => <option key={item.id} value={item.id}>{item.code} · {areaName(item.farmingAreaId)}</option>)}
+              </select>
+            </Field>
+          </div>
+        ) : <Waiting state={layouts} />}
+        <ActionMessage error={areasError} />
+        {layouts.data && !areasLoading && !rail && <p className="rail-note">Chưa có khung ray ở khu đang chọn. Quản trị hệ thống đăng ký khung trước, sau đó quay lại đây để xếp hộp.</p>}
+      </Card>
+      {rail && (
+        <>
+          <LayoutForm key={"size-" + rail.id} rail={rail} onSaved={layouts.reload} />
+          <RailBoard key={"board-" + rail.id} areaId={areaId} rail={rail} areaRails={areaRails} reloadRails={layouts.reload} />
+        </>
+      )}
+    </div>
+  );
+}

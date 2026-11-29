@@ -11,7 +11,8 @@ export default function OverviewLayout() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const currentPage = SYSTEM_ADMIN_ITEMS.find(item => item.to === pathname);
+  // 2026-11-30 00:25 (+07): trang con của mục có nested dùng tiêu đề của mục đó.
+  const currentPage = SYSTEM_ADMIN_ITEMS.find(item => item.to === pathname || (item.nested && pathname.startsWith(item.to + "/")));
   const user = authService.getStoredUser();
   const [open, setOpen] = useState(false);
   const inDeviceGroup = pathname === "/system/devices" || pathname.startsWith("/system/devices/");
@@ -52,7 +53,7 @@ export default function OverviewLayout() {
         <nav aria-label={t("nav.mainNavigation")} className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
           {SYSTEM_ADMIN_GROUPS.map(group => <section key={group.labelKey} className="mb-4 last:mb-0">
             <h2 className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-[#64818b]">{t(group.labelKey)}</h2>
-            {group.items.filter(item => !item.child).map(({to,labelKey,icon:Icon}) => {
+            {group.items.filter(item => !item.child).map(({to,labelKey,icon:Icon,nested}) => {
               if (to === "/system/devices") return (
                 <div key={to}>
                   <button type="button" aria-expanded={devicesExpanded} aria-controls="system-device-submenu" onClick={() => setDevicesExpanded(value => !value)} className={`flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[#147e75] ${inDeviceGroup ? "bg-[#e4f5ed] text-[#13796e]" : "text-[#244b60] hover:bg-[#e6f4ee]"}`}>
@@ -65,7 +66,7 @@ export default function OverviewLayout() {
                   </div>
                 </div>
               );
-              return <NavLink key={to} to={to} end onClick={() => setOpen(false)} className={({isActive}) => `flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-[12px] font-semibold no-underline transition-colors ${isActive ? "bg-gradient-to-r from-[#147a8f] to-[#2e9b5f] text-white shadow-sm" : "text-[#244b60] hover:bg-[#e6f4ee]"}`}><Icon size={17} aria-hidden="true" className="shrink-0"/><span className="min-w-0 flex-1">{t(labelKey)}</span></NavLink>;
+              return <NavLink key={to} to={to} end={!nested} onClick={() => setOpen(false)} className={({isActive}) => `flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-[12px] font-semibold no-underline transition-colors ${isActive ? "bg-gradient-to-r from-[#147a8f] to-[#2e9b5f] text-white shadow-sm" : "text-[#244b60] hover:bg-[#e6f4ee]"}`}><Icon size={17} aria-hidden="true" className="shrink-0"/><span className="min-w-0 flex-1">{t(labelKey)}</span></NavLink>;
             })}
           </section>)}
         </nav>

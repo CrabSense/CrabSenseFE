@@ -30,6 +30,9 @@ export const translations = {
       manageCameras: "Camera Management",
       manageSensors: "Sensor Management",
       manageControllers: "Controller Management",
+      // 2026-11-30 00:25 (+07): mục khung ray camera.
+      railManagement: "Camera Rail",
+      railSetup: "Rail Box Layout",
       deviceMonitoring: "Device Monitoring",
       waterBenchTechnical: "WaterBench Diagnostics",
       aiManager: "AI Service Manager",
@@ -781,6 +784,9 @@ export const translations = {
       manageCameras: "Quản lý Camera",
       manageSensors: "Quản lý Sensor",
       manageControllers: "Quản lý Controller",
+      // 2026-11-30 00:25 (+07): mục khung ray camera.
+      railManagement: "Khung ray camera",
+      railSetup: "Xếp hộp khung ray",
       deviceMonitoring: "Giám sát thiết bị",
       waterBenchTechnical: "Kỹ thuật WaterBench",
       aiManager: "Quản lý dịch vụ AI",

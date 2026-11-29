@@ -1,4 +1,4 @@
-import { Gauge, Cpu, Cctv, Radio, Activity, Brain, CalendarClock, HardDrive, DatabaseBackup, Shield, Rocket, ScrollText } from "lucide-react";
+import { Gauge, Cpu, Cctv, MoveHorizontal, Radio, Activity, Brain, CalendarClock, HardDrive, DatabaseBackup, Shield, Rocket, ScrollText } from "lucide-react";
 
 export const SYSTEM_ADMIN_GROUPS = [
   { labelKey: "nav.systemOverviewGroup", items: [
@@ -11,6 +11,8 @@ export const SYSTEM_ADMIN_GROUPS = [
     { to: "/system/devices/cameras", labelKey: "nav.manageCameras", icon: Cctv, child: true },
     { to: "/system/device-monitoring", labelKey: "nav.deviceMonitoring", icon: Activity },
     { to: "/system/water-bench", labelKey: "nav.waterBenchTechnical", icon: Activity, child: true },
+    // 2026-11-30 00:25 (+07): khung ray camera. nested: trang con (chi tiết khung) vẫn sáng mục này.
+    { to: "/system/rails", labelKey: "nav.railManagement", icon: MoveHorizontal, nested: true },
   ] },
   { labelKey: "nav.systemAiGroup", items: [
     { to: "/system/cameras", labelKey: "nav.recordingSchedule", icon: CalendarClock },

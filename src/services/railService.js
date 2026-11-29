@@ -1,0 +1,88 @@
+// 2026-11-30 00:21 (+07): gọi API khung ray camera cho Quản trị hệ thống và Quản trị viên trại.
+import fetchAPI from "./api";
+import { railErrorMessage } from "../components/rails/railModel";
+
+const id = value => encodeURIComponent(value);
+
+async function request(path, { method = "GET", body, params, signal, context } = {}) {
+  const query = new URLSearchParams();
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== "" && value != null) query.set(key, String(value));
+  });
+  try {
+    const response = await fetchAPI(path + (query.size ? "?" + query : ""), {
+      method,
+      signal,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return response?.data ?? null;
+  } catch (error) {
+    const wrapped = new Error(railErrorMessage(error?.message, context, error?.status));
+    wrapped.status = error?.status;
+    throw wrapped;
+  }
+}
+
+async function list(path, options) {
+  const data = await request(path, options);
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.items)) return data.items;
+  throw new Error("Máy chủ trả dữ liệu không đúng định dạng.");
+}
+
+const rail = railId => "/rails/" + id(railId);
+
+const railService = {
+  // Danh sách và đăng ký
+  list: signal => list("/rails", { signal }),
+  layouts: signal => list("/rails/layouts", { signal }),
+  status: (railId, signal) => request(rail(railId) + "/status", { signal }),
+  slots: (railId, signal) => list(rail(railId) + "/slots", { signal }),
+  register: body => request("/rails", { method: "POST", body }),
+  update: (railId, body) => request(rail(railId), { method: "PUT", body }),
+  remove: railId => request(rail(railId), { method: "DELETE" }),
+
+  // Dữ liệu cho biểu mẫu của Quản trị hệ thống
+  systemAreas: signal => list("/system/device-monitoring/areas", { signal }),
+  devices: signal => list("/devices", { signal }),
+  kiosks: (areaId, signal) => list("/kiosks", { params: { farmingAreaId: areaId }, signal }),
+  rows: (areaId, signal) => list("/rails/rows", { params: { farmingAreaId: areaId }, signal }),
+
+  // Điều khiển
+  home: railId => request(rail(railId) + "/home", { method: "POST" }),
+  jog: (railId, axis, distanceMm) => request(rail(railId) + "/jog", { method: "POST", body: { axis, distanceMm } }),
+  cancel: railId => request(rail(railId) + "/cancel", { method: "POST", context: "cancel" }),
+  resume: railId => request(rail(railId) + "/resume", { method: "POST" }),
+
+  // Lịch chụp
+  schedules: (railId, signal) => list(rail(railId) + "/schedules", { signal }),
+  addSchedule: (railId, body) => request(rail(railId) + "/schedules", { method: "POST", body }),
+  updateSchedule: (railId, scheduleId, body) =>
+    request(rail(railId) + "/schedules/" + id(scheduleId), { method: "PUT", body }),
+  deleteSchedule: (railId, scheduleId) =>
+    request(rail(railId) + "/schedules/" + id(scheduleId), { method: "DELETE" }),
+
+  // Hiệu chuẩn và cài đặt chụp
+  setLimits: (railId, maxX, maxZ) => request(rail(railId) + "/calibration", { method: "PUT", body: { maxX, maxZ } }),
+  saveStop: (railId, boxId, x, z) =>
+    request(rail(railId) + "/stops/" + id(boxId), { method: "PUT", body: { x, z }, context: "stop" }),
+  interpolate: railId => request(rail(railId) + "/stops/interpolate", { method: "POST", context: "interpolate" }),
+  saveCaptureSettings: (railId, body) => request(rail(railId) + "/capture-settings", { method: "PUT", body }),
+
+  // Lịch sử
+  runs: (railId, filter, signal) => list(rail(railId) + "/runs", { params: filter, signal }),
+
+  // Xếp hộp vào ô (Quản trị viên trại)
+  setLayout: (railId, tiers, columns) =>
+    request(rail(railId) + "/layout", { method: "PUT", body: { tiers, columns }, context: "layout" }),
+  assignSlot: (railId, boxId, tier, column) =>
+    request(rail(railId) + "/slots", { method: "PUT", body: { boxId, tier, column }, context: "slot" }),
+  moveSlot: (railId, boxId, tier, column) =>
+    request(rail(railId) + "/slots/" + id(boxId), { method: "PUT", body: { tier, column }, context: "slot" }),
+  setSlotEnabled: (railId, boxId, enabled) =>
+    request(rail(railId) + "/slots/" + id(boxId) + "/enabled", { method: "PUT", body: { enabled }, context: "slot" }),
+  removeSlot: (railId, boxId) =>
+    request(rail(railId) + "/slots/" + id(boxId), { method: "DELETE", context: "remove" }),
+};
+
+export default railService;
