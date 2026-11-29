@@ -9,6 +9,7 @@ import {
   SystemState,
 } from "../../components/system/SystemChrome";
 import { formatBytes, formatWhen } from "./deviceModel";
+import { backupSchedulePayload, backupSlots, BACKUP_FREQUENCIES } from "./backupScheduleModel";
 
 function StorageBackup() {
   const [backups, setBackups] = useState([]);
@@ -44,7 +45,10 @@ function StorageBackup() {
     const labels = ["backup", "schedule"];
     results.forEach((result, index) => {
       if (result.status === "fulfilled") assign[index](result.value);
-      else messages.push(result.reason?.message || `Không tải được ${labels[index]}.`);
+      else {
+        assign[index](index === 0 ? [] : null);
+        messages.push(result.reason?.message || `Không tải được ${labels[index]}.`);
+      }
     });
     setError(messages.join(" "));
     setLoading(false);
@@ -141,12 +145,7 @@ function StorageBackup() {
                   setBusy(true);
                   setActionError("");
                   try {
-                    await systemAdminService.saveBackupSchedule({
-                      enabled: Boolean(schedule.enabled),
-                      frequency: schedule.frequency,
-                      backupTime: schedule.backupTime,
-                      retentionDays: Number(schedule.retentionDays) || 30,
-                    });
+                    await systemAdminService.saveBackupSchedule(backupSchedulePayload(schedule));
                     await load();
                   } catch (scheduleError) {
                     setActionError(scheduleError?.message || "Không lưu được lịch backup.");
@@ -164,16 +163,23 @@ function StorageBackup() {
                   Enabled
                 </label>
                 <label className="text-xs text-[#526f79]">
-                  Frequency
-                  <input
-                    value={schedule.frequency || ""}
+                  Tần suất
+                  <select
+                    value={BACKUP_FREQUENCIES.includes(schedule.frequency) ? schedule.frequency : ""}
                     onChange={(event) => setSchedule({ ...schedule, frequency: event.target.value })}
                     className="mt-1 h-10 w-full rounded-xl border border-[#dcebe8] bg-[#f7fbfa] px-3 text-sm"
-                  />
+                  >
+                    <option value="" disabled>Chọn tần suất</option>
+                    <option value="Daily">Hằng ngày</option>
+                    <option value="Weekly">Hằng tuần (thứ Hai)</option>
+                    <option value="Every6Hours">Mỗi 6 giờ</option>
+                  </select>
                 </label>
                 <label className="text-xs text-[#526f79]">
-                  Time
+                  Giờ bắt đầu
                   <input
+                    type="time"
+                    required
                     value={schedule.backupTime || ""}
                     onChange={(event) => setSchedule({ ...schedule, backupTime: event.target.value })}
                     className="mt-1 h-10 w-full rounded-xl border border-[#dcebe8] bg-[#f7fbfa] px-3 text-sm"
@@ -183,11 +189,23 @@ function StorageBackup() {
                   Retention days
                   <input
                     type="number"
-                    value={schedule.retentionDays ?? 30}
+                    min={1}
+                    max={3650}
+                    step={1}
+                    required
+                    value={schedule.retentionDays ?? ""}
                     onChange={(event) => setSchedule({ ...schedule, retentionDays: event.target.value })}
                     className="mt-1 h-10 w-full rounded-xl border border-[#dcebe8] bg-[#f7fbfa] px-3 text-sm"
                   />
                 </label>
+                <div className="md:col-span-4 space-y-1 text-xs text-[#526f79]">
+                  <p>Khung giờ dự kiến: {backupSlots(schedule.frequency, schedule.backupTime).join(", ") || "Chưa hợp lệ"}</p>
+                  <p>{schedule.frequency === "Weekly" ? "Thứ Hai hằng tuần. " : ""}Theo múi giờ Farm:TimeZone của Backend (mặc định Asia/Ho_Chi_Minh).</p>
+                  <p>Lịch {schedule.enabled ? "được chọn bật" : "được chọn tắt"}; chỉ áp dụng sau khi lưu thành công.</p>
+                  <p>Lần chạy gần nhất: {schedule.lastResult || "Chưa có"} · {schedule.lastCompletedAtUtc ? formatWhen(schedule.lastCompletedAtUtc) : "—"}</p>
+                  <p>File gần nhất: {schedule.lastBackupFile || "—"}</p>
+                  <p>Giữ nguyên backup cũ: tự động xóa đang tạm ngừng, chưa nghiệm thu offsite.</p>
+                </div>
                 <button type="submit" disabled={busy} className="h-10 rounded-xl bg-[#147e75] text-sm font-bold text-white">
                   Lưu lịch
                 </button>
