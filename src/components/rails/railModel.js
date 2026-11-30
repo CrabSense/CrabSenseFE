@@ -64,6 +64,8 @@ export function railState(rail) {
   if (rail.error) return { key: "error", label: "Đang lỗi", tone: "bad" };
   if (!rail.online) return { key: "offline", label: "Mất kết nối", tone: "neutral" };
   if (rail.currentKind) return { key: "busy", label: "Đang chạy", tone: "busy" };
+  // 2026-11-30 22:58 (+07): đang chỉnh tay thì báo riêng, vì nút điều khiển bị khóa.
+  if (rail.motorsReleased) return { key: "manual", label: "Đang chỉnh tay", tone: "warn" };
   if (!rail.homed) return { key: "unhomed", label: "Chưa về gốc", tone: "warn" };
   return { key: "ready", label: "Sẵn sàng", tone: "ok" };
 }
@@ -72,6 +74,8 @@ export const JOB_LABELS = {
   home: "Về gốc",
   setzero: "Đặt gốc",
   manual: "Dịch khung",
+  release: "Nhả động cơ",
+  hold: "Khóa động cơ",
   immediate: "Chụp theo yêu cầu",
   scheduled: "Chụp theo lịch",
 };
@@ -99,6 +103,26 @@ export const STOP_STATUS = {
 export const stopInfo = status => STOP_STATUS[status] || STOP_STATUS.missing;
 
 export const cellName = (tier, column) => "Tầng " + (tier + 1) + " · Cột " + (column + 1);
+
+// 2026-11-30 23:04 (+07): cua trong hộp và danh sách hộp theo thứ tự chụp.
+/** Ảnh chụp chỉ gắn với một con cua khi hộp có đúng một con. */
+export function crabText(slot) {
+  const codes = slot?.crabCodes;
+  if (!codes) return "—";
+  if (codes.length === 0) return "Chưa có cua";
+  return codes.length === 1 ? codes[0] : codes.length + " con: " + codes.join(", ");
+}
+
+/** Xếp theo tầng rồi cột như máy chủ; hộp tắt, tạm dừng hoặc chưa có điểm dừng thì không có lượt. */
+export function slotList(slots = []) {
+  let next = 0;
+  return [...slots].sort((a, b) => a.tier - b.tier || a.column - b.column).map(slot => {
+    const status = !slot.enabled ? { label: "Đang tắt", tone: "neutral" }
+      : slot.paused ? { label: "Tạm dừng", tone: "warn" } : { label: "Đang bật", tone: "ok" };
+    const joins = slot.enabled && !slot.paused && slot.stopStatus === "valid";
+    return { slot, status, order: joins ? ++next : 0 };
+  });
+}
 
 export function buildGrid(tiers, columns, slots = []) {
   const byCell = new Map(slots.map(slot => [slot.tier + ":" + slot.column, slot]));
@@ -163,9 +187,9 @@ export function checkJog(distance) {
     ? "" : "Quãng đi khác 0 và không quá " + MAX_JOG_MM + " mm.";
 }
 
-export function checkCaptureSettings({ speedMmPerSec, settleMs, retries }) {
+export function checkCaptureSettings({ speedPercent, settleMs, retries }) {
   const whole = (value, min, max) => Number.isInteger(number(value)) && number(value) >= min && number(value) <= max;
-  if (!whole(speedMmPerSec, 1, 200)) return "Tốc độ là số nguyên từ 1 đến 200 mm/s.";
+  if (!whole(speedPercent, 1, 100)) return "Tốc độ từ 1 đến 100 %.";
   if (!whole(settleMs, 0, 5000)) return "Thời gian chờ ổn định là số nguyên từ 0 đến 5000 ms.";
   if (!whole(retries, 0, MAX_RETRIES)) return "Số lần thử lại từ 0 đến " + MAX_RETRIES + ".";
   return "";
@@ -190,22 +214,12 @@ export function padMoves(corner, step) {
   };
 }
 
-/** Tốc độ jog trên panel điều khiển: 1–100 mm/s. */
-export function checkJogSpeed(speed) {
-  const value = number(speed);
-  return Number.isInteger(value) && value >= 1 && value <= 100
-    ? "" : "Tốc độ là số nguyên từ 1 đến 100 mm/s.";
-}
-
-// 2026-11-30 22:15 (+07): mạch phát tối đa 8000 xung/giây, trục Z 200 xung/mm nên chỉ đạt 40 mm/s.
-export const Z_MAX_SPEED = 40;
-
-/** Ghi chú khi tốc độ đặt cao hơn tốc độ trục Z chạy được; rỗng nếu không cần. */
-export function speedNote(speed) {
-  const value = number(speed);
-  return value > Z_MAX_SPEED
-    ? "Trục X chạy theo " + value + " mm/s, trục Z chỉ chạy tối đa khoảng " + Z_MAX_SPEED + " mm/s (vít me bước 8 mm)."
-    : "";
+// 2026-11-30 22:58 (+07): tốc độ tính theo phần trăm. 100 % = 8000 xung/giây trên mỗi trục;
+// với dây đai GT2 (40 xung/mm) và vít me bước 8 mm (200 xung/mm) là khoảng 200 và 40 mm/s.
+export const speedMm = percent => ({ x: percent * 2, z: Math.round(percent * 4) / 10 });
+export function speedText(percent) {
+  const speed = speedMm(percent);
+  return "Trục ngang khoảng " + formatMm(speed.x) + " mm/s, trục đứng khoảng " + formatMm(speed.z) + " mm/s.";
 }
 
 export const ZONE_CORNERS = [
@@ -225,5 +239,13 @@ export function zoneFromCorners(corners) {
 /** Lý do không bấm được các nút điều khiển; chuỗi rỗng là bấm được. */
 export function jogBlockReason(rail) {
   if (!rail) return "Chưa có trạng thái khung.";
-  return rail.currentKind ? "Khung đang chạy: " + jobLabel(rail.currentKind).toLowerCase() + "." : "";
+  if (rail.currentKind) return "Khung đang chạy: " + jobLabel(rail.currentKind).toLowerCase() + ".";
+  return rail.motorsReleased ? "Đang chỉnh tay. Bấm Khóa động cơ để điều khiển bằng nút." : "";
+}
+
+/** Chế độ động cơ theo tin mới nhất mạch báo về. Mất kết nối thì không khẳng định đang giữ lực. */
+export function motorMode(rail) {
+  if (rail.motorsReleased) return { key: "released", label: "Chỉnh tay: động cơ đã nhả", tone: "warn" };
+  if (!rail.online) return { key: "unknown", label: "Chưa rõ chế độ (mất kết nối)", tone: "neutral" };
+  return { key: "held", label: "Động cơ đang giữ lực", tone: "ok" };
 }

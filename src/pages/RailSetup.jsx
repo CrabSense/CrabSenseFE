@@ -1,5 +1,6 @@
 // 2026-11-30 00:25 (+07): M06 Quản trị viên trại đặt kích thước giá và xếp hộp vào ô của khung ray.
 // 2026-11-30 00:47 (+07): chọn khu bằng bộ chọn khu trên đầu trang; danh sách hộp đổi sang nút chọn.
+// 2026-11-30 23:04 (+07): hiện cua trong từng hộp và bảng hộp đã xếp.
 import { useCallback, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { RefreshCw } from "lucide-react";
@@ -9,7 +10,8 @@ import farmManagementService from "../services/farmManagementService";
 import railService from "../services/railService";
 import useRailData, { useRailAction } from "../components/rails/useRailData";
 import { ActionMessage, ConfirmModal, Field, Pill, RailModal, SlotGrid } from "../components/rails/RailUi";
-import { cellName, buildGrid, MAX_COLUMNS, MAX_TIERS, stopInfo } from "../components/rails/railModel";
+import SlotList from "../components/rails/SlotList";
+import { cellName, buildGrid, crabText, MAX_COLUMNS, MAX_TIERS, stopInfo } from "../components/rails/railModel";
 
 const card = "rounded-2xl border border-[#24382a] bg-[#0d1510] p-5";
 const range = max => Array.from({ length: max }, (_, index) => index + 1);
@@ -98,7 +100,7 @@ function SlotModal({ rail, slot, slots, onClose, onDone }) {
   return (
     <RailModal title={"Hộp " + slot.boxCode} theme="dark" busy={busy} onClose={onClose}>
       <div className="rail-actions">
-        <span className="rail-note">{cellName(slot.tier, slot.column)}</span>
+        <span className="rail-note">{cellName(slot.tier, slot.column)} · Cua: {crabText(slot)}</span>
         <Pill tone={slot.enabled ? "ok" : "neutral"}>{slot.enabled ? "Đang bật" : "Đang tắt"}</Pill>
         <Pill tone={stopInfo(slot.stopStatus).tone}>Điểm dừng: {stopInfo(slot.stopStatus).label.toLowerCase()}</Pill>
         {slot.paused && <Pill tone="warn">Tạm dừng chụp: {slot.pauseReason}</Pill>}
@@ -205,11 +207,13 @@ function RailBoard({ areaId, rail, areaRails, reloadRails }) {
           return {
             title: item.slot.boxCode,
             tone: !item.slot.enabled ? "neutral" : item.slot.paused || item.slot.stopStatus !== "valid" ? "warn" : "ok",
-            lines: [status, item.slot.stopStatus === "valid" ? null : stop.label],
+            lines: [crabText(item.slot), status, item.slot.stopStatus === "valid" ? null : stop.label],
             label: cellName(item.tier, item.column) + ", hộp " + item.slot.boxCode + ", " + status,
           };
         }} />
       <p className="rail-note">Mỗi ô một hộp, mỗi hộp chỉ nằm ở một ô của một khung. Bấm ô để xếp, chuyển, bật tắt hoặc gỡ hộp.</p>
+      <h3 className="text-sm font-bold text-[#f4f7f4]">Hộp đã xếp trên khung {rail.code}</h3>
+      <SlotList slots={slots} onSelect={item => { setNotice(""); setCell({ tier: item.tier, column: item.column }); }} />
       {cell && !slot && <AssignModal rail={rail} cell={cell} boxes={free} onClose={() => setCell(null)} onDone={done} />}
       {cell && slot && <SlotModal key={slot.boxId} rail={rail} slot={slot} slots={slots} onClose={() => setCell(null)} onDone={done} />}
     </Card>

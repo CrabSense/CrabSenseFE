@@ -55,6 +55,29 @@
 .rail-pad-left { grid-area:left; }
 .rail-pad-right { grid-area:right; }
 .rail-pad-down { grid-area:down; }
+/* 2026-11-30 22:58 (+07): thanh kéo tốc độ và khung chế độ động cơ. */
+.rail-motor { display:flex; flex-direction:column; gap:8px; background:var(--rail-soft); border-radius:var(--rail-radius); padding:10px 12px; }
+.rail-speed { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.rail-speed-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; font-size:12px; font-weight:600; color:var(--rail-muted); }
+.rail-speed-head output { font-size:22px; font-weight:700; color:var(--rail-accent); font-variant-numeric:tabular-nums; }
+.rail-speed input[type="range"] { -webkit-appearance:none; appearance:none; width:100%; height:28px; margin:0; background:transparent; cursor:pointer; touch-action:pan-y; }
+.rail-speed input[type="range"]::-webkit-slider-runnable-track { height:8px; border-radius:999px; background:linear-gradient(to right, var(--rail-primary) var(--rail-speed-fill), var(--rail-border) var(--rail-speed-fill)); }
+.rail-speed input[type="range"]::-webkit-slider-thumb { -webkit-appearance:none; width:22px; height:22px; margin-top:-7px; border-radius:50%; border:3px solid var(--rail-primary); background:var(--rail-surface); box-shadow:0 1px 4px rgba(0,0,0,.25); }
+.rail-speed input[type="range"]::-moz-range-track { height:8px; border-radius:999px; background:var(--rail-border); }
+.rail-speed input[type="range"]::-moz-range-progress { height:8px; border-radius:999px; background:var(--rail-primary); }
+.rail-speed input[type="range"]::-moz-range-thumb { width:16px; height:16px; border-radius:50%; border:3px solid var(--rail-primary); background:var(--rail-surface); }
+.rail-speed input[type="range"]:focus-visible { outline:2px solid var(--rail-primary); outline-offset:2px; border-radius:999px; }
+.rail-speed-scale { display:flex; justify-content:space-between; font-size:11px; color:var(--rail-muted); }
+/* 2026-11-30 23:04 (+07): hình camera và bảng hộp đã xếp. */
+.rail-camera { margin:0; display:flex; flex-direction:column; gap:4px; }
+.rail-camera img { width:100%; max-height:420px; object-fit:contain; background:#000; border-radius:var(--rail-radius); }
+.rail-camera.is-old img { opacity:.55; }
+.rail-camera figcaption { font-size:12px; color:var(--rail-muted); }
+.rail-table { width:100%; min-width:620px; border-collapse:collapse; font-size:13px; color:var(--rail-text); }
+.rail-table th { text-align:left; font-size:11.5px; font-weight:650; color:var(--rail-muted); padding:6px 10px; border-bottom:1px solid var(--rail-border); }
+.rail-table td { padding:8px 10px; border-bottom:1px solid var(--rail-border); vertical-align:middle; }
+.rail-table tr.is-selected td { background:var(--rail-ok-bg); }
+.rail-link { border:0; background:transparent; padding:2px 0; color:var(--rail-accent); font-weight:700; text-decoration:underline; cursor:pointer; }
 .rail-corners { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
 .rail-corners li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; background:var(--rail-soft); border-radius:var(--rail-radius); padding:8px 12px; font-size:13px; color:var(--rail-text); min-width:0; }
 @media (max-width:1100px) { .rail-split { grid-template-columns:minmax(0,1fr); } }

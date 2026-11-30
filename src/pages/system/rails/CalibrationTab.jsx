@@ -2,13 +2,16 @@
 // 2026-11-30 00:51 (+07): ghi rõ khi chưa đặt giới hạn.
 // 2026-11-30 17:11 (+07): đặt vùng an toàn bằng cách lưu 4 góc; khung điều khiển đưa lên trên cùng.
 // 2026-11-30 17:17 (+07): bỏ khung điều khiển bị lặp.
+// 2026-11-30 23:04 (+07): hiện cua trong từng hộp và bảng hộp đã xếp.
 import { useState } from "react";
 import { Panel } from "../../../components/system/SystemChrome";
 import railService from "../../../services/railService";
 import { useRailAction } from "../../../components/rails/useRailData";
 import { ActionMessage, ConfirmModal, Field, Pill, SlotGrid } from "../../../components/rails/RailUi";
+import SlotList from "../../../components/rails/SlotList";
 import {
-  cellName, checkLimits, checkStop, cornerCells, cornersReady, formatMm, stopInfo, STOP_STATUS, ZONE_CORNERS, zoneFromCorners,
+  cellName, checkLimits, checkStop, cornerCells, cornersReady, crabText, formatMm, stopInfo, STOP_STATUS, ZONE_CORNERS,
+  zoneFromCorners,
 } from "../../../components/rails/railModel";
 import MovePanel from "./MovePanel";
 import { tabProps } from "./railProps";
@@ -96,7 +99,7 @@ export default function CalibrationTab({ rail, slots, reload }) {
                 const info = stopInfo(cell.slot.stopStatus);
                 return {
                   title: cell.slot.boxCode, tone: info.tone, selected: cell.slot.boxId === selected,
-                  lines: [info.label, cell.slot.stopX == null ? null : formatMm(cell.slot.stopX) + " · " + formatMm(cell.slot.stopZ), corner],
+                  lines: [crabText(cell.slot), info.label, cell.slot.stopX == null ? null : formatMm(cell.slot.stopX) + " · " + formatMm(cell.slot.stopZ), corner],
                   label: cellName(cell.tier, cell.column) + ", hộp " + cell.slot.boxCode + ", " + info.label,
                 };
               }} />
@@ -110,7 +113,7 @@ export default function CalibrationTab({ rail, slots, reload }) {
         <Panel title={slot ? "Điểm dừng hộp " + slot.boxCode : "Sửa điểm dừng"}>
           {!slot ? <p className="rail-note">Chọn một hộp trong lưới để nhập hoặc lấy điểm dừng.</p> : (
             <form onSubmit={saveStop} className="rail-stack">
-              <p className="rail-note">{cellName(slot.tier, slot.column)} · <Pill tone={stopInfo(slot.stopStatus).tone}>{stopInfo(slot.stopStatus).label}</Pill></p>
+              <p className="rail-note">{cellName(slot.tier, slot.column)} · Cua: {crabText(slot)} · <Pill tone={stopInfo(slot.stopStatus).tone}>{stopInfo(slot.stopStatus).label}</Pill></p>
               <div className="rail-form">
                 <Field label="X (mm)"><input type="number" step="0.01" value={stop.x} onChange={e => setStop({ ...stop, x: e.target.value })} /></Field>
                 <Field label="Z (mm)"><input type="number" step="0.01" value={stop.z} onChange={e => setStop({ ...stop, z: e.target.value })} /></Field>
@@ -127,6 +130,10 @@ export default function CalibrationTab({ rail, slots, reload }) {
           )}
         </Panel>
       </div>
+
+      <Panel title={"Hộp đã xếp trên khung (" + slots.length + ")"}>
+        <SlotList slots={slots} selected={selected} onSelect={item => select({ slot: item })} />
+      </Panel>
 
       {confirm === "limits" && (
         <ConfirmModal title="Lưu giới hạn mới?" confirmLabel="Lưu giới hạn" busy={limitAction.busy} error={limitAction.error}

@@ -2,8 +2,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildGrid, checkCaptureSettings, checkJog, checkJogSpeed, checkLimits, checkStop, cornerCells, cornersReady,
-  daysText, minuteToTime, railErrorMessage, railState, speedNote, timeToMinute, jobLabel, padMoves, zoneFromCorners,
+  buildGrid, checkCaptureSettings, checkJog, checkLimits, checkStop, cornerCells, cornersReady,
+  daysText, minuteToTime, railErrorMessage, railState, speedMm, speedText, timeToMinute, jobLabel, padMoves, zoneFromCorners,
+  jogBlockReason, motorMode, crabText, slotList,
 } from "../src/components/rails/railModel.js";
 
 test("schedule time and weekdays", () => {
@@ -28,10 +29,12 @@ test("limits, stops, jog and capture settings follow the server rules", () => {
   assert.notEqual(checkJog(0), "");
   assert.notEqual(checkJog(2001), "");
   assert.equal(checkJog(-2000), "");
-  const settings = { speedMmPerSec: "200", settleMs: "0", retries: "2" };
+  const settings = { speedPercent: 100, settleMs: "0", retries: "2" };
   assert.equal(checkCaptureSettings(settings), "");
   assert.notEqual(checkCaptureSettings({ ...settings, retries: "3" }), "");
-  assert.notEqual(checkCaptureSettings({ ...settings, speedMmPerSec: "1.5" }), "");
+  assert.notEqual(checkCaptureSettings({ ...settings, speedPercent: 101 }), "");
+  assert.notEqual(checkCaptureSettings({ ...settings, speedPercent: 0 }), "");
+  assert.notEqual(checkCaptureSettings({ ...settings, speedPercent: 1.5 }), "");
   assert.notEqual(checkCaptureSettings({ ...settings, settleMs: "" }), "");
 });
 
@@ -73,16 +76,39 @@ test("arrow buttons follow the corner where the origin is", () => {
   assert.deepEqual(padMoves("br", 50).right, { axis: "x", distance: 50 });
   assert.deepEqual(padMoves("tr", 1).left, { axis: "x", distance: -1 });
   assert.equal(jobLabel("setzero"), "Đặt gốc");
-  assert.equal(checkJogSpeed("10"), "");
-  assert.notEqual(checkJogSpeed("0"), "");
-  assert.notEqual(checkJogSpeed("101"), "");
 });
 
-// 2026-11-30 22:15 (+07): cảnh báo tốc độ trục Z.
-test("speed note appears only above what the vertical axis can do", () => {
-  assert.equal(speedNote("40"), "");
-  assert.equal(speedNote(""), "");
-  assert.match(speedNote("41"), /trục Z chỉ chạy tối đa khoảng 40 mm\/s/);
+// 2026-11-30 22:58 (+07): tốc độ theo phần trăm và chế độ chỉnh tay.
+test("speed percent shows the real travel speed of both axes", () => {
+  assert.deepEqual(speedMm(100), { x: 200, z: 40 });
+  assert.deepEqual(speedMm(1), { x: 2, z: 0.4 });
+  assert.match(speedText(50), /100 mm\/s, trục đứng khoảng 20 mm\/s/);
+});
+
+test("hand mode blocks the move buttons and is shown", () => {
+  const rail = { error: false, online: true, homed: false, currentKind: null, motorsReleased: true };
+  assert.equal(railState(rail).key, "manual");
+  assert.match(jogBlockReason(rail), /chỉnh tay/);
+  assert.equal(motorMode(rail).key, "released");
+  assert.equal(motorMode({ ...rail, motorsReleased: false }).key, "held");
+  assert.equal(motorMode({ ...rail, motorsReleased: false, online: false }).key, "unknown");
+  assert.equal(jobLabel("release"), "Nhả động cơ");
+  assert.equal(jobLabel("hold"), "Khóa động cơ");
+});
+
+// 2026-11-30 23:04 (+07): cua trong hộp và thứ tự chụp.
+test("box list follows the capture order and names the crab", () => {
+  const slot = (boxId, tier, column, extra = {}) =>
+    ({ boxId, tier, column, enabled: true, paused: false, stopStatus: "valid", crabCodes: [], ...extra });
+  const rows = slotList([
+    slot("d", 1, 0), slot("c", 0, 2), slot("b", 0, 1, { enabled: false }), slot("a", 0, 0),
+    slot("e", 1, 1, { stopStatus: "needs_check" }), slot("f", 1, 2, { paused: true }),
+  ]);
+  assert.deepEqual(rows.map(row => row.slot.boxId + row.order), ["a1", "b0", "c2", "d3", "e0", "f0"]);
+  assert.equal(crabText(slot("a", 0, 0)), "Chưa có cua");
+  assert.equal(crabText({ crabCodes: ["CRAB-0001"] }), "CRAB-0001");
+  assert.equal(crabText({ crabCodes: ["CRAB-0001", "CRAB-0002"] }), "2 con: CRAB-0001, CRAB-0002");
+  assert.equal(crabText({}), "—");
 });
 
 test("safe zone is the rectangle that stays inside every saved corner", () => {

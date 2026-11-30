@@ -38,6 +38,8 @@ const railService = {
   layouts: signal => list("/rails/layouts", { signal }),
   status: (railId, signal) => request(rail(railId) + "/status", { signal }),
   slots: (railId, signal) => list(rail(railId) + "/slots", { signal }),
+  // 2026-11-30 23:04 (+07): hình camera đang thấy; null khi chưa có hình mới.
+  preview: (railId, signal) => request(rail(railId) + "/preview", { signal }),
   register: body => request("/rails", { method: "POST", body }),
   update: (railId, body) => request(rail(railId), { method: "PUT", body }),
   remove: railId => request(rail(railId), { method: "DELETE" }),
@@ -70,6 +72,8 @@ const railService = {
     request(rail(railId) + "/stops/" + id(boxId), { method: "PUT", body: { x, z }, context: "stop" }),
   interpolate: railId => request(rail(railId) + "/stops/interpolate", { method: "POST", context: "interpolate" }),
   saveCaptureSettings: (railId, body) => request(rail(railId) + "/capture-settings", { method: "PUT", body }),
+  // 2026-11-30 22:58 (+07): bật (true) hoặc tắt (false) chế độ chỉnh tay.
+  setManualMode: (railId, enabled) => request(rail(railId) + "/manual-mode", { method: "POST", body: { enabled } }),
 
   // Lịch sử
   runs: (railId, filter, signal) => list(rail(railId) + "/runs", { params: filter, signal }),

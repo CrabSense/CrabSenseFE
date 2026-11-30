@@ -3,11 +3,13 @@
 import { RefreshCw } from "lucide-react";
 import { Panel } from "../../../components/system/SystemChrome";
 import { Pill } from "../../../components/rails/RailUi";
-import { formatMm, formatWhen, jobLabel, phaseInfo } from "../../../components/rails/railModel";
+import { formatMm, formatWhen, jobLabel, motorMode, phaseInfo } from "../../../components/rails/railModel";
 import { tabProps } from "./railProps";
 
 export default function StatusTab({ rail, slots, reload, loadedAt }) {
   const box = slots.find(slot => slot.boxId === rail.currentBoxId);
+  // 2026-11-30 22:58 (+07): thêm dòng chế độ động cơ.
+  const mode = motorMode(rail);
   const facts = [
     ["Kết nối", <Pill key="online" tone={rail.online ? "ok" : "neutral"}>{rail.online ? "Đang kết nối" : "Mất kết nối"}</Pill>],
     ["Thấy lần cuối", formatWhen(rail.lastSeenAt)],
@@ -15,6 +17,7 @@ export default function StatusTab({ rail, slots, reload, loadedAt }) {
     ["Về gốc lần cuối", formatWhen(rail.lastHomedAt)],
     ["Lỗi chuyển động", <Pill key="error" tone={rail.error ? "bad" : "ok"}>{rail.error ? "Đang lỗi" : "Không lỗi"}</Pill>],
     ["Lịch chụp", <Pill key="schedule" tone={rail.schedulePaused ? "warn" : "ok"}>{rail.schedulePaused ? "Đang dừng" : "Không tạm dừng"}</Pill>],
+    ["Động cơ", <Pill key="motor" tone={mode.tone}>{mode.label}</Pill>],
     ["Việc hiện tại", jobLabel(rail.currentKind)],
     ["Giai đoạn", rail.currentKind ? phaseInfo(rail.currentPhase).label : "—"],
     ["Hộp đang xử lý", box ? box.boxCode : rail.currentBoxId ? "Hộp ngoài lưới" : "—"],
