@@ -22,7 +22,6 @@ import SecurityAccess from "./pages/system/SecurityAccess.jsx";
 import SystemLogs from "./pages/system/SystemLogs.jsx";
 // 2026-11-30 00:25 (+07): màn khung ray camera.
 import RailList from "./pages/system/RailList.jsx";
-import RailDetail from "./pages/system/RailDetail.jsx";
 import RailSetup from "./pages/RailSetup.jsx";
 
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
@@ -124,8 +123,8 @@ function App() {
           <Route path="/system/devices/controllers" element={<ControllerManagement />} />
           <Route path="/system/device-monitoring" element={<DeviceMonitoring />} />
           <Route path="/system/water-bench" element={<WaterBenchTechnical />} />
+          {/* 2026-12-01 00:29 (+07): bỏ trang chi tiết khung của quản trị hệ thống. */}
           <Route path="/system/rails" element={<RailList />} />
-          <Route path="/system/rails/:railId" element={<RailDetail />} />
           <Route path="/system/cameras" element={<CameraRecording />} />
           <Route path="/system/ai" element={<AiServices />} />
           <Route path="/system/storage" element={<StorageManagement />} />

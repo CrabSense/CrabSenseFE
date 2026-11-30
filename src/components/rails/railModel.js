@@ -249,3 +249,12 @@ export function motorMode(rail) {
   if (!rail.online) return { key: "unknown", label: "Chưa rõ chế độ (mất kết nối)", tone: "neutral" };
   return { key: "held", label: "Động cơ đang giữ lực", tone: "ok" };
 }
+
+// 2026-11-30 23:52 (+07): khung chưa khai camera riêng thì ảnh ghi theo bộ điều khiển, nên cho gán bộ điều khiển đó vào AI.
+export function aiCameraOptions(cameras = [], rails = [], assignments = []) {
+  const taken = new Set([...cameras.map(item => item.id), ...assignments.map(item => item.deviceId)]);
+  const fromRails = rails.filter(rail => !rail.cameraDeviceId && !taken.has(rail.controllerDeviceId))
+    .map(rail => ({ id: rail.controllerDeviceId, deviceCode: rail.controllerCode, name: "Khung ray " + rail.code }));
+  const assigned = new Set(assignments.map(item => item.deviceId));
+  return [...cameras.filter(item => !assigned.has(item.id)), ...fromRails];
+}

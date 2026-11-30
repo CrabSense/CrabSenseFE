@@ -3,16 +3,17 @@
 // 2026-11-30 17:11 (+07): đặt vùng an toàn bằng cách lưu 4 góc; khung điều khiển đưa lên trên cùng.
 // 2026-11-30 17:17 (+07): bỏ khung điều khiển bị lặp.
 // 2026-11-30 23:04 (+07): hiện cua trong từng hộp và bảng hộp đã xếp.
+// 2026-11-30 23:52 (+07): chuyển sang trang của quản trị viên trại.
 import { useState } from "react";
-import { Panel } from "../../../components/system/SystemChrome";
-import railService from "../../../services/railService";
-import { useRailAction } from "../../../components/rails/useRailData";
-import { ActionMessage, ConfirmModal, Field, Pill, SlotGrid } from "../../../components/rails/RailUi";
-import SlotList from "../../../components/rails/SlotList";
+import { Panel } from "../../components/rails/RailPanels";
+import railService from "../../services/railService";
+import { useRailAction } from "../../components/rails/useRailData";
+import { ActionMessage, ConfirmModal, Field, Pill, SlotGrid } from "../../components/rails/RailUi";
+import SlotList from "../../components/rails/SlotList";
 import {
   cellName, checkLimits, checkStop, cornerCells, cornersReady, crabText, formatMm, stopInfo, STOP_STATUS, ZONE_CORNERS,
   zoneFromCorners,
-} from "../../../components/rails/railModel";
+} from "../../components/rails/railModel";
 import MovePanel from "./MovePanel";
 import { tabProps } from "./railProps";
 
@@ -91,7 +92,7 @@ export default function CalibrationTab({ rail, slots, reload }) {
         <Panel title="Bước 2 · Điểm dừng từng hộp">
           <div className="rail-stack">
             <div className="rail-legend">{Object.values(STOP_STATUS).map(item => <Pill key={item.label} tone={item.tone}>{item.label}</Pill>)}</div>
-            {slots.length === 0 && <p className="rail-warning">Chưa có hộp nào trong ô. Quản trị viên trại cần xếp hộp vào ô trước.</p>}
+            {slots.length === 0 && <p className="rail-warning">Chưa có hộp nào trong ô. Xếp hộp ở thẻ Xếp hộp trước.</p>}
             <SlotGrid tiers={rail.tiers} columns={rail.columns} slots={slots} onSelect={select}
               renderCell={cell => {
                 const corner = corners.get(cell.key);

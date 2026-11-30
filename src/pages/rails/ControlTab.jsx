@@ -1,12 +1,13 @@
 // 2026-11-30 00:24 (+07): M03 lịch chụp và điều khiển.
+// 2026-11-30 23:52 (+07): chuyển sang trang của quản trị viên trại.
 import { useCallback, useState } from "react";
 import PropTypes from "prop-types";
 import { Plus } from "lucide-react";
-import { DataTable, Panel, SystemState } from "../../../components/system/SystemChrome";
-import railService from "../../../services/railService";
-import useRailData, { useRailAction } from "../../../components/rails/useRailData";
-import { ActionMessage, ConfirmModal, Field, Pill, RailModal } from "../../../components/rails/RailUi";
-import { DAY_LABELS, daysText, minuteToTime, timeToMinute } from "../../../components/rails/railModel";
+import { DataTable, LoadState, Panel } from "../../components/rails/RailPanels";
+import railService from "../../services/railService";
+import useRailData, { useRailAction } from "../../components/rails/useRailData";
+import { ActionMessage, ConfirmModal, Field, Pill, RailModal } from "../../components/rails/RailUi";
+import { DAY_LABELS, daysText, minuteToTime, timeToMinute } from "../../components/rails/railModel";
 import MovePanel from "./MovePanel";
 import { tabProps } from "./railProps";
 
@@ -93,9 +94,9 @@ export default function ControlTab({ rail, reload }) {
           <div className="rail-actions">
             <button type="button" className="rail-button rail-button-primary" onClick={() => setEditing({})}><Plus size={16} aria-hidden="true" />Thêm lịch</button>
           </div>
-          <SystemState loading={schedules.loading} error={schedules.data ? "" : schedules.error} onRetry={schedules.reload}>
+          <LoadState loading={schedules.loading} error={schedules.data ? "" : schedules.error} onRetry={schedules.reload}>
             <DataTable columns={columns} rows={schedules.data || []} empty="Chưa có lịch chụp." />
-          </SystemState>
+          </LoadState>
           <ActionMessage error={removing ? "" : action.error} />
           <p className="rail-note">Mỗi mốc mở một cửa sổ chụp 15 phút. Hộp chưa chụp xong khi hết cửa sổ được ghi là hụt ảnh.</p>
         </div>

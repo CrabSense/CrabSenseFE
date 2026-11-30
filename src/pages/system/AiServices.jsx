@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Activity, Brain, Camera, Clock, Plus, RefreshCw, Search, Settings, X } from "lucide-react";
 import systemAdminService from "../../services/systemAdminService";
+// 2026-11-30 23:52 (+07): thêm camera của khung ray vào danh sách gắn cho dịch vụ AI.
+import railService from "../../services/railService";
+import { aiCameraOptions } from "../../components/rails/railModel";
 import { DataTable, KpiGrid, Panel, SystemPage, SystemState } from "../../components/system/SystemChrome";
 import { formatWhen } from "./deviceModel";
 import "./ai-services.css";
@@ -109,8 +112,9 @@ function AiServices() {
         let result;
         if (tab==="models") result = {models:list(await systemAdminService.getAiModels(selectedId,signal))};
         if (tab==="cameras") {
-          const [assignments,cameras] = await Promise.all([systemAdminService.getAiCameras(selectedId,signal),systemAdminService.getCameras()]);
-          result={assignments:list(assignments),cameras:list(cameras)};
+          // Không đọc được danh sách khung ray thì vẫn gắn được camera thường.
+          const [assignments,cameras,rails] = await Promise.all([systemAdminService.getAiCameras(selectedId,signal),systemAdminService.getCameras(),railService.platformList(signal).catch(()=>[])]);
+          result={assignments:list(assignments),cameras:list(cameras),rails};
         }
         if (tab==="jobs") {
           const jobs=await systemAdminService.getAiJobs(selectedId,{status:jobStatus,page:jobPage,pageSize:25},signal);
@@ -158,7 +162,7 @@ function AiServices() {
   const jobs=detail?.jobs;
   const metrics=detail?.metrics;
   const audit=detail?.audit || [];
-  const cameraOptions=(detail?.cameras || []).filter(x=>!assignments.some(a=>a.deviceId===x.id));
+  const cameraOptions=aiCameraOptions(detail?.cameras || [],detail?.rails || [],assignments);
   return <SystemPage title="Quản lý dịch vụ AI" description="Cấu hình model, kết nối worker, camera và theo dõi quá trình suy luận thực tế." actions={<>
       <button type="button" className="ai-button" onClick={refresh}><RefreshCw size={16}/> Làm mới</button>
       <button type="button" className="ai-button primary" disabled={busy} onClick={()=>setFormMode("create")}><Plus size={17}/> Thêm dịch vụ</button></>}>

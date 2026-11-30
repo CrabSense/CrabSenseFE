@@ -1,9 +1,11 @@
 // 2026-11-30 00:25 (+07): M06 Quản trị viên trại đặt kích thước giá và xếp hộp vào ô của khung ray.
 // 2026-11-30 00:47 (+07): chọn khu bằng bộ chọn khu trên đầu trang; danh sách hộp đổi sang nút chọn.
 // 2026-11-30 23:04 (+07): hiện cua trong từng hộp và bảng hộp đã xếp.
+// 2026-11-30 23:52 (+07): quản trị viên trại thiết lập và điều khiển khung ngay trên trang này.
 import { useCallback, useMemo, useState } from "react";
 import PropTypes from "prop-types";
-import { RefreshCw } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Activity, CalendarClock, Camera, Grid3x3, History, RefreshCw, Ruler } from "lucide-react";
 import PageReveal from "../components/ui/PageReveal";
 import useSelectedArea from "../hooks/useSelectedArea";
 import farmManagementService from "../services/farmManagementService";
@@ -11,7 +13,14 @@ import railService from "../services/railService";
 import useRailData, { useRailAction } from "../components/rails/useRailData";
 import { ActionMessage, ConfirmModal, Field, Pill, RailModal, SlotGrid } from "../components/rails/RailUi";
 import SlotList from "../components/rails/SlotList";
-import { cellName, buildGrid, crabText, MAX_COLUMNS, MAX_TIERS, stopInfo } from "../components/rails/railModel";
+import { cellName, buildGrid, crabText, MAX_COLUMNS, MAX_TIERS, railState, stopInfo } from "../components/rails/railModel";
+import { LoadState } from "../components/rails/RailPanels";
+import RailTheme from "../components/rails/railTheme";
+import StatusTab from "./rails/StatusTab";
+import ControlTab from "./rails/ControlTab";
+import CalibrationTab from "./rails/CalibrationTab";
+import SettingsTab from "./rails/SettingsTab";
+import HistoryTab from "./rails/HistoryTab";
 
 const card = "rounded-2xl border border-[#24382a] bg-[#0d1510] p-5";
 const range = max => Array.from({ length: max }, (_, index) => index + 1);
@@ -52,7 +61,7 @@ function AssignModal({ rail, cell, boxes, onClose, onDone }) {
     else onDone("");
   };
   return (
-    <RailModal title={"Xếp hộp vào " + cellName(cell.tier, cell.column)} theme="dark" busy={busy} onClose={onClose}>
+    <RailModal title={"Xếp hộp vào " + cellName(cell.tier, cell.column)} busy={busy} onClose={onClose}>
       <form onSubmit={submit} className="rail-stack">
         <Field label="Tìm theo mã hộp hoặc dãy"><input type="search" value={search} onChange={e => setSearch(e.target.value)} /></Field>
         <fieldset className="rail-options">
@@ -91,14 +100,14 @@ function SlotModal({ rail, slot, slots, onClose, onDone }) {
   };
   if (removing) {
     return (
-      <ConfirmModal title={"Gỡ hộp " + slot.boxCode + " khỏi ô?"} theme="dark" confirmLabel="Gỡ hộp" danger busy={busy} error={error}
+      <ConfirmModal title={"Gỡ hộp " + slot.boxCode + " khỏi ô?"} confirmLabel="Gỡ hộp" danger busy={busy} error={error}
         onClose={() => setRemoving(false)} onConfirm={() => act(() => railService.removeSlot(rail.id, slot.boxId), "Đã gỡ hộp " + slot.boxCode + ".")}>
         Khung sẽ không chụp hộp này nữa và yêu cầu chụp đang chờ của hộp bị hủy. Điểm dừng đã lưu bị xóa.
       </ConfirmModal>
     );
   }
   return (
-    <RailModal title={"Hộp " + slot.boxCode} theme="dark" busy={busy} onClose={onClose}>
+    <RailModal title={"Hộp " + slot.boxCode} busy={busy} onClose={onClose}>
       <div className="rail-actions">
         <span className="rail-note">{cellName(slot.tier, slot.column)} · Cua: {crabText(slot)}</span>
         <Pill tone={slot.enabled ? "ok" : "neutral"}>{slot.enabled ? "Đang bật" : "Đang tắt"}</Pill>
@@ -119,7 +128,7 @@ function SlotModal({ rail, slot, slots, onClose, onDone }) {
         </Field>
         <button type="submit" className="rail-button" disabled={busy || !target}>Chuyển ô</button>
       </form>
-      <p className="rail-note">Chuyển ô thì Quản trị hệ thống phải kiểm tra lại điểm dừng.</p>
+      <p className="rail-note">Chuyển ô thì phải kiểm tra lại điểm dừng ở thẻ Hiệu chuẩn.</p>
       <ActionMessage error={error} />
       <div className="rail-actions rail-actions-end">
         <button type="button" className="rail-button rail-button-danger" disabled={busy} onClick={() => setRemoving(true)}>Gỡ khỏi ô</button>
@@ -155,11 +164,11 @@ function LayoutForm({ rail, onSaved }) {
       </form>
       <ActionMessage error={confirm ? "" : error} notice={notice} />
       {confirm && (
-        <ConfirmModal title="Đổi kích thước giá?" theme="dark" confirmLabel="Lưu kích thước" busy={busy} error={error} onClose={() => setConfirm(false)}
+        <ConfirmModal title="Đổi kích thước giá?" confirmLabel="Lưu kích thước" busy={busy} error={error} onClose={() => setConfirm(false)}
           onConfirm={async () => {
             if (await run(() => railService.setLayout(rail.id, tiers, columns), "Đã lưu kích thước giá.")) { setConfirm(false); onSaved(); }
           }}>
-          Giá mới {tiers} tầng × {columns} cột. Quản trị hệ thống phải kiểm tra lại mọi điểm dừng.
+          Giá mới {tiers} tầng × {columns} cột. Sau đó phải kiểm tra lại mọi điểm dừng ở thẻ Hiệu chuẩn.
         </ConfirmModal>
       )}
     </Card>
@@ -224,13 +233,117 @@ RailBoard.propTypes = {
   areaRails: PropTypes.array.isRequired, reloadRails: PropTypes.func.isRequired,
 };
 
+// Dãy mà khung chạy dọc. Không bắt buộc; mỗi dãy chỉ một khung.
+function RowForm({ rail, areaRails, onSaved }) {
+  const load = useCallback(signal => railService.rows(rail.farmingAreaId, signal), [rail.farmingAreaId]);
+  const rows = useRailData(load);
+  const [rowId, setRowId] = useState(rail.farmingRowId || "");
+  const { busy, run, error, notice, clear } = useRailAction();
+  const used = new Set(areaRails.filter(item => item.id !== rail.id).map(item => item.farmingRowId).filter(Boolean));
+  const changed = rowId !== (rail.farmingRowId || "");
+  return (
+    <Card title="Dãy của khung">
+      <form className="rail-form" onSubmit={async event => {
+        event.preventDefault();
+        if (changed && await run(() => railService.setRow(rail.id, rowId || null), "Đã lưu dãy của khung.")) onSaved();
+      }}>
+        <Field label="Dãy (không bắt buộc)">
+          <select value={rowId} onChange={e => { clear(); setRowId(e.target.value); }} disabled={!rows.data}>
+            <option value="">Không gắn dãy</option>
+            {(rows.data || []).map(row => (
+              <option key={row.id} value={row.id} disabled={used.has(row.id)}>
+                {row.code} · {row.name}{used.has(row.id) ? " (đã có khung)" : ""}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <button type="submit" className="rail-button" disabled={busy || !changed}>Lưu dãy</button>
+      </form>
+      <ActionMessage error={error || rows.error} notice={notice} />
+    </Card>
+  );
+}
+RowForm.propTypes = { rail: PropTypes.object.isRequired, areaRails: PropTypes.array.isRequired, onSaved: PropTypes.func.isRequired };
+
+const TABS = [
+  ["layout", "Xếp hộp", Grid3x3, null],
+  ["calibration", "Hiệu chuẩn", Ruler, CalibrationTab],
+  ["control", "Lịch và điều khiển", CalendarClock, ControlTab],
+  ["settings", "Cài đặt chụp", Camera, SettingsTab],
+  ["status", "Trạng thái", Activity, StatusTab],
+  ["history", "Lịch sử chụp", History, HistoryTab],
+];
+// Thẻ chỉ để xem vẫn mở được khi khung bị khóa.
+const VIEW_ONLY = ["status", "history"];
+
+function RailWorkspace({ rail, tab, onTab, areaRails, reloadRails }) {
+  const load = useCallback(async signal => {
+    const [status, slots] = await Promise.all([railService.status(rail.id, signal), railService.slots(rail.id, signal)]);
+    return { status, slots };
+  }, [rail.id]);
+  // Khung đang chạy thì làm mới nhanh hơn.
+  const { data, loading, error, loadedAt, reload } = useRailData(load, value => (value?.status?.currentKind ? 3000 : 10000));
+  const status = data?.status;
+  const state = railState(status);
+  const locked = status?.enabled === false;
+  const Content = tab[3];
+  const body = Content
+    ? data && <Content key={tab[0]} rail={status} slots={data.slots} reload={reload} loadedAt={loadedAt} />
+    : (
+      <div className="rail-stack">
+        <LayoutForm key={"size-" + rail.id} rail={rail} onSaved={reloadRails} />
+        <RowForm key={"row-" + rail.id} rail={rail} areaRails={areaRails} onSaved={reloadRails} />
+        <RailBoard key={"board-" + rail.id} areaId={rail.farmingAreaId} rail={rail} areaRails={areaRails} reloadRails={reloadRails} />
+      </div>
+    );
+  return (
+    <div className="rail-stack">
+      {status && (
+        <div className="rail-actions">
+          <Pill tone={state.tone}>{state.label}</Pill>
+          {status.schedulePaused && <Pill tone="warn">Lịch đang dừng</Pill>}
+          {status.gap && <Pill tone="warn">Có hụt ảnh</Pill>}
+          {!status.kioskId && <Pill tone="warn">Chưa ghép Kiosk</Pill>}
+        </div>
+      )}
+      {locked && <p role="alert" className="rail-warning">Quản trị hệ thống đang tạm khóa khung ray này. Bạn xem được trạng thái và lịch sử, chưa thiết lập hay điều khiển được.</p>}
+      <div>
+        <nav className="rail-tabs" aria-label="Chức năng của khung ray">
+          {TABS.map(([id, label, Icon]) => (
+            <button key={id} type="button" aria-current={tab[0] === id ? "page" : undefined} onClick={() => onTab(id)}>
+              <Icon size={16} aria-hidden="true" />{label}
+            </button>
+          ))}
+        </nav>
+        <LoadState loading={loading} error={data ? "" : error} onRetry={reload}>
+          <div className="rail-stack">
+            {data && error && <p role="alert" className="rail-alert">Chưa làm mới được: {error}</p>}
+            <fieldset className="rail-fieldset" disabled={locked && !VIEW_ONLY.includes(tab[0])}>{body}</fieldset>
+          </div>
+        </LoadState>
+      </div>
+    </div>
+  );
+}
+RailWorkspace.propTypes = {
+  rail: PropTypes.object.isRequired, tab: PropTypes.array.isRequired, onTab: PropTypes.func.isRequired,
+  areaRails: PropTypes.array.isRequired, reloadRails: PropTypes.func.isRequired,
+};
+
 const NO_RAILS = [];
 
 export default function RailSetup() {
   // Khu được chọn ở đầu trang; chưa chọn khu nào thì liệt kê khung của mọi khu.
   const { areas, selectedAreaId, areasLoading, areasError } = useSelectedArea();
   const layouts = useRailData(railService.layouts);
-  const [railId, setRailId] = useState("");
+  const [params, setParams] = useSearchParams();
+  const railId = params.get("rail");
+  const tab = TABS.find(item => item[0] === params.get("tab")) || TABS[0];
+  const choose = (key, value) => setParams(current => {
+    const next = new URLSearchParams(current);
+    next.set(key, value);
+    return next;
+  }, { replace: true });
 
   const rails = layouts.data || NO_RAILS;
   const choices = selectedAreaId ? rails.filter(item => item.farmingAreaId === selectedAreaId) : rails;
@@ -240,18 +353,19 @@ export default function RailSetup() {
   const areaName = id => areas.find(area => area.id === id)?.name || "Khu chưa rõ";
 
   return (
+    <RailTheme.Provider value="dark">
     <div className="rail-dark mx-auto flex w-full max-w-[1600px] flex-col gap-5">
       <PageReveal>
         <header>
-          <h1 className="text-[30px] font-bold tracking-tight text-[#f4f7f4]">Xếp hộp vào khung ray</h1>
-          <p className="mt-1 text-sm text-[#8c9a90]">Đặt số tầng, số cột của giá và cho biết hộp nào nằm ở ô nào để khung camera dừng đúng hộp.</p>
+          <h1 className="text-[30px] font-bold tracking-tight text-[#f4f7f4]">Khung ray camera</h1>
+          <p className="mt-1 text-sm text-[#8c9a90]">Xếp hộp vào ô, đặt gốc và điểm dừng, điều khiển khung, đặt tốc độ và lịch chụp.</p>
         </header>
       </PageReveal>
       <Card>
         {layouts.data && !areasLoading ? (
           <div className="rail-form">
             <Field label="Khung ray" hint="Chọn khu nuôi ở thanh trên cùng.">
-              <select value={rail?.id || ""} onChange={e => setRailId(e.target.value)} disabled={!choices.length}>
+              <select value={rail?.id || ""} onChange={e => choose("rail", e.target.value)} disabled={!choices.length}>
                 {!choices.length && <option value="">Khu này chưa có khung</option>}
                 {choices.map(item => <option key={item.id} value={item.id}>{item.code} · {areaName(item.farmingAreaId)}</option>)}
               </select>
@@ -259,14 +373,13 @@ export default function RailSetup() {
           </div>
         ) : <Waiting state={layouts} />}
         <ActionMessage error={areasError} />
-        {layouts.data && !areasLoading && !rail && <p className="rail-note">Chưa có khung ray ở khu đang chọn. Quản trị hệ thống đăng ký khung trước, sau đó quay lại đây để xếp hộp.</p>}
+        {layouts.data && !areasLoading && !rail && <p className="rail-note">Chưa có khung ray ở khu đang chọn. Quản trị hệ thống đăng ký khung trước, sau đó quay lại đây để thiết lập.</p>}
       </Card>
       {rail && (
-        <>
-          <LayoutForm key={"size-" + rail.id} rail={rail} onSaved={layouts.reload} />
-          <RailBoard key={"board-" + rail.id} areaId={areaId} rail={rail} areaRails={areaRails} reloadRails={layouts.reload} />
-        </>
+        <RailWorkspace key={rail.id} rail={rail} tab={tab} onTab={id => choose("tab", id)}
+          areaRails={areaRails} reloadRails={layouts.reload} />
       )}
     </div>
+    </RailTheme.Provider>
   );
 }

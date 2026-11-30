@@ -116,3 +116,8 @@
 .rail-modal-head h2 { margin:0; font-size:17px; font-weight:700; }
 .rail-modal-text { font-size:13.5px; line-height:1.6; color:var(--rail-muted); }
 .rail-modal :is(button,input,select):focus-visible, .rail-dark :is(button,input,select,a,[tabindex]):focus-visible { outline:2px solid var(--rail-primary); outline-offset:2px; }
+/* 2026-11-30 23:52 (+07): khung nội dung của trang quản trị viên trại và phần bị khóa. */
+.rail-panel { min-width:0; background:var(--rail-surface); border:1px solid var(--rail-border); border-radius:16px; padding:20px; color:var(--rail-text); }
+.rail-panel > h2 { margin:0 0 14px; font-size:16px; font-weight:700; }
+.rail-empty { margin:0; padding:16px; text-align:center; font-size:13px; color:var(--rail-muted); border:1px dashed var(--rail-border); border-radius:var(--rail-radius); }
+.rail-fieldset { border:0; margin:0; padding:0; min-width:0; }

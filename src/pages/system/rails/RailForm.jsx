@@ -1,4 +1,5 @@
 // 2026-11-30 00:23 (+07): biểu mẫu đăng ký và sửa khung ray (M01, M02).
+// 2026-11-30 23:52 (+07): bỏ ô chọn dãy, dãy do quản trị viên trại chọn.
 import { useCallback, useState } from "react";
 import PropTypes from "prop-types";
 import railService from "../../../services/railService";
@@ -10,26 +11,22 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
     areaId: rail?.farmingAreaId || "",
     controllerDeviceId: rail?.controllerDeviceId || "",
     code: rail?.code || "",
-    farmingRowId: rail?.farmingRowId || "",
     kioskId: rail?.kioskId || "",
   });
   const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
-  const changeArea = areaId => setForm(current => ({ ...current, areaId, controllerDeviceId: "", farmingRowId: "", kioskId: "" }));
+  const changeArea = areaId => setForm(current => ({ ...current, areaId, controllerDeviceId: "", kioskId: "" }));
 
   const load = useCallback(async signal => {
-    if (!form.areaId) return { devices: [], kiosks: [], rows: [] };
-    const [devices, kiosks, rows] = await Promise.all([
-      railService.devices(signal), railService.kiosks(form.areaId, signal), railService.rows(form.areaId, signal),
-    ]);
-    return { devices: devices.filter(device => device.farmingAreaId === form.areaId), kiosks, rows };
+    if (!form.areaId) return { devices: [], kiosks: [] };
+    const [devices, kiosks] = await Promise.all([railService.devices(signal), railService.kiosks(form.areaId, signal)]);
+    return { devices: devices.filter(device => device.farmingAreaId === form.areaId), kiosks };
   }, [form.areaId]);
   const options = useRailData(load);
   const { busy, run, error } = useRailAction();
 
-  // Bộ điều khiển và dãy đã gắn khung khác thì không cho chọn.
+  // Bộ điều khiển đã gắn khung khác thì không cho chọn.
   const others = rails.filter(item => item.id !== rail?.id);
   const usedDevices = new Set(others.map(item => item.controllerDeviceId));
-  const usedRows = new Set(others.map(item => item.farmingRowId).filter(Boolean));
   const ready = form.areaId && form.controllerDeviceId && form.code.trim();
 
   const submit = event => {
@@ -38,7 +35,6 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
     const links = {
       controllerDeviceId: form.controllerDeviceId,
       code: form.code.trim(),
-      farmingRowId: form.farmingRowId || null,
       kioskId: form.kioskId || null,
       cameraDeviceId: rail?.cameraDeviceId || null,
     };
@@ -73,16 +69,6 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
               ))}
             </select>
           </Field>
-          <Field label="Dãy (không bắt buộc)">
-            <select value={form.farmingRowId} onChange={e => set("farmingRowId", e.target.value)} disabled={!form.areaId}>
-              <option value="">Không gắn dãy</option>
-              {(options.data?.rows || []).map(row => (
-                <option key={row.id} value={row.id} disabled={usedRows.has(row.id)}>
-                  {row.code} · {row.name}{usedRows.has(row.id) ? " (đã có khung)" : ""}
-                </option>
-              ))}
-            </select>
-          </Field>
           <Field label="Kiosk (không bắt buộc)" hint={form.areaId && !options.loading && !options.data?.kiosks.length ? "Khu này chưa khai báo Kiosk." : null}>
             <select value={form.kioskId} onChange={e => set("kioskId", e.target.value)} disabled={!form.areaId}>
               <option value="">Chưa ghép Kiosk</option>
@@ -91,7 +77,7 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
           </Field>
         </div>
         {rail && form.controllerDeviceId !== rail.controllerDeviceId && (
-          <p className="rail-warning">Đổi bộ điều khiển thì khung phải về gốc lại.</p>
+          <p className="rail-warning">Đổi bộ điều khiển thì trại phải đặt gốc lại.</p>
         )}
         <ActionMessage error={error || options.error} />
         <div className="rail-actions rail-actions-end">

@@ -1,11 +1,12 @@
-// 2026-11-30 00:24 (+07): M08 lịch sử chụp. Quản trị hệ thống không được mở ảnh.
+// 2026-11-30 00:24 (+07): M08 lịch sử chụp.
+// 2026-11-30 23:52 (+07): quản trị viên trại xem lịch sử, không xem ảnh hộp.
 import { useCallback, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { DataTable, Panel, SystemState } from "../../../components/system/SystemChrome";
-import railService from "../../../services/railService";
-import useRailData from "../../../components/rails/useRailData";
-import { Field, Pill } from "../../../components/rails/RailUi";
-import { formatWhen, jobLabel, phaseInfo, PHASES } from "../../../components/rails/railModel";
+import { DataTable, LoadState, Panel } from "../../components/rails/RailPanels";
+import railService from "../../services/railService";
+import useRailData from "../../components/rails/useRailData";
+import { Field, Pill } from "../../components/rails/RailUi";
+import { formatWhen, jobLabel, phaseInfo, PHASES } from "../../components/rails/railModel";
 import { tabProps } from "./railProps";
 
 const TAKE = 100;
@@ -28,7 +29,6 @@ export default function HistoryTab({ rail, slots }) {
     { key: "kind", label: "Loại", render: run => jobLabel(run.kind) },
     { key: "phase", label: "Kết quả", render: run => <span className="rail-actions"><Pill tone={phaseInfo(run.phase).tone}>{phaseInfo(run.phase).label}</Pill>{run.gap && run.phase !== "gap" && <Pill tone="warn">Hụt ảnh</Pill>}</span> },
     { key: "attempts", label: "Lần lỗi", render: run => run.attempts },
-    { key: "image", label: "Ảnh", render: run => (run.mediaAssetId ? "Đã có ảnh" : "—") },
     { key: "reason", label: "Lý do", render: run => run.reason || "—" },
   ];
 
@@ -53,11 +53,11 @@ export default function HistoryTab({ rail, slots }) {
           <button type="button" className="rail-button" onClick={runs.reload}><RefreshCw size={16} aria-hidden="true" />Làm mới</button>
         </div>
         {wrongRange && <p role="alert" className="rail-alert">Ngày bắt đầu phải trước ngày kết thúc.</p>}
-        <SystemState loading={runs.loading} error={runs.data ? "" : runs.error} onRetry={runs.reload}>
+        <LoadState loading={runs.loading} error={runs.data ? "" : runs.error} onRetry={runs.reload}>
           <DataTable columns={columns} rows={runs.data || []} empty="Không có lượt nào phù hợp." />
-        </SystemState>
+        </LoadState>
         {runs.data && runs.error && <p role="alert" className="rail-alert">Chưa làm mới được: {runs.error}</p>}
-        <p className="rail-note">Hiển thị tối đa {TAKE} lượt gần nhất. Quản trị hệ thống không mở được ảnh hộp.</p>
+        <p className="rail-note">Hiển thị tối đa {TAKE} lượt gần nhất. Ảnh hộp chỉ quản lý trại và nhân viên được giao hộp đó xem được.</p>
       </div>
     </Panel>
   );

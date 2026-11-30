@@ -2,12 +2,12 @@
 // 2026-11-30 22:15 (+07): báo khi tốc độ vượt mức trục Z chạy được.
 // 2026-11-30 22:58 (+07): tốc độ chọn bằng thanh kéo 1–100 %.
 import { useState } from "react";
-import { Panel } from "../../../components/system/SystemChrome";
-import railService from "../../../services/railService";
-import { useRailAction } from "../../../components/rails/useRailData";
-import { ActionMessage, Field } from "../../../components/rails/RailUi";
-import SpeedSlider from "../../../components/rails/SpeedSlider";
-import { checkCaptureSettings, MAX_RETRIES } from "../../../components/rails/railModel";
+import { Panel } from "../../components/rails/RailPanels";
+import railService from "../../services/railService";
+import { useRailAction } from "../../components/rails/useRailData";
+import { ActionMessage, Field } from "../../components/rails/RailUi";
+import SpeedSlider from "../../components/rails/SpeedSlider";
+import { checkCaptureSettings, MAX_RETRIES } from "../../components/rails/railModel";
 import { tabProps } from "./railProps";
 
 export default function SettingsTab({ rail, reload }) {

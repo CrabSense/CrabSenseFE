@@ -8,15 +8,15 @@
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
-import { Panel } from "../../../components/system/SystemChrome";
-import railService from "../../../services/railService";
-import { useRailAction } from "../../../components/rails/useRailData";
-import { ActionMessage, ConfirmModal, Field, Pill } from "../../../components/rails/RailUi";
-import SpeedSlider from "../../../components/rails/SpeedSlider";
-import CameraPreview from "../../../components/rails/CameraPreview";
+import { Panel } from "../../components/rails/RailPanels";
+import railService from "../../services/railService";
+import { useRailAction } from "../../components/rails/useRailData";
+import { ActionMessage, ConfirmModal, Field, Pill } from "../../components/rails/RailUi";
+import SpeedSlider from "../../components/rails/SpeedSlider";
+import CameraPreview from "../../components/rails/CameraPreview";
 import {
   checkJog, formatMm, jobLabel, jogBlockReason, JOG_STEPS, motorMode, ORIGIN_CORNERS, padMoves, phaseInfo,
-} from "../../../components/rails/railModel";
+} from "../../components/rails/railModel";
 
 const CORNER_KEY = "crabsense.rail.originCorner";
 const ARROWS = [

@@ -50,6 +50,7 @@ const MAIN_NAV_ITEMS = [
     icon: Boxes,
   },
   // 2026-11-30 00:25 (+07): Quản trị viên trại xếp hộp vào ô khung ray.
+  // 2026-11-30 23:52 (+07): cũng là nơi thiết lập và điều khiển khung.
   {
     to: "/rail-setup",
     labelKey: "nav.railSetup",

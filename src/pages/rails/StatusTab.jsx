@@ -1,9 +1,9 @@
 // 2026-11-30 00:24 (+07): M07 trạng thái khung ray.
 // 2026-11-30 00:51 (+07): đổi chữ trạng thái lịch cho đúng khi chưa có mốc lịch.
 import { RefreshCw } from "lucide-react";
-import { Panel } from "../../../components/system/SystemChrome";
-import { Pill } from "../../../components/rails/RailUi";
-import { formatMm, formatWhen, jobLabel, motorMode, phaseInfo } from "../../../components/rails/railModel";
+import { Panel } from "../../components/rails/RailPanels";
+import { Pill } from "../../components/rails/RailUi";
+import { formatMm, formatWhen, jobLabel, motorMode, phaseInfo } from "../../components/rails/railModel";
 import { tabProps } from "./railProps";
 
 export default function StatusTab({ rail, slots, reload, loadedAt }) {

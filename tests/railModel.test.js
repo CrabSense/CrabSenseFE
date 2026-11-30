@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {
   buildGrid, checkCaptureSettings, checkJog, checkLimits, checkStop, cornerCells, cornersReady,
   daysText, minuteToTime, railErrorMessage, railState, speedMm, speedText, timeToMinute, jobLabel, padMoves, zoneFromCorners,
-  jogBlockReason, motorMode, crabText, slotList,
+  jogBlockReason, motorMode, crabText, slotList, aiCameraOptions,
 } from "../src/components/rails/railModel.js";
 
 test("schedule time and weekdays", () => {
@@ -116,4 +116,17 @@ test("safe zone is the rectangle that stays inside every saved corner", () => {
   const diagonal = { x: 795.456, z: 600 };
   assert.equal(zoneFromCorners({ endX, diagonal }), null);
   assert.deepEqual(zoneFromCorners({ endX, diagonal, endZ: { x: 2, z: 590.5 } }), { x: 795.45, z: 590.5 });
+});
+
+// 2026-11-30 23:52 (+07): danh sách gắn cho AI có cả bộ điều khiển của khung chưa khai camera riêng.
+test("AI camera options include rail controllers without their own camera", () => {
+  const cameras = [{ id: "c1", deviceCode: "CAM-1" }, { id: "c2", deviceCode: "CAM-2" }];
+  const rails = [
+    { code: "RAY-A", controllerDeviceId: "e1", controllerCode: "ESP-1", cameraDeviceId: null },
+    { code: "RAY-B", controllerDeviceId: "e2", controllerCode: "ESP-2", cameraDeviceId: "c1" },
+    { code: "RAY-C", controllerDeviceId: "e3", controllerCode: "ESP-3", cameraDeviceId: null },
+  ];
+  const options = aiCameraOptions(cameras, rails, [{ deviceId: "c2" }, { deviceId: "e3" }]);
+  assert.deepEqual(options.map(item => item.id), ["c1", "e1"]);
+  assert.equal(options[1].name, "Khung ray RAY-A");
 });

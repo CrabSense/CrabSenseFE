@@ -1,4 +1,5 @@
 // 2026-11-30 00:21 (+07): gọi API khung ray camera cho Quản trị hệ thống và Quản trị viên trại.
+// 2026-11-30 23:52 (+07): tách việc của quản trị hệ thống và quản trị viên trại.
 import fetchAPI from "./api";
 import { railErrorMessage } from "../components/rails/railModel";
 
@@ -33,13 +34,16 @@ async function list(path, options) {
 const rail = railId => "/rails/" + id(railId);
 
 const railService = {
-  // Danh sách và đăng ký
+  // Khung của trại (quản trị viên trại, quản lý trại)
   list: signal => list("/rails", { signal }),
   layouts: signal => list("/rails/layouts", { signal }),
   status: (railId, signal) => request(rail(railId) + "/status", { signal }),
   slots: (railId, signal) => list(rail(railId) + "/slots", { signal }),
   // 2026-11-30 23:04 (+07): hình camera đang thấy; null khi chưa có hình mới.
   preview: (railId, signal) => request(rail(railId) + "/preview", { signal }),
+  // Quản trị hệ thống: thêm, nối thiết bị, cho dùng hoặc khóa, gỡ
+  platformList: signal => list("/rails/platform", { signal }),
+  setEnabled: (railId, enabled) => request(rail(railId) + "/enabled", { method: "PUT", body: { enabled } }),
   register: body => request("/rails", { method: "POST", body }),
   update: (railId, body) => request(rail(railId), { method: "PUT", body }),
   remove: railId => request(rail(railId), { method: "DELETE" }),
@@ -48,7 +52,10 @@ const railService = {
   systemAreas: signal => list("/system/device-monitoring/areas", { signal }),
   devices: signal => list("/devices", { signal }),
   kiosks: (areaId, signal) => list("/kiosks", { params: { farmingAreaId: areaId }, signal }),
+
+  // Quản trị viên trại chọn dãy mà khung chạy dọc
   rows: (areaId, signal) => list("/rails/rows", { params: { farmingAreaId: areaId }, signal }),
+  setRow: (railId, farmingRowId) => request(rail(railId) + "/row", { method: "PUT", body: { farmingRowId } }),
 
   // Điều khiển
   // 2026-11-30 17:11 (+07): đặt gốc tại vị trí hiện tại.

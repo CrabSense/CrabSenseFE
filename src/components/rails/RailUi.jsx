@@ -1,8 +1,11 @@
 // 2026-11-30 00:22 (+07): các mảnh giao diện dùng chung của màn khung ray (giao diện sáng và tối).
+// 2026-11-30 23:52 (+07): hộp thoại lấy màu theo trang.
+import { useContext } from "react";
 import PropTypes from "prop-types";
 import { Dialog } from "radix-ui";
 import { X } from "lucide-react";
 import { buildGrid } from "./railModel";
+import RailTheme from "./railTheme";
 import "./rails.css";
 
 export function Pill({ tone = "neutral", children }) {
@@ -31,13 +34,14 @@ export function Field({ label, hint, children }) {
 }
 Field.propTypes = { label: PropTypes.string.isRequired, hint: PropTypes.node, children: PropTypes.node.isRequired };
 
-/** Hộp thoại. theme là "light" (Quản trị hệ thống) hoặc "dark" (Quản trị viên trại). */
-export function RailModal({ title, theme = "light", busy = false, onClose, children }) {
+/** Hộp thoại. Không truyền theme thì theo trang đang mở. */
+export function RailModal({ title, theme, busy = false, onClose, children }) {
+  const pageTheme = useContext(RailTheme);
   return (
     <Dialog.Root open onOpenChange={open => { if (!open && !busy) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="rail-overlay" />
-        <Dialog.Content className={"rail-modal rail-" + theme} aria-describedby={undefined}>
+        <Dialog.Content className={"rail-modal rail-" + (theme || pageTheme)} aria-describedby={undefined}>
           <div className="rail-modal-head">
             <Dialog.Title>{title}</Dialog.Title>
             <button type="button" className="rail-icon-button" aria-label="Đóng" onClick={onClose} disabled={busy}>
@@ -58,7 +62,7 @@ RailModal.propTypes = {
   children: PropTypes.node,
 };
 
-export function ConfirmModal({ title, theme = "light", busy, error, confirmLabel, danger, onConfirm, onClose, children }) {
+export function ConfirmModal({ title, theme, busy, error, confirmLabel, danger, onConfirm, onClose, children }) {
   return (
     <RailModal title={title} theme={theme} busy={busy} onClose={onClose}>
       <div className="rail-modal-text">{children}</div>
