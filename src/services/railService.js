@@ -49,6 +49,8 @@ const railService = {
   rows: (areaId, signal) => list("/rails/rows", { params: { farmingAreaId: areaId }, signal }),
 
   // Điều khiển
+  // 2026-11-30 17:11 (+07): đặt gốc tại vị trí hiện tại.
+  setZero: railId => request(rail(railId) + "/set-zero", { method: "POST" }),
   home: railId => request(rail(railId) + "/home", { method: "POST" }),
   jog: (railId, axis, distanceMm) => request(rail(railId) + "/jog", { method: "POST", body: { axis, distanceMm } }),
   cancel: railId => request(rail(railId) + "/cancel", { method: "POST", context: "cancel" }),

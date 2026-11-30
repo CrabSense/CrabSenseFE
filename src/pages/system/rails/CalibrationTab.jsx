@@ -1,11 +1,15 @@
 // 2026-11-30 00:24 (+07): M04 hiệu chuẩn giới hạn và điểm dừng. Không có "Chụp thử" (BR-83).
 // 2026-11-30 00:51 (+07): ghi rõ khi chưa đặt giới hạn.
+// 2026-11-30 17:11 (+07): đặt vùng an toàn bằng cách lưu 4 góc; khung điều khiển đưa lên trên cùng.
+// 2026-11-30 17:17 (+07): bỏ khung điều khiển bị lặp.
 import { useState } from "react";
 import { Panel } from "../../../components/system/SystemChrome";
 import railService from "../../../services/railService";
 import { useRailAction } from "../../../components/rails/useRailData";
 import { ActionMessage, ConfirmModal, Field, Pill, SlotGrid } from "../../../components/rails/RailUi";
-import { cellName, checkLimits, checkStop, cornerCells, cornersReady, formatMm, stopInfo, STOP_STATUS } from "../../../components/rails/railModel";
+import {
+  cellName, checkLimits, checkStop, cornerCells, cornersReady, formatMm, stopInfo, STOP_STATUS, ZONE_CORNERS, zoneFromCorners,
+} from "../../../components/rails/railModel";
 import MovePanel from "./MovePanel";
 import { tabProps } from "./railProps";
 
@@ -16,6 +20,7 @@ export default function CalibrationTab({ rail, slots, reload }) {
   const [selected, setSelected] = useState(null);
   const [stop, setStop] = useState({ x: "", z: "" });
   const [confirm, setConfirm] = useState("");
+  const [marks, setMarks] = useState({});
   const limitAction = useRailAction(reload);
   const stopAction = useRailAction(reload);
   const fillAction = useRailAction(reload);
@@ -33,6 +38,13 @@ export default function CalibrationTab({ rail, slots, reload }) {
     setStop({ x: text(cell.slot.stopX), z: text(cell.slot.stopZ) });
     stopAction.clear();
   };
+  const markCorner = key => {
+    const next = { ...marks, [key]: { x: Number(rail.positionX), z: Number(rail.positionZ) } };
+    setMarks(next);
+    const zone = zoneFromCorners(next);
+    if (zone) setLimits({ x: text(zone.x), z: text(zone.z) });
+  };
+  const zone = zoneFromCorners(marks);
   const saveStop = event => {
     event.preventDefault();
     if (!slot || stopError) return;
@@ -42,8 +54,26 @@ export default function CalibrationTab({ rail, slots, reload }) {
 
   return (
     <div className="rail-stack">
-      <Panel title="Bước 1 · Giới hạn hành trình">
+      <MovePanel rail={rail} reload={reload} />
+
+      <Panel title="Bước 1 · Vùng an toàn (4 góc)">
         <div className="rail-stack">
+          <p className="rail-note">Góc 1 là gốc. Dùng mũi tên đưa camera tới từng góc còn lại, vẫn ở trong khung, rồi bấm &quot;Lưu góc này&quot;. Vùng được tính là hình chữ nhật không vượt góc nào.</p>
+          <ul className="rail-corners">
+            <li><span>Góc 1 · gốc</span><strong>X 0 · Z 0</strong></li>
+            {ZONE_CORNERS.map(([key, label]) => (
+              <li key={key}>
+                <span>{label}</span>
+                <span className="rail-actions">
+                  <strong>{marks[key] ? "X " + formatMm(marks[key].x) + " · Z " + formatMm(marks[key].z) : "Chưa lưu"}</strong>
+                  <button type="button" className="rail-button" aria-label={"Lưu " + label} disabled={!hasPosition} onClick={() => markCorner(key)}>Lưu góc này</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {!hasPosition && <p className="rail-note">Lưu góc cần khung đã có gốc, không chạy việc và đã báo vị trí.</p>}
+          {zone && <p className="rail-notice">Vùng tính được: X 0 đến {formatMm(zone.x)} mm, Z 0 đến {formatMm(zone.z)} mm. Bấm &quot;Lưu giới hạn&quot; để áp dụng. Muốn khóa cứng trên mạch, gõ qua cáp: zone {zone.x} {zone.z}</p>}
+          <p className="rail-note">Mũi tên không đi quá giới hạn đang lưu. Chưa tới được góc thì nhập giới hạn tạm lớn hơn, lưu, rồi đo lại.</p>
           <form className="rail-form" onSubmit={event => { event.preventDefault(); if (!limitError) { limitAction.clear(); setConfirm("limits"); } }}>
             <Field label="Giới hạn X (mm)"><input type="number" step="0.1" min="0" value={limits.x} onChange={e => setLimits({ ...limits, x: e.target.value })} /></Field>
             <Field label="Giới hạn Z (mm)"><input type="number" step="0.1" min="0" value={limits.z} onChange={e => setLimits({ ...limits, z: e.target.value })} /></Field>
@@ -53,8 +83,6 @@ export default function CalibrationTab({ rail, slots, reload }) {
           <ActionMessage error={confirm ? "" : limitAction.error} notice={limitAction.notice} />
         </div>
       </Panel>
-
-      <MovePanel rail={rail} reload={reload} />
 
       <div className="rail-split">
         <Panel title="Bước 2 · Điểm dừng từng hộp">

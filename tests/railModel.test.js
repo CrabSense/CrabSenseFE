@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildGrid, checkCaptureSettings, checkJog, checkLimits, checkStop, cornerCells, cornersReady,
-  daysText, minuteToTime, railErrorMessage, railState, timeToMinute,
+  daysText, minuteToTime, railErrorMessage, railState, timeToMinute, jobLabel, padMoves, zoneFromCorners,
 } from "../src/components/rails/railModel.js";
 
 test("schedule time and weekdays", () => {
@@ -62,4 +62,22 @@ test("server codes become Vietnamese messages", () => {
   assert.equal(railErrorMessage("Mã khung ray đã có."), "Mã khung ray đã có.");
   assert.match(railErrorMessage("Forbidden", undefined, 403), /không có quyền/);
   assert.match(railErrorMessage("Failed to fetch"), /Không kết nối được/);
+});
+
+// 2026-11-30 17:11 (+07): nút mũi tên và vùng an toàn 4 góc.
+test("arrow buttons follow the corner where the origin is", () => {
+  assert.deepEqual(padMoves("bl", 10).up, { axis: "z", distance: 10 });
+  assert.deepEqual(padMoves("bl", 10).left, { axis: "x", distance: -10 });
+  assert.deepEqual(padMoves("tl", 5).up, { axis: "z", distance: -5 });
+  assert.deepEqual(padMoves("tl", 5).down, { axis: "z", distance: 5 });
+  assert.deepEqual(padMoves("br", 50).right, { axis: "x", distance: -50 });
+  assert.deepEqual(padMoves("tr", 1).left, { axis: "x", distance: 1 });
+  assert.equal(jobLabel("setzero"), "Đặt gốc");
+});
+
+test("safe zone is the rectangle that stays inside every saved corner", () => {
+  const endX = { x: 800, z: 3 };
+  const diagonal = { x: 795.456, z: 600 };
+  assert.equal(zoneFromCorners({ endX, diagonal }), null);
+  assert.deepEqual(zoneFromCorners({ endX, diagonal, endZ: { x: 2, z: 590.5 } }), { x: 795.45, z: 590.5 });
 });

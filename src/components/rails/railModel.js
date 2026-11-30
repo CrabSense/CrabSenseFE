@@ -70,6 +70,7 @@ export function railState(rail) {
 
 export const JOB_LABELS = {
   home: "Về gốc",
+  setzero: "Đặt gốc",
   manual: "Dịch khung",
   immediate: "Chụp theo yêu cầu",
   scheduled: "Chụp theo lịch",
@@ -168,6 +169,38 @@ export function checkCaptureSettings({ speedMmPerSec, settleMs, retries }) {
   if (!whole(settleMs, 0, 5000)) return "Thời gian chờ ổn định là số nguyên từ 0 đến 5000 ms.";
   if (!whole(retries, 0, MAX_RETRIES)) return "Số lần thử lại từ 0 đến " + MAX_RETRIES + ".";
   return "";
+}
+
+// 2026-11-30 17:11 (+07): nút mũi tên và vùng an toàn 4 góc.
+export const JOG_STEPS = [1, 5, 10, 50, 100];
+export const ORIGIN_CORNERS = {
+  bl: "Dưới trái", tl: "Trên trái", br: "Dưới phải", tr: "Trên phải",
+};
+
+/** Mỗi mũi tên đi trục nào, bao nhiêu mm. Số dương là đi xa gốc, nên phụ thuộc vị trí góc gốc. */
+export function padMoves(corner, step) {
+  const right = corner.endsWith("r") ? -step : step;
+  const up = corner.startsWith("t") ? -step : step;
+  return {
+    up: { axis: "z", distance: up },
+    down: { axis: "z", distance: -up },
+    left: { axis: "x", distance: -right },
+    right: { axis: "x", distance: right },
+  };
+}
+
+export const ZONE_CORNERS = [
+  ["endX", "Góc 2 · cuối ray ngang"],
+  ["diagonal", "Góc 3 · góc chéo với gốc"],
+  ["endZ", "Góc 4 · cuối ray đứng"],
+];
+
+/** Hình chữ nhật lớn nhất bắt đầu từ gốc mà không vượt góc nào; null khi chưa đủ 3 góc. */
+export function zoneFromCorners(corners) {
+  const { endX, diagonal, endZ } = corners;
+  if (!endX || !diagonal || !endZ) return null;
+  const down = value => Math.floor(value * 100) / 100;
+  return { x: down(Math.min(endX.x, diagonal.x)), z: down(Math.min(diagonal.z, endZ.z)) };
 }
 
 /** Lý do không bấm được các nút điều khiển; chuỗi rỗng là bấm được. */
