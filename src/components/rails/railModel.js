@@ -197,6 +197,17 @@ export function checkJogSpeed(speed) {
     ? "" : "Tốc độ là số nguyên từ 1 đến 100 mm/s.";
 }
 
+// 2026-11-30 22:15 (+07): mạch phát tối đa 8000 xung/giây, trục Z 200 xung/mm nên chỉ đạt 40 mm/s.
+export const Z_MAX_SPEED = 40;
+
+/** Ghi chú khi tốc độ đặt cao hơn tốc độ trục Z chạy được; rỗng nếu không cần. */
+export function speedNote(speed) {
+  const value = number(speed);
+  return value > Z_MAX_SPEED
+    ? "Trục X chạy theo " + value + " mm/s, trục Z chỉ chạy tối đa khoảng " + Z_MAX_SPEED + " mm/s (vít me bước 8 mm)."
+    : "";
+}
+
 export const ZONE_CORNERS = [
   ["endX", "Góc 2 · cuối ray ngang"],
   ["diagonal", "Góc 3 · góc chéo với gốc"],

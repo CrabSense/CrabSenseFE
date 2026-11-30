@@ -1,6 +1,8 @@
 // 2026-11-30 00:24 (+07): về gốc, dịch khung và hủy việc đang chạy (M03; dùng lại khi hiệu chuẩn).
 // 2026-11-30 17:11 (+07): thêm nút mũi tên, chọn bước đi và nút "Đặt gốc tại đây".
 // 2026-11-30 19:06 (+07): đảo chiều mũi tên; chọn tốc độ 1–100 mm/s trên panel.
+// 2026-11-30 22:15 (+07): báo khi tốc độ vượt mức trục Z chạy được.
+// 2026-11-30 22:25 (+07): xếp dọc bước đi, tốc độ, góc gốc để ô và ghi chú không lệch cột.
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
@@ -9,7 +11,7 @@ import railService from "../../../services/railService";
 import { useRailAction } from "../../../components/rails/useRailData";
 import { ActionMessage, ConfirmModal, Field } from "../../../components/rails/RailUi";
 import {
-  checkJog, checkJogSpeed, formatMm, jobLabel, jogBlockReason, JOG_STEPS, ORIGIN_CORNERS, padMoves, phaseInfo,
+  checkJog, checkJogSpeed, formatMm, jobLabel, jogBlockReason, JOG_STEPS, ORIGIN_CORNERS, padMoves, phaseInfo, speedNote,
 } from "../../../components/rails/railModel";
 
 const CORNER_KEY = "crabsense.rail.originCorner";
@@ -81,7 +83,7 @@ export default function MovePanel({ rail, reload }) {
           <p className="rail-warning">Khung chưa có gốc (mới mất điện, mất mạng hoặc lỗi). Dùng mũi tên đưa camera về vạch gốc rồi bấm &quot;Đặt gốc tại đây&quot;. Lúc này chưa chặn được vùng an toàn, gần mép hãy chọn bước nhỏ.</p>
         )}
 
-        <div className="rail-form">
+        <div className="rail-stack">
           <fieldset className="rail-days">
             <legend>Mỗi lần bấm đi (mm)</legend>
             {JOG_STEPS.map(value => (
@@ -97,6 +99,7 @@ export default function MovePanel({ rail, reload }) {
             <button type="submit" className="rail-button" disabled={speedSave.busy || Boolean(speedInvalid)}>Đặt tốc độ</button>
           </form>
           {speedInvalid && <p className="rail-note">{speedInvalid}</p>}
+          {!speedInvalid && speedNote(speed) && <p className="rail-note">{speedNote(speed)}</p>}
           <ActionMessage error={speedSave.error} notice={speedSave.notice} />
           <Field label="Góc gốc nằm ở" hint="Mũi tên đi ngược thì đổi mục này.">
             <select value={corner} onChange={e => chooseCorner(e.target.value)}>

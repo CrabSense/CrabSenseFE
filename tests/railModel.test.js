@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildGrid, checkCaptureSettings, checkJog, checkJogSpeed, checkLimits, checkStop, cornerCells, cornersReady,
-  daysText, minuteToTime, railErrorMessage, railState, timeToMinute, jobLabel, padMoves, zoneFromCorners,
+  daysText, minuteToTime, railErrorMessage, railState, speedNote, timeToMinute, jobLabel, padMoves, zoneFromCorners,
 } from "../src/components/rails/railModel.js";
 
 test("schedule time and weekdays", () => {
@@ -76,6 +76,13 @@ test("arrow buttons follow the corner where the origin is", () => {
   assert.equal(checkJogSpeed("10"), "");
   assert.notEqual(checkJogSpeed("0"), "");
   assert.notEqual(checkJogSpeed("101"), "");
+});
+
+// 2026-11-30 22:15 (+07): cảnh báo tốc độ trục Z.
+test("speed note appears only above what the vertical axis can do", () => {
+  assert.equal(speedNote("40"), "");
+  assert.equal(speedNote(""), "");
+  assert.match(speedNote("41"), /trục Z chỉ chạy tối đa khoảng 40 mm\/s/);
 });
 
 test("safe zone is the rectangle that stays inside every saved corner", () => {

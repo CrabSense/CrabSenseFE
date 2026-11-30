@@ -1,10 +1,11 @@
 // 2026-11-30 00:24 (+07): M05 cài đặt chụp.
+// 2026-11-30 22:15 (+07): báo khi tốc độ vượt mức trục Z chạy được.
 import { useState } from "react";
 import { Panel } from "../../../components/system/SystemChrome";
 import railService from "../../../services/railService";
 import { useRailAction } from "../../../components/rails/useRailData";
 import { ActionMessage, Field } from "../../../components/rails/RailUi";
-import { checkCaptureSettings, MAX_RETRIES } from "../../../components/rails/railModel";
+import { checkCaptureSettings, MAX_RETRIES, speedNote } from "../../../components/rails/railModel";
 import { tabProps } from "./railProps";
 
 export default function SettingsTab({ rail, reload }) {
@@ -37,6 +38,7 @@ export default function SettingsTab({ rail, reload }) {
           </Field>
         </div>
         <label className="rail-check"><input type="checkbox" checked={form.useIrLamp} onChange={e => set("useIrLamp", e.target.checked)} />Bật đèn hồng ngoại khi chụp</label>
+        {!invalid && speedNote(form.speedMmPerSec) && <p className="rail-note">{speedNote(form.speedMmPerSec)}</p>}
         <ActionMessage error={invalid || error} notice={notice} />
         <div className="rail-actions">
           <button type="submit" className="rail-button rail-button-primary" disabled={busy || Boolean(invalid)}>{busy ? "Đang lưu..." : "Lưu cài đặt"}</button>
