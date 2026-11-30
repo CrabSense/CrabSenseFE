@@ -177,16 +177,24 @@ export const ORIGIN_CORNERS = {
   bl: "Dưới trái", tl: "Trên trái", br: "Dưới phải", tr: "Trên phải",
 };
 
-/** Mỗi mũi tên đi trục nào, bao nhiêu mm. Số dương là đi xa gốc, nên phụ thuộc vị trí góc gốc. */
+/** Mỗi mũi tên đi trục nào, bao nhiêu mm. Dấu khớp cơ khí hiện tại; góc gốc vẫn đảo chiều tương đối. */
 export function padMoves(corner, step) {
-  const right = corner.endsWith("r") ? -step : step;
-  const up = corner.startsWith("t") ? -step : step;
+  // 2026-11-30 19:06 (+07): đảo dấu — trái/phải và lên/xuống trước đó ngược với máy.
+  const right = corner.endsWith("r") ? step : -step;
+  const up = corner.startsWith("t") ? step : -step;
   return {
     up: { axis: "z", distance: up },
     down: { axis: "z", distance: -up },
     left: { axis: "x", distance: -right },
     right: { axis: "x", distance: right },
   };
+}
+
+/** Tốc độ jog trên panel điều khiển: 1–100 mm/s. */
+export function checkJogSpeed(speed) {
+  const value = number(speed);
+  return Number.isInteger(value) && value >= 1 && value <= 100
+    ? "" : "Tốc độ là số nguyên từ 1 đến 100 mm/s.";
 }
 
 export const ZONE_CORNERS = [

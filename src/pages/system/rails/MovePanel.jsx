@@ -1,6 +1,7 @@
 // 2026-11-30 00:24 (+07): về gốc, dịch khung và hủy việc đang chạy (M03; dùng lại khi hiệu chuẩn).
 // 2026-11-30 17:11 (+07): thêm nút mũi tên, chọn bước đi và nút "Đặt gốc tại đây".
-import { useState } from "react";
+// 2026-11-30 19:06 (+07): đảo chiều mũi tên; chọn tốc độ 1–100 mm/s trên panel.
+import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import { Panel } from "../../../components/system/SystemChrome";
@@ -8,7 +9,7 @@ import railService from "../../../services/railService";
 import { useRailAction } from "../../../components/rails/useRailData";
 import { ActionMessage, ConfirmModal, Field } from "../../../components/rails/RailUi";
 import {
-  checkJog, formatMm, jobLabel, jogBlockReason, JOG_STEPS, ORIGIN_CORNERS, padMoves, phaseInfo,
+  checkJog, checkJogSpeed, formatMm, jobLabel, jogBlockReason, JOG_STEPS, ORIGIN_CORNERS, padMoves, phaseInfo,
 } from "../../../components/rails/railModel";
 
 const CORNER_KEY = "crabsense.rail.originCorner";
@@ -32,20 +33,34 @@ function savedCorner() {
 export default function MovePanel({ rail, reload }) {
   const { busy, run, error, notice } = useRailAction(reload);
   const zero = useRailAction(reload);
+  const speedSave = useRailAction(reload);
   const [axis, setAxis] = useState("x");
   const [distance, setDistance] = useState("10");
   const [step, setStep] = useState(10);
+  const [speed, setSpeed] = useState(String(rail.speedMmPerSec ?? 10));
   const [corner, setCorner] = useState(savedCorner);
   const [confirmZero, setConfirmZero] = useState(false);
   const blocked = jogBlockReason(rail);
   const invalid = checkJog(distance);
+  const speedInvalid = checkJogSpeed(speed);
   const moves = padMoves(corner, step);
+  useEffect(() => { setSpeed(String(rail.speedMmPerSec ?? 10)); }, [rail.speedMmPerSec]);
   const move = (moveAxis, value) => run(() => railService.jog(rail.id, moveAxis, value),
     "Đã gửi lệnh dịch trục " + moveAxis.toUpperCase() + " " + formatMm(value) + " mm.");
   const jog = event => {
     event.preventDefault();
     if (blocked || invalid) return;
     move(axis, Number(distance));
+  };
+  const applySpeed = event => {
+    event.preventDefault();
+    if (speedInvalid) return;
+    speedSave.run(() => railService.saveCaptureSettings(rail.id, {
+      speedMmPerSec: Number(speed),
+      settleMs: rail.settleMs,
+      useIrLamp: rail.useIrLamp,
+      retries: rail.captureRetries,
+    }), "Đã đặt tốc độ " + speed + " mm/s.");
   };
   const chooseCorner = value => {
     setCorner(value);
@@ -75,6 +90,14 @@ export default function MovePanel({ rail, reload }) {
               </label>
             ))}
           </fieldset>
+          <form onSubmit={applySpeed} className="rail-form" style={{ margin: 0 }}>
+            <Field label="Tốc độ (mm/s)" hint="Từ 1 đến 100. Bấm Đặt tốc độ rồi mới jog.">
+              <input type="number" min="1" max="100" step="1" value={speed} onChange={e => setSpeed(e.target.value)} />
+            </Field>
+            <button type="submit" className="rail-button" disabled={speedSave.busy || Boolean(speedInvalid)}>Đặt tốc độ</button>
+          </form>
+          {speedInvalid && <p className="rail-note">{speedInvalid}</p>}
+          <ActionMessage error={speedSave.error} notice={speedSave.notice} />
           <Field label="Góc gốc nằm ở" hint="Mũi tên đi ngược thì đổi mục này.">
             <select value={corner} onChange={e => chooseCorner(e.target.value)}>
               {Object.entries(ORIGIN_CORNERS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}

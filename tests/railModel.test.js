@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildGrid, checkCaptureSettings, checkJog, checkLimits, checkStop, cornerCells, cornersReady,
+  buildGrid, checkCaptureSettings, checkJog, checkJogSpeed, checkLimits, checkStop, cornerCells, cornersReady,
   daysText, minuteToTime, railErrorMessage, railState, timeToMinute, jobLabel, padMoves, zoneFromCorners,
 } from "../src/components/rails/railModel.js";
 
@@ -66,13 +66,16 @@ test("server codes become Vietnamese messages", () => {
 
 // 2026-11-30 17:11 (+07): nút mũi tên và vùng an toàn 4 góc.
 test("arrow buttons follow the corner where the origin is", () => {
-  assert.deepEqual(padMoves("bl", 10).up, { axis: "z", distance: 10 });
-  assert.deepEqual(padMoves("bl", 10).left, { axis: "x", distance: -10 });
-  assert.deepEqual(padMoves("tl", 5).up, { axis: "z", distance: -5 });
-  assert.deepEqual(padMoves("tl", 5).down, { axis: "z", distance: 5 });
-  assert.deepEqual(padMoves("br", 50).right, { axis: "x", distance: -50 });
-  assert.deepEqual(padMoves("tr", 1).left, { axis: "x", distance: 1 });
+  assert.deepEqual(padMoves("bl", 10).up, { axis: "z", distance: -10 });
+  assert.deepEqual(padMoves("bl", 10).left, { axis: "x", distance: 10 });
+  assert.deepEqual(padMoves("tl", 5).up, { axis: "z", distance: 5 });
+  assert.deepEqual(padMoves("tl", 5).down, { axis: "z", distance: -5 });
+  assert.deepEqual(padMoves("br", 50).right, { axis: "x", distance: 50 });
+  assert.deepEqual(padMoves("tr", 1).left, { axis: "x", distance: -1 });
   assert.equal(jobLabel("setzero"), "Đặt gốc");
+  assert.equal(checkJogSpeed("10"), "");
+  assert.notEqual(checkJogSpeed("0"), "");
+  assert.notEqual(checkJogSpeed("101"), "");
 });
 
 test("safe zone is the rectangle that stays inside every saved corner", () => {
