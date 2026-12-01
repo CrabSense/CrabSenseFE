@@ -2,9 +2,10 @@
 // 2026-12-01 10:42 (+07): bật tắt chụp và mở điểm dừng ngay trên dòng của hộp.
 import PropTypes from "prop-types";
 import { Pill } from "./RailUi";
-import { cellName, crabText, formatMm, slotList, stopInfo } from "./railModel";
+// 2026-12-01 19:25 (+07): cột vị trí ô ghi theo chỗ hộp nằm thật.
+import { crabText, formatMm, slotCellName, slotList, stopInfo } from "./railModel";
 
-export default function SlotList({ slots, selected, onSelect, onToggle, onStop, busy = false }) {
+export default function SlotList({ tiers, columns, slots, selected, onSelect, onToggle, onStop, busy = false }) {
   if (!slots.length) return <p className="rail-note">Chưa có hộp nào được xếp vào ô.</p>;
   return (
     <div className="rail-grid-scroll" role="region" aria-label="Danh sách hộp đã xếp" tabIndex={0}>
@@ -18,7 +19,7 @@ export default function SlotList({ slots, selected, onSelect, onToggle, onStop, 
               <td>{order || "—"}</td>
               <td>{onSelect ? <button type="button" className="rail-link" onClick={() => onSelect(slot)}>{slot.boxCode}</button> : slot.boxCode}</td>
               <td>{crabText(slot)}</td>
-              <td>{cellName(slot.tier, slot.column)}</td>
+              <td>{slotCellName(tiers, columns, slots, slot)}</td>
               <td>
                 <span className="rail-actions">
                   <Pill tone={status.tone}>{status.label}</Pill>
@@ -45,6 +46,8 @@ export default function SlotList({ slots, selected, onSelect, onToggle, onStop, 
   );
 }
 SlotList.propTypes = {
+  tiers: PropTypes.number.isRequired,
+  columns: PropTypes.number.isRequired,
   slots: PropTypes.array.isRequired,
   selected: PropTypes.string,
   onSelect: PropTypes.func,

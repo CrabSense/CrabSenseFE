@@ -2,11 +2,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildGrid, checkCaptureSettings, checkJog, checkLimits, checkStop, cornerCells, cornersReady,
+  buildGrid, slotCellName, checkCaptureSettings, checkJog, checkLimits, checkStop, cornerCells, cornersReady,
   daysText, minuteToTime, railErrorMessage, railState, speedMm, speedText, timeToMinute, jobLabel, padMoves, machineJog, viewMm, viewPose, zoneFromCorners, zoneFromPoints, planeExtent, planeDot,
   JOG_STEP_MIN, JOG_STEP_MAX, JOG_UNHOMED_MAX, jogStepCap, motionFailReason,
   jogBlockReason, jogPastFrame, motorMode, crabText, slotList, boxLegs, boxMoveBlockReason, driveToBox, jogWaitMs, aiCameraOptions, idleBoards, railFaultHelp, railStatusNotes,
-  moveBlockReason, checkTarget, railSummary, DEFAULT_ZONE_MARKS, defaultStop,
+  moveBlockReason, checkTarget, railSummary, DEFAULT_ZONE_MARKS, defaultStop, runNowBlockReason, decodeCorners, encodeCorners,
 } from "../src/components/rails/railModel.js";
 
 test("schedule time and weekdays", () => {
@@ -52,6 +52,27 @@ test("grid and corner cells", () => {
   assert.deepEqual([...cornerCells(1, 1).keys()], ["0:0"]);
   assert.equal(cornersReady(2, 3, [slot(0, 0), slot(0, 2), slot(1, 0)]), true);
   assert.equal(cornersReady(2, 3, [slot(0, 0), slot(0, 2), slot(1, 0, "needs_check")]), false);
+});
+
+// 2026-12-01 19:25 (+07): lưới xếp hộp đúng chỗ như sơ đồ, ô đã lưu giữ nguyên.
+test("grid follows the taught stops like the map", () => {
+  const box = (n, tier, column, stopX, stopZ) => ({ boxCode: n, tier, column, stopX, stopZ });
+  const rack = [box(1, 0, 0, 130, 150), box(2, 0, 1, 130, 300), box(3, 1, 0, 130, 450),
+    box(4, 1, 1, 430, 450), box(5, 2, 0, 430, 300), box(6, 2, 1, 430, 150)];
+  const codes = grid => grid.map(row => row.map(cell => cell.slot?.boxCode ?? 0));
+  const grid = buildGrid(3, 2, rack);
+  assert.deepEqual(codes(grid), [[3, 4], [2, 5], [1, 6]]);
+  assert.equal(grid[0][0].key, "1:0");
+  assert.equal(slotCellName(3, 2, rack, rack[0]), "Tầng 3 · Cột 1");
+  assert.deepEqual(slotList(rack).map(item => item.slot.boxCode), [1, 2, 3, 4, 5, 6]);
+  // lệch vài milimét vẫn cùng hàng, cùng cột
+  assert.deepEqual(codes(buildGrid(3, 2, rack.map((b, i) => ({ ...b, stopX: b.stopX + i, stopZ: b.stopZ - i })))),
+    [[3, 4], [2, 5], [1, 6]]);
+  // hộp chưa có điểm dừng lấp vào chỗ còn trống
+  assert.deepEqual(codes(buildGrid(3, 2, [...rack.slice(0, 5), box(6, 2, 1, null, null)])), [[3, 4], [2, 5], [1, 6]]);
+  // chưa đủ hàng cột hoặc trùng điểm thì giữ ô đã lưu
+  assert.deepEqual(codes(buildGrid(3, 2, rack.slice(0, 2))), [[1, 2], [0, 0], [0, 0]]);
+  assert.deepEqual(codes(buildGrid(3, 2, [...rack.slice(0, 5), box(6, 2, 1, 430, 300)])), [[1, 2], [3, 4], [5, 6]]);
 });
 
 test("rail state puts faults before connection and work", () => {
@@ -146,13 +167,15 @@ test("rack teach defaults match the measured 3 by 2 frame", () => {
     1: { x: 0, z: 0 }, 2: { x: 0, z: 450 }, 3: { x: 630, z: 450 }, 4: { x: 630, z: 0 },
   });
   assert.deepEqual(zoneFromPoints(DEFAULT_ZONE_MARKS), { x: 630, z: 450 });
-  assert.deepEqual(defaultStop(1, 1), { x: 130, z: 150 });
-  assert.deepEqual(defaultStop(1, 2), { x: 130, z: 300 });
-  assert.deepEqual(defaultStop(2, 1), { x: 130, z: 450 });
-  assert.deepEqual(defaultStop(2, 2), { x: 430, z: 450 });
-  assert.deepEqual(defaultStop(3, 1), { x: 430, z: 300 });
-  assert.deepEqual(defaultStop(3, 2), { x: 430, z: 150 });
-  assert.equal(defaultStop(4, 1), null);
+  // 2026-12-01 18:40 (+07): gọi bằng số tầng, cột từ 0 như màn Hiệu chỉnh đang gọi.
+  assert.deepEqual(defaultStop(0, 0), { x: 130, z: 150 });
+  assert.deepEqual(defaultStop(0, 1), { x: 130, z: 300 });
+  assert.deepEqual(defaultStop(1, 0), { x: 130, z: 450 });
+  assert.deepEqual(defaultStop(1, 1), { x: 430, z: 450 });
+  assert.deepEqual(defaultStop(2, 0), { x: 430, z: 300 });
+  assert.deepEqual(defaultStop(2, 1), { x: 430, z: 150 });
+  assert.equal(defaultStop(3, 0), null);
+  assert.equal(defaultStop(0, 2), null);
 });
 
 test("safe zone is the rectangle that stays inside every saved corner", () => {
@@ -291,4 +314,28 @@ test("quãng dài ở tốc độ thấp được chờ lâu hơn 2 phút", () =
   assert.equal(jogWaitMs(20, "z", 450), 228750);
   assert.equal(jogWaitMs(10, "z", -450), 397500);
   assert.equal(jogWaitMs(undefined, "z", 450), 228750);
+});
+
+// 2026-12-01 19:12 (+07): điều kiện bấm "Chạy lịch ngay".
+test("run now needs an idle homed rail, an active schedule and a box with a stop", () => {
+  const rail = { online: true, homed: true, schedulePaused: false };
+  const slots = [{ enabled: true, paused: false, stopStatus: "valid" }];
+  assert.equal(runNowBlockReason(rail, slots), "");
+  assert.match(runNowBlockReason({ ...rail, schedulePaused: true }, slots), /Cho lịch chạy lại/);
+  assert.match(runNowBlockReason({ ...rail, online: false }, slots), /mất kết nối/);
+  assert.match(runNowBlockReason({ ...rail, homed: false }, slots), /Đặt gốc/);
+  assert.match(runNowBlockReason({ ...rail, currentKind: "scheduled" }, slots), /đang chạy/);
+  assert.match(runNowBlockReason(rail, [{ enabled: false, stopStatus: "valid" }]), /Chưa có hộp/);
+  assert.match(runNowBlockReason(null, slots), /trạng thái/);
+});
+
+// 2026-12-01 22:06 (+07): 4 góc đổi qua lại với chuỗi controller giữ.
+test("corner points round-trip through the controller text", () => {
+  const marks = { 1: { x: 0, z: 0 }, 3: { x: 630.456, z: -450 } };
+  assert.equal(encodeCorners(marks), "0,0;;630.46,-450;");
+  assert.deepEqual(decodeCorners("0,0;;630.46,-450;"), { 1: { x: 0, z: 0 }, 3: { x: 630.46, z: -450 } });
+  assert.equal(encodeCorners({}), ";;;");
+  assert.deepEqual(decodeCorners(";;;"), {});
+  assert.deepEqual(decodeCorners(null), {});
+  assert.deepEqual(decodeCorners("a,b;1;,2;"), {});
 });

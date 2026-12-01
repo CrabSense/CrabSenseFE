@@ -6,7 +6,8 @@ import farmManagementService from "../../services/farmManagementService";
 import useRailData, { useRailAction } from "../../components/rails/useRailData";
 import { ActionMessage, ConfirmModal } from "../../components/rails/RailUi";
 import RailPlane from "../../components/rails/RailPlane";
-import { buildGrid, cellName, checkStop, crabText, DEFAULT_ZONE_MARKS, defaultStop, formatMm, TEACH_POINTS, viewPose, zoneFromPoints } from "../../components/rails/railModel";
+// 2026-12-01 19:25 (+07): tên ô lấy theo chỗ hộp nằm thật.
+import { buildGrid, checkStop, crabText, DEFAULT_ZONE_MARKS, decodeCorners, defaultStop, encodeCorners, formatMm, TEACH_POINTS, viewPose, zoneFromPoints } from "../../components/rails/railModel";
 import MovePanel from "./MovePanel";
 import { tabProps } from "./railProps";
 
@@ -14,8 +15,16 @@ const DEFAULT_NAMES = Object.fromEntries(TEACH_POINTS.map(key => [key, "Điểm 
 
 export default function CalibrationTab({ rail, slots = [], reload }) {
   const [which, setWhich] = useState("zone");
-  const [marks, setMarks] = useState({});
   const [names, setNames] = useState(DEFAULT_NAMES);
+  // 2026-12-01 22:06 (+07): 4 góc đọc từ controller. Góc vừa ghi hiện ngay cho tới khi controller báo số mới.
+  const [written, setWritten] = useState(null);
+  const [seen, setSeen] = useState(rail.corners);
+  if (rail.corners !== seen) {
+    setSeen(rail.corners);
+    setWritten(null);
+  }
+  const hasCorners = rail.corners != null;
+  const marks = decodeCorners(hasCorners ? written ?? rail.corners : "");
   const [confirm, setConfirm] = useState("");
   const [boxId, setBoxId] = useState("");
   const [pick, setPick] = useState({});
@@ -32,18 +41,19 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
   const free = (boxes.data || []).filter(box => !used.has(box.id));
   const cells = buildGrid(rail.tiers || 0, rail.columns || 0, slots).flat();
 
+  const writeCorners = async next => {
+    const text = encodeCorners(next);
+    await railService.saveCorners(rail.id, text);
+    setWritten(text);
+  };
   const teachPoint = key => {
     if (!hasPosition) return;
-    setMarks(current => ({ ...current, [key]: { x: pose.x, z: pose.z } }));
-    save.run(() => Promise.resolve(), "Đã ghi " + label(key) + ".");
+    save.run(() => writeCorners({ ...marks, [key]: { x: pose.x, z: pose.z } }), "Đã ghi " + label(key) + ".");
   };
   const clearPoint = key => {
-    setMarks(current => {
-      const next = { ...current };
-      delete next[key];
-      return next;
-    });
-    save.run(() => Promise.resolve(), "Đã xóa " + label(key) + ".");
+    const next = { ...marks };
+    delete next[key];
+    save.run(() => writeCorners(next), "Đã xóa " + label(key) + ".");
   };
   const teachBox = item => {
     if (!hasPosition) return;
@@ -71,8 +81,8 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
     }, "Đã xếp " + (box?.code || "hộp") + " và ghi điểm.");
   };
   const fillDefaults = () => {
-    setMarks(DEFAULT_ZONE_MARKS);
     save.run(async () => {
+      if (hasCorners) await writeCorners(DEFAULT_ZONE_MARKS);
       for (const cell of cells) {
         if (!cell.slot) continue;
         const stop = defaultStop(cell.tier, cell.column);
@@ -105,6 +115,13 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
           </div>
           {which === "zone" ? (
             <>
+              <p className="rail-note">
+                {hasCorners
+                  ? "Bốn góc lưu trên controller. Controller khởi động lại hoặc mất Wi-Fi thì ghi lại."
+                  : rail.online
+                    ? "Controller chưa báo 4 góc. Nạp lại controller và chạy lại Kiosk."
+                    : "Controller đang mất kết nối nên chưa đọc được 4 góc."}
+              </p>
               <div className="rail-grid-scroll">
                 <table className="rail-table">
                   <thead>
@@ -124,7 +141,7 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
                           <td>
                             <span className="rail-actions">
                               <button type="button" className={"rail-button" + (point ? " rail-button-primary" : "")}
-                                disabled={!hasPosition || save.busy} onClick={() => teachPoint(key)}>Ghi</button>
+                                disabled={!hasPosition || !hasCorners || save.busy} onClick={() => teachPoint(key)}>Ghi</button>
                               <button type="button" className="rail-button" disabled={!point || save.busy}
                                 onClick={() => clearPoint(key)}>Xóa</button>
                             </span>
@@ -157,7 +174,7 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
                     if (cell.slot) {
                       return (
                         <tr key={cell.key} className={cell.slot.boxId === boxId ? "is-selected" : ""}>
-                          <td>{cellName(cell.tier, cell.column)}</td>
+                          <td>{cell.name}</td>
                           <td>{cell.slot.boxCode}</td>
                           <td>{crabText(cell.slot)}</td>
                           <td>{cell.slot.stopX == null ? "Chưa ghi" : "X " + formatMm(cell.slot.stopX) + " · Z " + formatMm(cell.slot.stopZ)}</td>
@@ -174,7 +191,7 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
                     }
                     return (
                       <tr key={cell.key}>
-                        <td>{cellName(cell.tier, cell.column)}</td>
+                        <td>{cell.name}</td>
                         <td>
                           <select className="rail-input" value={pick[cell.key] || ""}
                             onChange={e => setPick(current => ({ ...current, [cell.key]: e.target.value }))}>
@@ -201,7 +218,9 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
       {confirm === "reset" && (
         <ConfirmModal title="Reset mọi điểm?" confirmLabel="Reset điểm" danger busy={save.busy} error={save.error}
           onClose={() => setConfirm("")}
-          onConfirm={() => { setMarks({}); save.run(() => Promise.resolve(), "Đã reset mọi điểm."); setConfirm(""); }}>
+          onConfirm={async () => {
+            if (await save.run(() => writeCorners({}), "Đã reset mọi điểm.")) setConfirm("");
+          }}>
           Xóa tọa độ 4 góc. Tên giữ nguyên.
         </ConfirmModal>
       )}

@@ -226,13 +226,53 @@ export function railSummary(tiers, columns, slots = []) {
   };
 }
 
+// 2026-12-01 19:25 (+07): lưới vẽ hộp theo chỗ nằm thật (điểm dừng) giống sơ đồ Hiệu chuẩn: Z lớn ở trên, X nhỏ bên trái.
+// tier, column, key của ô vẫn là ô đã lưu (máy chủ xếp thứ tự chụp theo đó); name là tên theo chỗ vẽ.
+const SAME_LINE_MM = 50; // hai điểm lệch nhau không quá mức này là cùng một hàng hoặc cột
+const stopLines = values => [...values].sort((a, b) => a - b)
+  .filter((value, i, all) => i === 0 || value - all[i - 1] > SAME_LINE_MM);
+const lineOf = (starts, value) => starts.filter(start => start <= value).length - 1;
+
+/** Ô đã lưu → chỗ vẽ. null khi điểm dừng không tạo đúng số hàng, số cột: vẽ theo ô đã lưu. */
+function placesByStop(tiers, columns, slots) {
+  const taught = slots.filter(slot => slot.stopX != null && slot.stopZ != null);
+  const xs = stopLines(taught.map(slot => slot.stopX));
+  const zs = stopLines(taught.map(slot => slot.stopZ));
+  if (!taught.length || xs.length !== columns || zs.length !== tiers) return null;
+  const places = new Map(taught.map(slot => [slot.tier + ":" + slot.column,
+    (tiers - 1 - lineOf(zs, slot.stopZ)) * columns + lineOf(xs, slot.stopX)]));
+  const used = new Set(places.values());
+  if (used.size !== taught.length) return null;
+  // Ô trống và hộp chưa có điểm dừng lấp vào các chỗ còn lại theo thứ tự.
+  let next = 0;
+  for (let cell = 0; cell < tiers * columns; cell++) {
+    const key = Math.floor(cell / columns) + ":" + (cell % columns);
+    if (places.has(key)) continue;
+    while (used.has(next)) next++;
+    places.set(key, next++);
+  }
+  return places;
+}
+
 export function buildGrid(tiers, columns, slots = []) {
   const byCell = new Map(slots.map(slot => [slot.tier + ":" + slot.column, slot]));
-  return Array.from({ length: Math.max(0, tiers) }, (_, tier) =>
-    Array.from({ length: Math.max(0, columns) }, (_, column) => ({
-      tier, column, key: tier + ":" + column, slot: byCell.get(tier + ":" + column) || null,
-    })));
+  const places = placesByStop(tiers, columns, slots);
+  const rows = Array.from({ length: Math.max(0, tiers) }, () => Array(Math.max(0, columns)).fill(null));
+  rows.forEach((_, tier) => {
+    for (let column = 0; column < columns; column++) {
+      const key = tier + ":" + column;
+      const at = places ? places.get(key) : tier * columns + column;
+      const row = Math.floor(at / columns);
+      rows[row][at % columns] = { tier, column, key, name: cellName(row, at % columns), slot: byCell.get(key) || null };
+    }
+  });
+  return rows;
 }
+
+/** Tên ô của một hộp theo chỗ vẽ trên lưới. */
+export const slotCellName = (tiers, columns, slots, slot) =>
+  buildGrid(tiers, columns, slots).flat().find(cell => cell.key === slot.tier + ":" + slot.column)?.name
+    || cellName(slot.tier, slot.column);
 
 /** Ba ô góc dùng để nội suy. Giá 1 cột hoặc 1 tầng thì có ô giữ hai vai. */
 export function cornerCells(tiers, columns) {
@@ -352,7 +392,8 @@ const DEFAULT_STOPS = {
   "3,1": { x: 430, z: 300 },
   "3,2": { x: 430, z: 150 },
 };
-export const defaultStop = (tier, column) => DEFAULT_STOPS[tier + "," + column] || null;
+// 2026-12-01 18:40 (+07): bảng trên đánh số tầng, cột từ 1 còn ô của khung đánh số từ 0; trước đây điền nhầm ô và bỏ sót.
+export const defaultStop = (tier, column) => DEFAULT_STOPS[(tier + 1) + "," + (column + 1)] || null;
 
 /** Đủ 4 điểm thì vùng chạy là hình chữ nhật từ gốc tới max X và max Z. */
 export function zoneFromPoints(marks) {
@@ -423,6 +464,18 @@ export function moveBlockReason(rail) {
   const blocked = jogBlockReason(rail);
   if (blocked) return blocked;
   return !rail.homed || rail.error ? "Đặt gốc trước khi đưa camera tới điểm." : "";
+}
+
+// 2026-12-01 19:12 (+07): lý do chưa bấm được "Chạy lịch ngay"; rỗng là bấm được.
+export function runNowBlockReason(rail, slots = []) {
+  if (!rail) return "Chưa có trạng thái khung.";
+  if (rail.enabled === false) return "Khung đang bị tạm khóa.";
+  if (rail.schedulePaused) return "Lịch đang dừng. Bấm Cho lịch chạy lại trước.";
+  if (!rail.online) return "Khung đang mất kết nối.";
+  const blocked = moveBlockReason(rail);
+  if (blocked) return blocked;
+  return slots.some(slot => slot.enabled && !slot.paused && slot.stopStatus === "valid")
+    ? "" : "Chưa có hộp nào đang bật và có điểm dừng hợp lệ.";
 }
 
 export function checkTarget(x, z, maxX, maxZ) {
@@ -539,4 +592,21 @@ export async function driveToBox({ slot, readStatus, jog, stopped }) {
     }
   }
   throw new Error("Chưa tới được hộp sau nhiều lần nhích. Kiểm tra điểm của hộp.");
+}
+
+// 2026-12-01 22:06 (+07): 4 góc vùng chạy do controller giữ, dạng "x,z;x,z;x,z;x,z"; góc chưa ghi để trống.
+export function decodeCorners(text) {
+  const marks = {};
+  String(text || "").split(";").forEach((part, index) => {
+    const key = TEACH_POINTS[index];
+    const values = part.split(",");
+    if (key && values.length === 2 && values.every(value => value !== "" && Number.isFinite(Number(value)))) {
+      marks[key] = { x: Number(values[0]), z: Number(values[1]) };
+    }
+  });
+  return marks;
+}
+export function encodeCorners(marks) {
+  const mm = value => Math.round(Number(value) * 100) / 100;
+  return TEACH_POINTS.map(key => (marks[key] ? mm(marks[key].x) + "," + mm(marks[key].z) : "")).join(";");
 }

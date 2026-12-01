@@ -3,12 +3,12 @@
 // 2026-12-01 10:42 (+07): liệt kê hộp sẽ được chụp theo lịch và cho bật tắt từng hộp.
 import { useCallback, useState } from "react";
 import PropTypes from "prop-types";
-import { Plus } from "lucide-react";
+import { Play, Plus, Square } from "lucide-react";
 import { DataTable, LoadState, Panel } from "../../components/rails/RailPanels";
 import railService from "../../services/railService";
 import useRailData, { useRailAction } from "../../components/rails/useRailData";
 import { ActionMessage, ConfirmModal, Field, Pill, RailModal } from "../../components/rails/RailUi";
-import { DAY_LABELS, daysText, minuteToTime, timeToMinute } from "../../components/rails/railModel";
+import { DAY_LABELS, daysText, minuteToTime, runNowBlockReason, timeToMinute } from "../../components/rails/railModel";
 import SlotList from "../../components/rails/SlotList";
 import MovePanel from "./MovePanel";
 import { tabProps } from "./railProps";
@@ -63,6 +63,10 @@ export default function ControlTab({ rail, slots, reload }) {
   const action = useRailAction(schedules.reload);
   const resume = useRailAction(reload);
   const toggle = useRailAction(reload);
+  // 2026-12-01 19:12 (+07): chạy lịch ngay và dừng lịch.
+  const round = useRailAction(reload);
+  const runBlocked = runNowBlockReason(rail, slots);
+  const stoppable = !rail.schedulePaused || rail.currentKind === "scheduled";
   const [editing, setEditing] = useState(null);
   const [removing, setRemoving] = useState(null);
 
@@ -88,15 +92,25 @@ export default function ControlTab({ rail, slots, reload }) {
         <div className="rail-stack">
           {rail.schedulePaused && (
             <div className="rail-warning">
-              <span>Lịch đang dừng (sau khi đổi giới hạn hoặc mất liên lạc). Kiểm tra điểm dừng rồi cho chạy lại.</span>
+              <span>Lịch đang dừng (do bấm Dừng lịch, đổi giới hạn hoặc mất liên lạc). Kiểm tra vị trí và điểm dừng rồi cho chạy lại.</span>
               <button type="button" className="rail-button" disabled={resume.busy}
-                onClick={() => resume.run(() => railService.resume(rail.id), "Lịch đã chạy lại.")}>Cho lịch chạy lại</button>
+                onClick={() => { round.clear(); resume.run(() => railService.resume(rail.id), "Lịch đã chạy lại."); }}>Cho lịch chạy lại</button>
             </div>
           )}
           <ActionMessage error={resume.error} notice={resume.notice} />
           <div className="rail-actions">
             <button type="button" className="rail-button rail-button-primary" onClick={() => setEditing({})}><Plus size={16} aria-hidden="true" />Thêm lịch</button>
+            <button type="button" className="rail-button" disabled={round.busy || Boolean(runBlocked)}
+              onClick={() => { resume.clear(); round.run(() => railService.runScheduleNow(rail.id), "Đã mở lượt chụp. Khung bắt đầu sau vài giây."); }}>
+              <Play size={16} aria-hidden="true" />Chạy lịch ngay
+            </button>
+            <button type="button" className="rail-button rail-button-danger" disabled={round.busy || !stoppable}
+              onClick={() => { resume.clear(); round.run(() => railService.stopSchedule(rail.id), "Đã dừng lịch."); }}>
+              <Square size={16} aria-hidden="true" />Dừng lịch
+            </button>
           </div>
+          {runBlocked && <p className="rail-note" data-testid="run-now-blocked">Chạy lịch ngay: {runBlocked}</p>}
+          <ActionMessage error={round.error} notice={round.notice} />
           <LoadState loading={schedules.loading} error={schedules.data ? "" : schedules.error} onRetry={schedules.reload}>
             <DataTable columns={columns} rows={schedules.data || []} empty="Chưa có lịch chụp." />
           </LoadState>
@@ -107,8 +121,9 @@ export default function ControlTab({ rail, slots, reload }) {
       <MovePanel rail={rail} reload={reload} />
       <Panel title="Hộp được chụp theo lịch">
         <div className="rail-stack">
-          <p className="rail-note">Khung đi lần lượt từ hàng trên xuống, mỗi hàng từ trái qua phải. Hộp đang tắt, bị tạm dừng hoặc chưa có điểm dừng hợp lệ thì không có lượt.</p>
-          <SlotList slots={slots} busy={toggle.busy}
+          {/* 2026-12-01 19:25 (+07): lưới vẽ theo vị trí thật nên thứ tự đi xem ở cột lượt chụp. */}
+          <p className="rail-note">Khung đi lần lượt theo số ở cột Lượt chụp. Hộp đang tắt, bị tạm dừng hoặc chưa có điểm dừng hợp lệ thì không có lượt.</p>
+          <SlotList tiers={rail.tiers} columns={rail.columns} slots={slots} busy={toggle.busy}
             onToggle={slot => toggle.run(() => railService.setSlotEnabled(rail.id, slot.boxId, !slot.enabled),
               "Đã " + (slot.enabled ? "tắt" : "bật") + " hộp " + slot.boxCode + ".")} />
           <ActionMessage error={toggle.error} notice={toggle.notice} />

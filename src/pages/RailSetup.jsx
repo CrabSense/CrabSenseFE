@@ -7,6 +7,7 @@
 // 2026-12-01 17:39 (+07): số hàng và số cột là ô nhập số từ 1 trở lên, bỏ giới hạn trên đã gỡ ở railModel (sửa lỗi biên dịch).
 // 2026-12-01 18:11 (+07): thẻ "Cấu trúc và hộp" bỏ dữ liệu trùng: lưới ô thay cho bảng hộp, chỉ nêu trạng thái khác thường, gập phần controller và khu.
 // 2026-12-01 18:19 (+07): bấm ô thì đưa camera tới hộp, xem camera và lịch sử chụp ngay trong bảng của hộp.
+// 2026-12-01 19:25 (+07): lưới và tên ô ở thẻ "Cấu trúc và hộp" theo chỗ hộp nằm thật, giống sơ đồ Hiệu chuẩn.
 import { useCallback, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { useSearchParams } from "react-router-dom";
@@ -18,7 +19,7 @@ import railService from "../services/railService";
 import useRailData, { useRailAction } from "../components/rails/useRailData";
 import { ActionMessage, ConfirmModal, Field, Pill, RailModal, SlotGrid } from "../components/rails/RailUi";
 import {
-  cellName, buildGrid, crabText, formatMm, railState, railSummary, slotList, stopInfo,
+  buildGrid, slotCellName, crabText, formatMm, railState, railSummary, slotList, stopInfo,
 } from "../components/rails/railModel";
 import { LoadState } from "../components/rails/RailPanels";
 import RailTheme from "../components/rails/railTheme";
@@ -65,11 +66,11 @@ function AssignModal({ rail, cell, boxes, onClose, onDone }) {
   const submit = async event => {
     event.preventDefault();
     if (!chosen) return;
-    if (await run(() => railService.assignSlot(rail.id, chosen, cell.tier, cell.column))) onDone("Đã xếp hộp vào " + cellName(cell.tier, cell.column) + ".");
+    if (await run(() => railService.assignSlot(rail.id, chosen, cell.tier, cell.column))) onDone("Đã xếp hộp vào " + cell.name + ".");
     else onDone("");
   };
   return (
-    <RailModal title={"Xếp hộp vào " + cellName(cell.tier, cell.column)} busy={busy} onClose={onClose}>
+    <RailModal title={"Xếp hộp vào " + cell.name} busy={busy} onClose={onClose}>
       <form onSubmit={submit} className="rail-stack">
         <Field label="Tìm theo mã hộp hoặc dãy"><input type="search" value={search} onChange={e => setSearch(e.target.value)} /></Field>
         <fieldset className="rail-options">
@@ -120,7 +121,7 @@ function SlotModal({ rail, status, slot, slots, onChanged, onClose, onDone, onSt
   return (
     <RailModal title={"Hộp " + slot.boxCode} busy={locked} onClose={onClose}>
       <div className="rail-actions">
-        <span className="rail-note">{cellName(slot.tier, slot.column)} · Cua: {crabText(slot)}</span>
+        <span className="rail-note">{slotCellName(rail.tiers, rail.columns, slots, slot)} · Cua: {crabText(slot)}</span>
         <Pill tone={slot.enabled ? "ok" : "neutral"}>{slot.enabled ? "Đang bật" : "Đang tắt"}</Pill>
         <Pill tone={stopInfo(slot.stopStatus).tone}>Điểm dừng: {stopInfo(slot.stopStatus).label.toLowerCase()}{slot.stopX == null ? "" : " · X " + formatMm(slot.stopX) + " · Z " + formatMm(slot.stopZ)}</Pill>
         {slot.paused && <Pill tone="warn">Tạm dừng chụp: {slot.pauseReason}</Pill>}
@@ -133,12 +134,12 @@ function SlotModal({ rail, status, slot, slots, onChanged, onClose, onDone, onSt
         event.preventDefault();
         if (!target) return;
         const [tier, column] = target.split(":").map(Number);
-        act(() => railService.moveSlot(rail.id, slot.boxId, tier, column), "Đã chuyển hộp " + slot.boxCode + " sang " + cellName(tier, column) + ".");
+        act(() => railService.moveSlot(rail.id, slot.boxId, tier, column), "Đã chuyển hộp " + slot.boxCode + " sang " + empty.find(cell => cell.key === target).name + ".");
       }}>
         <Field label="Chuyển sang ô trống">
           <select value={target} onChange={e => setTarget(e.target.value)} disabled={!empty.length}>
             <option value="">{empty.length ? "Chọn ô" : "Không còn ô trống"}</option>
-            {empty.map(cell => <option key={cell.key} value={cell.key}>{cellName(cell.tier, cell.column)}</option>)}
+            {empty.map(cell => <option key={cell.key} value={cell.key}>{cell.name}</option>)}
           </select>
         </Field>
         <button type="submit" className="rail-button" disabled={locked || !target}>Chuyển ô</button>
@@ -240,7 +241,7 @@ function RailBoard({ areaId, rail, status, areaRails, reloadRails, onChanged, on
       <ActionMessage error={state.error} notice={notice} />
       <SlotGrid tiers={rail.tiers} columns={rail.columns} slots={slots} onSelect={selected => { setNotice(""); setCell(selected); }}
         renderCell={item => {
-          if (!item.slot) return { title: "+ Xếp hộp", lines: [], label: cellName(item.tier, item.column) + ", ô trống, bấm để xếp hộp" };
+          if (!item.slot) return { title: "+ Xếp hộp", lines: [], label: item.name + ", ô trống, bấm để xếp hộp" };
           const stop = stopInfo(item.slot.stopStatus);
           const { order, status } = runs.get(item.slot.boxId);
           const point = item.slot.stopX == null ? null : "X " + formatMm(item.slot.stopX) + " · Z " + formatMm(item.slot.stopZ);
@@ -254,7 +255,7 @@ function RailBoard({ areaId, rail, status, areaRails, reloadRails, onChanged, on
             title: item.slot.boxCode,
             tone: !item.slot.enabled ? "neutral" : item.slot.paused || item.slot.stopStatus !== "valid" ? "warn" : "ok",
             lines,
-            label: [cellName(item.tier, item.column), "hộp " + item.slot.boxCode, ...lines].join(", "),
+            label: [item.name, "hộp " + item.slot.boxCode, ...lines].join(", "),
           };
         }} />
       <p className="rail-note">Bấm ô để xếp hộp; bấm hộp để đưa camera tới, xem camera, xem lịch sử chụp, chuyển ô hoặc bật tắt.</p>

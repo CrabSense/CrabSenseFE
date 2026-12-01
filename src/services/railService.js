@@ -96,6 +96,9 @@ const railService = {
     await awaitMotion(railId);
   },
   resume: railId => request(rail(railId) + "/resume", { method: "POST" }),
+  // 2026-12-01 19:12 (+07): chạy lịch ngay; dừng lượt đang chạy và tạm dừng lịch.
+  runScheduleNow: railId => request(rail(railId) + "/schedule/run-now", { method: "POST" }),
+  stopSchedule: railId => request(rail(railId) + "/schedule/stop", { method: "POST" }),
 
   // Lịch chụp
   schedules: (railId, signal) => list(rail(railId) + "/schedules", { signal }),
@@ -106,6 +109,8 @@ const railService = {
     request(rail(railId) + "/schedules/" + id(scheduleId), { method: "DELETE" }),
 
   // Hiệu chuẩn và cài đặt chụp
+  // 2026-12-01 22:06 (+07): ghi 4 góc xuống controller.
+  saveCorners: (railId, corners) => request(rail(railId) + "/corners", { method: "PUT", body: { corners } }),
   setLimits: (railId, maxX, maxZ) => request(rail(railId) + "/calibration", { method: "PUT", body: { maxX, maxZ } }),
   saveStop: (railId, boxId, x, z) =>
     request(rail(railId) + "/stops/" + id(boxId), { method: "PUT", body: { x, z }, context: "stop" }),
