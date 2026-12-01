@@ -165,3 +165,7 @@
 .rail-panel > h2 { margin:0 0 14px; font-size:16px; font-weight:700; }
 .rail-empty { margin:0; padding:16px; text-align:center; font-size:13px; color:var(--rail-muted); border:1px dashed var(--rail-border); border-radius:var(--rail-radius); }
 .rail-fieldset { border:0; margin:0; padding:0; min-width:0; }
+/* 2026-12-01 18:11 (+07): phần ít dùng gập lại ở thẻ Cấu trúc và hộp. */
+.rail-more > summary { cursor:pointer; padding:12px 4px; font-size:13px; font-weight:650; color:var(--rail-muted); }
+.rail-more > summary:focus-visible { outline:2px solid var(--rail-primary); outline-offset:2px; }
+.rail-more[open] > summary { color:var(--rail-text); }
