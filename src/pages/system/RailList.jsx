@@ -1,4 +1,5 @@
 // 2026-11-30 00:24 (+07): M01 danh sách khung ray của Quản trị hệ thống.
+// 2026-12-01 10:27 (+07): bộ mạch gõ bằng mã; báo khi đăng ký xong mà chưa nối được AI.
 // 2026-11-30 23:52 (+07): chỉ còn thêm, nối thiết bị, cho trại dùng hoặc khóa, gỡ. Việc của trại nằm ở trang quản trị viên trại.
 import { useCallback, useMemo, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
@@ -26,6 +27,7 @@ export default function RailList() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
   const [dialog, setDialog] = useState(null);
+  const [warning, setWarning] = useState("");
 
   const rails = useMemo(() => data?.rails || [], [data]);
   const rows = useMemo(() => {
@@ -34,14 +36,14 @@ export default function RailList() {
     return rails.filter(rail => match(rail) &&
       (!text || (rail.code + " " + rail.farmingAreaName + " " + rail.controllerCode).toLocaleLowerCase("vi").includes(text)));
   }, [rails, search, filter]);
-  const open = (kind, rail) => { action.clear(); setDialog({ kind, rail }); };
+  const open = (kind, rail) => { action.clear(); setWarning(""); setDialog({ kind, rail }); };
   const close = () => setDialog(null);
   const confirm = async (task, notice) => { if (await action.run(task, notice)) close(); };
 
   const columns = [
     { key: "code", label: "Mã khung", render: rail => <strong>{rail.code}</strong> },
     { key: "area", label: "Khu", render: rail => rail.farmingAreaName || "—" },
-    { key: "device", label: "Bộ điều khiển", render: rail => rail.controllerCode || "—" },
+    { key: "device", label: "Bộ mạch", render: rail => rail.controllerCode || "—" },
     { key: "kiosk", label: "Kiosk", render: rail => (rail.kioskId ? "Đã ghép" : <Pill tone="warn">Chưa ghép</Pill>) },
     { key: "online", label: "Kết nối", render: rail => (
       <span className="rail-actions">
@@ -64,7 +66,7 @@ export default function RailList() {
   return (
     <SystemPage
       title="Khung ray camera"
-      description="Thêm khung vào trại, nối bộ điều khiển và Kiosk, cho trại dùng hoặc tạm khóa. Trại tự thiết lập và vận hành khung."
+      description="Thêm khung vào trại bằng mã bộ mạch, ghép Kiosk, cho trại dùng hoặc tạm khóa. Trại tự thiết lập và vận hành khung."
       actions={<>
         <button type="button" className="rail-button" onClick={reload}><RefreshCw size={16} aria-hidden="true" />Làm mới</button>
         <button type="button" className="rail-button rail-button-primary" onClick={() => open("add")} disabled={!data}><Plus size={16} aria-hidden="true" />Đăng ký khung</button>
@@ -90,13 +92,14 @@ export default function RailList() {
                 </Field>
               </div>
               <ActionMessage error={dialog ? "" : action.error} notice={action.notice} />
+              {warning && <p role="alert" className="rail-warning">{warning}</p>}
               <DataTable columns={columns} rows={rows} empty={rails.length ? "Không có khung phù hợp." : "Chưa có khung ray. Bấm Đăng ký khung để thêm."} />
             </div>
           </Panel>
         </div>
       </SystemState>
       {(dialog?.kind === "add" || dialog?.kind === "edit") && data && (
-        <RailForm rail={target} rails={rails} areas={data.areas} onClose={close} onSaved={() => { close(); reload(); }} />
+        <RailForm rail={target} rails={rails} areas={data.areas} onClose={close} onSaved={message => { close(); setWarning(message || ""); reload(); }} />
       )}
       {dialog?.kind === "toggle" && (
         <ConfirmModal title={(target.enabled ? "Khóa khung ray " : "Cho dùng khung ray ") + target.code + "?"}
