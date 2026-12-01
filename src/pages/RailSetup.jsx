@@ -6,6 +6,7 @@
 // 2026-12-01 13:45 (+07): thêm khung, đổi controller và gỡ khung ngay trên trang này.
 // 2026-12-01 17:39 (+07): số hàng và số cột là ô nhập số từ 1 trở lên, bỏ giới hạn trên đã gỡ ở railModel (sửa lỗi biên dịch).
 // 2026-12-01 18:11 (+07): thẻ "Cấu trúc và hộp" bỏ dữ liệu trùng: lưới ô thay cho bảng hộp, chỉ nêu trạng thái khác thường, gập phần controller và khu.
+// 2026-12-01 18:19 (+07): bấm ô thì đưa camera tới hộp, xem camera và lịch sử chụp ngay trong bảng của hộp.
 import { useCallback, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { useSearchParams } from "react-router-dom";
@@ -26,6 +27,8 @@ import ControlTab from "./rails/ControlTab";
 import CalibrationTab from "./rails/CalibrationTab";
 import SettingsTab from "./rails/SettingsTab";
 import HistoryTab from "./rails/HistoryTab";
+import { BoxCamera, BoxHistory } from "./rails/BoxDetail";
+import useBoxMove from "./rails/useBoxMove";
 import RailForm from "./rails/RailForm";
 
 const card = "rounded-2xl border border-[#24382a] bg-[#0d1510] p-5";
@@ -94,10 +97,13 @@ AssignModal.propTypes = {
   onClose: PropTypes.func.isRequired, onDone: PropTypes.func.isRequired,
 };
 
-function SlotModal({ rail, slot, slots, onClose, onDone, onStop }) {
+function SlotModal({ rail, status, slot, slots, onChanged, onClose, onDone, onStop }) {
   const [target, setTarget] = useState("");
   const [removing, setRemoving] = useState(false);
   const { busy, run, error } = useRailAction();
+  // 2026-12-01 18:19 (+07): camera đang đi thì không đóng bảng và không đổi ô.
+  const move = useBoxMove(rail, slot, onChanged);
+  const locked = busy || move.moving;
   const empty = buildGrid(rail.tiers, rail.columns, slots).flat().filter(cell => !cell.slot);
   const act = async (task, notice) => {
     const ok = await run(task);
@@ -112,13 +118,17 @@ function SlotModal({ rail, slot, slots, onClose, onDone, onStop }) {
     );
   }
   return (
-    <RailModal title={"Hộp " + slot.boxCode} busy={busy} onClose={onClose}>
+    <RailModal title={"Hộp " + slot.boxCode} busy={locked} onClose={onClose}>
       <div className="rail-actions">
         <span className="rail-note">{cellName(slot.tier, slot.column)} · Cua: {crabText(slot)}</span>
         <Pill tone={slot.enabled ? "ok" : "neutral"}>{slot.enabled ? "Đang bật" : "Đang tắt"}</Pill>
         <Pill tone={stopInfo(slot.stopStatus).tone}>Điểm dừng: {stopInfo(slot.stopStatus).label.toLowerCase()}{slot.stopX == null ? "" : " · X " + formatMm(slot.stopX) + " · Z " + formatMm(slot.stopZ)}</Pill>
         {slot.paused && <Pill tone="warn">Tạm dừng chụp: {slot.pauseReason}</Pill>}
       </div>
+      <BoxCamera rail={status} slot={slot} move={move} />
+      <BoxHistory railId={rail.id} boxId={slot.boxId} />
+      <section className="rail-section" aria-label="Vị trí trên giá">
+      <h3>Vị trí trên giá</h3>
       <form className="rail-form" onSubmit={event => {
         event.preventDefault();
         if (!target) return;
@@ -131,15 +141,16 @@ function SlotModal({ rail, slot, slots, onClose, onDone, onStop }) {
             {empty.map(cell => <option key={cell.key} value={cell.key}>{cellName(cell.tier, cell.column)}</option>)}
           </select>
         </Field>
-        <button type="submit" className="rail-button" disabled={busy || !target}>Chuyển ô</button>
+        <button type="submit" className="rail-button" disabled={locked || !target}>Chuyển ô</button>
       </form>
       <p className="rail-note">Chuyển ô thì phải kiểm tra lại điểm dừng ở thẻ Hiệu chuẩn.</p>
+      </section>
       <ActionMessage error={error} />
       <div className="rail-actions rail-actions-end">
-        <button type="button" className="rail-button rail-button-danger" disabled={busy} onClick={() => setRemoving(true)}>Gỡ khỏi ô</button>
+        <button type="button" className="rail-button rail-button-danger" disabled={locked} onClick={() => setRemoving(true)}>Gỡ khỏi ô</button>
         {/* 2026-12-01 18:11 (+07): nút mở điểm dừng của hộp chuyển từ bảng vào đây. */}
-        <button type="button" className="rail-button" disabled={busy} onClick={() => onStop(slot.boxId)}>{slot.stopX == null ? "Gán điểm" : "Sửa điểm"}</button>
-        <button type="button" className="rail-button rail-button-primary" disabled={busy}
+        <button type="button" className="rail-button" disabled={locked} onClick={() => onStop(slot.boxId)}>{slot.stopX == null ? "Gán điểm" : "Sửa điểm"}</button>
+        <button type="button" className="rail-button" disabled={locked}
           onClick={() => act(() => railService.setSlotEnabled(rail.id, slot.boxId, !slot.enabled), "Đã " + (slot.enabled ? "tắt" : "bật") + " hộp " + slot.boxCode + ".")}>
           {slot.enabled ? "Tắt hộp" : "Bật hộp"}
         </button>
@@ -148,8 +159,9 @@ function SlotModal({ rail, slot, slots, onClose, onDone, onStop }) {
   );
 }
 SlotModal.propTypes = {
-  rail: PropTypes.object.isRequired, slot: PropTypes.object.isRequired, slots: PropTypes.array.isRequired,
-  onClose: PropTypes.func.isRequired, onDone: PropTypes.func.isRequired, onStop: PropTypes.func.isRequired,
+  rail: PropTypes.object.isRequired, status: PropTypes.object, slot: PropTypes.object.isRequired, slots: PropTypes.array.isRequired,
+  onChanged: PropTypes.func.isRequired, onClose: PropTypes.func.isRequired, onDone: PropTypes.func.isRequired,
+  onStop: PropTypes.func.isRequired,
 };
 
 function LayoutForm({ rail, onSaved }) {
@@ -188,7 +200,7 @@ function LayoutForm({ rail, onSaved }) {
 }
 LayoutForm.propTypes = { rail: PropTypes.object.isRequired, onSaved: PropTypes.func.isRequired };
 
-function RailBoard({ areaId, rail, areaRails, reloadRails, onChanged, onStop }) {
+function RailBoard({ areaId, rail, status, areaRails, reloadRails, onChanged, onStop }) {
   const load = useCallback(async signal => {
     const [boxes, ...slotLists] = await Promise.all([
       farmManagementService.getBoxes({ farmingAreaId: areaId }),
@@ -245,14 +257,15 @@ function RailBoard({ areaId, rail, areaRails, reloadRails, onChanged, onStop }) 
             label: [cellName(item.tier, item.column), "hộp " + item.slot.boxCode, ...lines].join(", "),
           };
         }} />
-      <p className="rail-note">Bấm ô để xếp, chuyển, bật tắt chụp, gán điểm dừng hoặc gỡ hộp.</p>
+      <p className="rail-note">Bấm ô để xếp hộp; bấm hộp để đưa camera tới, xem camera, xem lịch sử chụp, chuyển ô hoặc bật tắt.</p>
       {cell && !slot && <AssignModal rail={rail} cell={cell} boxes={free} onClose={() => setCell(null)} onDone={done} />}
-      {cell && slot && <SlotModal key={slot.boxId} rail={rail} slot={slot} slots={slots} onClose={() => setCell(null)} onDone={done} onStop={onStop} />}
+      {cell && slot && <SlotModal key={slot.boxId} rail={rail} status={status} slot={slot} slots={slots} onChanged={onChanged}
+        onClose={() => setCell(null)} onDone={done} onStop={onStop} />}
     </Card>
   );
 }
 RailBoard.propTypes = {
-  areaId: PropTypes.string.isRequired, rail: PropTypes.object.isRequired,
+  areaId: PropTypes.string.isRequired, rail: PropTypes.object.isRequired, status: PropTypes.object,
   areaRails: PropTypes.array.isRequired, reloadRails: PropTypes.func.isRequired,
   onChanged: PropTypes.func.isRequired, onStop: PropTypes.func.isRequired,
 };
@@ -377,7 +390,7 @@ function RailWorkspace({ rail, tab, onTab, areas, areaRails, reloadRails, onMove
     : (
       <div className="rail-stack">
         {/* 2026-12-01 18:11 (+07): lưới hộp lên đầu; controller và khu ít khi đổi nên gập lại. */}
-        <RailBoard key={"board-" + rail.id + rail.farmingAreaId} areaId={rail.farmingAreaId} rail={rail} areaRails={areaRails}
+        <RailBoard key={"board-" + rail.id + rail.farmingAreaId} areaId={rail.farmingAreaId} rail={rail} status={status} areaRails={areaRails}
           reloadRails={reloadRails} onChanged={reload} onStop={onStop} />
         <LayoutForm key={"size-" + rail.id} rail={rail} onSaved={reloadRails} />
         <details className="rail-more">

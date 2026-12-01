@@ -169,3 +169,10 @@
 .rail-more > summary { cursor:pointer; padding:12px 4px; font-size:13px; font-weight:650; color:var(--rail-muted); }
 .rail-more > summary:focus-visible { outline:2px solid var(--rail-primary); outline-offset:2px; }
 .rail-more[open] > summary { color:var(--rail-text); }
+/* 2026-12-01 18:19 (+07): các phần trong bảng của một hộp. */
+.rail-section { min-width:0; display:flex; flex-direction:column; gap:8px; padding-top:12px; border-top:1px solid var(--rail-border); }
+.rail-section > h3, .rail-section-head > h3 { margin:0; font-size:13.5px; font-weight:700; }
+.rail-section-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.rail-modal > * { flex-shrink:0; }
+.rail-modal .rail-camera img { max-height:240px; }
+.rail-modal .rail-table { min-width:0; }

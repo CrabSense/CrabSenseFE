@@ -6,6 +6,7 @@
 // 2026-11-30 22:58 (+07): thanh kéo tốc độ 1–100 % tự lưu khi thả; thêm chế độ chỉnh tay.
 // 2026-11-30 23:04 (+07): thêm khung xem camera.
 // 2026-12-01 10:38 (+07): thêm đi thẳng tới tọa độ X, Z (hai trục chạy cùng lúc).
+// 2026-12-01 18:26 (+07): nhích quãng dài ở tốc độ thấp thì chờ mạch lâu hơn, không báo lỗi giữa đường.
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
@@ -18,7 +19,7 @@ import CameraPreview from "../../components/rails/CameraPreview";
 import {
   formatMm, jobLabel, jogBlockReason, jogPastFrame, JOG_STEP_MIN, jogStepCap, machineJog, motorMode,
   viewMm, viewPose,
-  padMoves, phaseInfo,
+  padMoves, phaseInfo, jogWaitMs,
 } from "../../components/rails/railModel";
 
 const ARROWS = [
@@ -58,7 +59,7 @@ export default function MovePanel({ rail, reload }) {
   const move = (moveAxis, value) => {
     const over = jogPastFrame(seen, moveAxis, value);
     if (over) { run(() => Promise.reject(new Error(over))); return; }
-    run(() => railService.jog(rail.id, moveAxis, machineJog(value)),
+    run(() => railService.jog(rail.id, moveAxis, machineJog(value), jogWaitMs(speed, moveAxis, value)),
       "Khung đã dịch trục " + moveAxis.toUpperCase() + " " + formatMm(value) + " mm.");
   };
   const saveSpeed = async value => {

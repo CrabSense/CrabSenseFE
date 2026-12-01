@@ -36,8 +36,9 @@ const rail = railId => "/rails/" + id(railId);
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** POST xong chỉ là máy chủ nhận việc. Đợi mạch báo, lỗi thì ném ra để hiện trên nút. */
-async function awaitMotion(railId) {
-  const deadline = Date.now() + 120000;
+// 2026-12-01 18:26 (+07): quãng dài chạy chậm được chờ lâu hơn 2 phút.
+async function awaitMotion(railId, waitMs = 120000) {
+  const deadline = Date.now() + waitMs;
   while (Date.now() < deadline) {
     const status = await request(rail(railId) + "/status");
     if (!status?.currentKind) {
@@ -51,9 +52,9 @@ async function awaitMotion(railId) {
   throw new Error("Chưa nhận được kết quả từ mạch. Xem thẻ Lịch sử chụp.");
 }
 
-async function command(railId, path, body) {
+async function command(railId, path, body, waitMs) {
   await request(rail(railId) + path, { method: "POST", body });
-  await awaitMotion(railId);
+  await awaitMotion(railId, waitMs);
 }
 
 const railService = {
@@ -87,7 +88,7 @@ const railService = {
   // 2026-11-30 17:11 (+07): đặt gốc tại vị trí hiện tại.
   setZero: railId => command(railId, "/set-zero"),
   home: railId => command(railId, "/home"),
-  jog: (railId, axis, distanceMm) => command(railId, "/jog", { axis, distanceMm }),
+  jog: (railId, axis, distanceMm, waitMs) => command(railId, "/jog", { axis, distanceMm }, waitMs),
   cancel: railId => request(rail(railId) + "/cancel", { method: "POST", context: "cancel" }),
   // 2026-12-01 10:38 (+07): đưa camera thẳng tới điểm X, Z.
   moveTo: async (railId, xMm, zMm) => {

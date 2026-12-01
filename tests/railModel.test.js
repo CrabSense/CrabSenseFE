@@ -5,7 +5,7 @@ import {
   buildGrid, checkCaptureSettings, checkJog, checkLimits, checkStop, cornerCells, cornersReady,
   daysText, minuteToTime, railErrorMessage, railState, speedMm, speedText, timeToMinute, jobLabel, padMoves, machineJog, viewMm, viewPose, zoneFromCorners, zoneFromPoints, planeExtent, planeDot,
   JOG_STEP_MIN, JOG_STEP_MAX, JOG_UNHOMED_MAX, jogStepCap, motionFailReason,
-  jogBlockReason, jogPastFrame, motorMode, crabText, slotList, aiCameraOptions, idleBoards, railFaultHelp, railStatusNotes,
+  jogBlockReason, jogPastFrame, motorMode, crabText, slotList, boxLegs, boxMoveBlockReason, driveToBox, jogWaitMs, aiCameraOptions, idleBoards, railFaultHelp, railStatusNotes,
   moveBlockReason, checkTarget, railSummary, DEFAULT_ZONE_MARKS, defaultStop,
 } from "../src/components/rails/railModel.js";
 
@@ -222,4 +222,73 @@ test("rail summary counts placed, switched off and scheduled boxes", () => {
   const slots = [slot(0), slot(1, { enabled: false }), slot(2, { stopStatus: "missing" }), slot(3, { paused: true })];
   assert.deepEqual(railSummary(2, 4, slots), { cells: 8, placed: 4, withStop: 3, off: 1, scheduled: 1 });
   assert.match(railErrorMessage("BR-78", "area"), /chuyển khu/);
+});
+
+// 2026-12-01 18:19 (+07): đưa camera tới hộp bằng lệnh nhích.
+const atOrigin = { online: true, homed: true, positionX: 0, positionZ: 0, maxX: 630, maxZ: 450 };
+const boxAt = (stopX, stopZ) => ({ boxId: "b", stopX, stopZ });
+
+/** Mạch giả: vị trí máy đếm ngược, nhận đúng quãng được gửi. */
+function fakeRail(start, tweak = () => {}) {
+  const rail = { ...start };
+  const sent = [];
+  return {
+    sent,
+    rail,
+    readStatus: async () => ({ ...rail }),
+    jog: async (axis, distance) => {
+      sent.push([axis, distance]);
+      rail[axis === "x" ? "positionX" : "positionZ"] += distance;
+      tweak(rail, sent.length);
+    },
+  };
+}
+
+test("đoạn đi tới hộp tính theo tọa độ màn hình, ngang trước dọc sau", () => {
+  assert.deepEqual(boxLegs(atOrigin, boxAt(130, 150)), [{ axis: "x", distance: 130 }, { axis: "z", distance: 150 }]);
+  assert.deepEqual(boxLegs({ ...atOrigin, positionX: -430, positionZ: -150 }, boxAt(130, 150)), [{ axis: "x", distance: -300 }]);
+  assert.deepEqual(boxLegs({ ...atOrigin, positionX: -130.2, positionZ: -150 }, boxAt(130, 150)), []);
+  assert.deepEqual(boxLegs({ ...atOrigin, maxX: 2500 }, boxAt(1500, 0)), [{ axis: "x", distance: 1000 }]);
+  assert.equal(boxLegs({ ...atOrigin, positionX: null }, boxAt(1, 1)), null);
+  assert.equal(boxLegs(atOrigin, boxAt(null, null)), null);
+});
+
+test("chặn đưa camera tới hộp khi chưa an toàn", () => {
+  assert.equal(boxMoveBlockReason(atOrigin, boxAt(130, 150)), "");
+  assert.match(boxMoveBlockReason(atOrigin, boxAt(null, null)), /chưa có điểm/);
+  assert.match(boxMoveBlockReason({ ...atOrigin, online: false }, boxAt(1, 1)), /mất kết nối/);
+  assert.match(boxMoveBlockReason({ ...atOrigin, enabled: false }, boxAt(1, 1)), /tạm khóa/);
+  assert.match(boxMoveBlockReason({ ...atOrigin, homed: false }, boxAt(1, 1)), /Đặt gốc/);
+  assert.match(boxMoveBlockReason({ ...atOrigin, currentKind: "capture" }, boxAt(1, 1)), /đang chạy/);
+  assert.match(boxMoveBlockReason({ ...atOrigin, motorsReleased: true }, boxAt(1, 1)), /chỉnh tay/);
+  assert.match(boxMoveBlockReason(atOrigin, boxAt(700, 100)), /Vượt khổ khung/);
+});
+
+test("lệnh gửi cho mạch đổi dấu như nút mũi tên và dừng khi tới hộp", async () => {
+  const fake = fakeRail(atOrigin);
+  await driveToBox({ slot: boxAt(130, 150), readStatus: fake.readStatus, jog: fake.jog, stopped: () => false });
+  assert.deepEqual(fake.sent, [["x", -130], ["z", -150]]);
+  assert.deepEqual([fake.rail.positionX, fake.rail.positionZ], [-130, -150]);
+});
+
+test("bấm Dừng giữa chừng thì không gửi đoạn tiếp theo", async () => {
+  let stop = false;
+  const fake = fakeRail(atOrigin, () => { stop = true; });
+  await assert.rejects(driveToBox({ slot: boxAt(130, 150), readStatus: fake.readStatus, jog: fake.jog, stopped: () => stop }), /Đã dừng/);
+  assert.equal(fake.sent.length, 1);
+});
+
+test("camera không đi hết đoạn thì ngưng, không đi tiếp", async () => {
+  // Lệnh bị hủy từ nơi khác: mới đi được 40 mm.
+  const fake = fakeRail(atOrigin, rail => { rail.positionX = -40; });
+  await assert.rejects(driveToBox({ slot: boxAt(130, 150), readStatus: fake.readStatus, jog: fake.jog, stopped: () => false }), /chưa đi hết đoạn trục X/);
+  assert.equal(fake.sent.length, 1);
+});
+
+// 2026-12-01 18:26 (+07): thời gian web chờ một lệnh nhích.
+test("quãng dài ở tốc độ thấp được chờ lâu hơn 2 phút", () => {
+  assert.equal(jogWaitMs(100, "x", 630), 120000);
+  assert.equal(jogWaitMs(20, "z", 450), 228750);
+  assert.equal(jogWaitMs(10, "z", -450), 397500);
+  assert.equal(jogWaitMs(undefined, "z", 450), 228750);
 });

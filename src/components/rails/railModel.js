@@ -475,3 +475,68 @@ export function boardsOfArea(boards, areaId) {
 export function boardLabel(board) {
   return [board.deviceCode, board.kioskCode && "Kiosk " + board.kioskCode, board.ipAddress].filter(Boolean).join(" · ");
 }
+
+// 2026-12-01 18:18 (+07): đưa camera tới hộp bằng các lệnh nhích như nút mũi tên: ngang trước, dọc sau.
+// Không dùng lệnh đi thẳng tới tọa độ vì mạch đang nhận ngược dấu ở lệnh đó.
+const BOX_NEAR_MM = 0.5;
+const BOX_MAX_JOGS = 8;
+
+// 2026-12-01 18:26 (+07): web chờ một lệnh nhích ít nhất 2 phút; quãng dài ở tốc độ thấp thì chờ gấp rưỡi thời gian chạy, thêm 1 phút.
+export function jogWaitMs(percent, axis, distance) {
+  const speed = speedMm(Math.min(100, Math.max(1, Number(percent) || 20)))[axis];
+  return Math.max(120000, Math.ceil((Math.abs(Number(distance)) / speed) * 1500) + 60000);
+}
+
+/** Các đoạn còn phải đi (tọa độ màn hình); rỗng là đã ở hộp, null là chưa tính được. */
+export function boxLegs(rail, slot) {
+  const pose = viewPose(rail);
+  if (!pose || slot?.stopX == null || slot?.stopZ == null) return null;
+  return [["x", Number(slot.stopX) - pose.x], ["z", Number(slot.stopZ) - pose.z]]
+    .filter(([, away]) => Math.abs(away) >= BOX_NEAR_MM)
+    .map(([axis, away]) => ({
+      axis,
+      distance: Math.round(Math.max(-JOG_STEP_MAX, Math.min(JOG_STEP_MAX, away)) * 100) / 100,
+    }));
+}
+
+/** Lý do chưa đưa camera tới hộp được; chuỗi rỗng là bấm được. */
+export function boxMoveBlockReason(rail, slot) {
+  if (slot?.stopX == null || slot?.stopZ == null) return "Hộp chưa có điểm. Bấm Gán điểm trước.";
+  if (!rail) return "Chưa có trạng thái khung.";
+  if (rail.enabled === false) return "Khung đang bị tạm khóa.";
+  if (!rail.online) return "Khung đang mất kết nối.";
+  const blocked = moveBlockReason(rail);
+  if (blocked) return blocked;
+  if (!viewPose(rail)) return "Chưa rõ vị trí camera.";
+  const seen = { ...rail, positionX: viewMm(rail.positionX), positionZ: viewMm(rail.positionZ) };
+  return ["x", "z"].map(axis => {
+    const target = Number(axis === "z" ? slot.stopZ : slot.stopX);
+    return jogPastFrame(seen, axis, target - (axis === "z" ? seen.positionZ : seen.positionX));
+  }).find(Boolean) || "";
+}
+
+/**
+ * Đi từng đoạn, đọc lại vị trí sau mỗi đoạn. Bị bấm Dừng, khung báo không cho chạy hoặc camera không tới nơi
+ * thì ném lỗi, không gửi đoạn tiếp theo.
+ */
+export async function driveToBox({ slot, readStatus, jog, stopped }) {
+  const halted = "Đã dừng. Camera chưa tới hộp.";
+  for (let sent = 0; sent <= BOX_MAX_JOGS; sent += 1) {
+    if (stopped()) throw new Error(halted);
+    const rail = await readStatus();
+    const why = boxMoveBlockReason(rail, slot);
+    if (why) throw new Error(why);
+    const [leg] = boxLegs(rail, slot);
+    if (!leg) return;
+    if (sent === BOX_MAX_JOGS) break;
+    if (stopped()) throw new Error(halted);
+    await jog(leg.axis, machineJog(leg.distance), jogWaitMs(rail.speedPercent, leg.axis, leg.distance));
+    if (stopped()) throw new Error(halted);
+    const after = viewPose(await readStatus());
+    const reached = viewPose(rail)[leg.axis] + leg.distance;
+    if (!after || Math.abs(after[leg.axis] - reached) > BOX_NEAR_MM) {
+      throw new Error("Camera chưa đi hết đoạn trục " + leg.axis.toUpperCase() + " nên đã ngưng. Kiểm tra khung rồi bấm lại.");
+    }
+  }
+  throw new Error("Chưa tới được hộp sau nhiều lần nhích. Kiểm tra điểm của hộp.");
+}
