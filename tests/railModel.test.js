@@ -3,8 +3,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildGrid, checkCaptureSettings, checkJog, checkLimits, checkStop, cornerCells, cornersReady,
-  daysText, minuteToTime, railErrorMessage, railState, speedMm, speedText, timeToMinute, jobLabel, padMoves, zoneFromCorners,
-  jogBlockReason, motorMode, crabText, slotList, aiCameraOptions,
+  daysText, minuteToTime, railErrorMessage, railState, speedMm, speedText, timeToMinute, jobLabel, padMoves, machineJog, viewMm, viewPose, zoneFromCorners, zoneFromPoints, planeExtent, planeDot,
+  JOG_STEP_MIN, JOG_STEP_MAX, JOG_UNHOMED_MAX, jogStepCap, motionFailReason,
+  jogBlockReason, jogPastFrame, motorMode, crabText, slotList, aiCameraOptions, idleBoards, railFaultHelp, railStatusNotes,
   moveBlockReason, checkTarget, railSummary,
 } from "../src/components/rails/railModel.js";
 
@@ -23,8 +24,10 @@ test("schedule time and weekdays", () => {
 test("limits, stops, jog and capture settings follow the server rules", () => {
   assert.notEqual(checkLimits(20, 600), "");
   assert.equal(checkLimits(20.1, 600), "");
+  assert.equal(checkStop(0, 0, 800, 600), "");
+  assert.equal(checkStop(800, 600, 800, 600), "");
   assert.equal(checkStop(10, 590, 800, 600), "");
-  assert.notEqual(checkStop(9.9, 100, 800, 600), "");
+  assert.notEqual(checkStop(-1, 100, 800, 600), "");
   assert.notEqual(checkStop("", 100, 800, 600), "");
   assert.notEqual(checkStop(100, 100, 0, 0), "");
   assert.notEqual(checkJog(0), "");
@@ -58,32 +61,58 @@ test("rail state puts faults before connection and work", () => {
   assert.equal(railState({ ...rail, currentKind: "home", homed: false }).key, "busy");
   assert.equal(railState({ ...rail, online: false }).key, "offline");
   assert.equal(railState({ ...rail, online: false, error: true }).key, "error");
+  assert.equal(railFaultHelp(rail), null);
+  assert.match(railFaultHelp({ error: true, homed: false }).why, /dừng khẩn/);
+  assert.equal(railFaultHelp({ error: true, errorReason: "Kẹt", homed: false }).why, "Kẹt");
+  assert.match(railFaultHelp({ error: true, homed: false }).fix, /đặt gốc/);
+  const ready = { error: false, online: true, homed: true, enabled: true, kioskId: "k", schedulePaused: false, gap: false, motorsReleased: false };
+  assert.deepEqual(railStatusNotes(ready).map(n => n.key), []);
+  assert.deepEqual(
+    railStatusNotes({ ...ready, online: false, kioskId: null, schedulePaused: true, gap: true }).map(n => n.key),
+    ["offline", "kiosk", "paused", "gap"],
+  );
 });
 
 test("server codes become Vietnamese messages", () => {
   assert.match(railErrorMessage("BR-78", "cancel"), /Không có việc nào.*\(BR-78\)/);
+  assert.match(railErrorMessage("BR-78", "stop"), /chưa xóa điểm được/);
   assert.match(railErrorMessage("BR-78"), /đang bận/);
   assert.equal(railErrorMessage("Mã khung ray đã có."), "Mã khung ray đã có.");
   assert.match(railErrorMessage("Forbidden", undefined, 403), /không có quyền/);
   assert.match(railErrorMessage("Failed to fetch"), /Không kết nối được/);
+  assert.match(railErrorMessage("BR-75", "layout"), /từ 1 trở lên/);
 });
 
-// 2026-11-30 17:11 (+07): nút mũi tên và vùng an toàn 4 góc.
-test("arrow buttons follow the corner where the origin is", () => {
-  assert.deepEqual(padMoves("bl", 10).up, { axis: "z", distance: -10 });
-  assert.deepEqual(padMoves("bl", 10).left, { axis: "x", distance: 10 });
-  assert.deepEqual(padMoves("tl", 5).up, { axis: "z", distance: 5 });
-  assert.deepEqual(padMoves("tl", 5).down, { axis: "z", distance: -5 });
-  assert.deepEqual(padMoves("br", 50).right, { axis: "x", distance: 50 });
-  assert.deepEqual(padMoves("tr", 1).left, { axis: "x", distance: -1 });
+test("arrow buttons follow the pad: up Z+, down Z−, left X−, right X+", () => {
+  assert.deepEqual(padMoves(10).up, { axis: "z", distance: 10 });
+  assert.deepEqual(padMoves(10).down, { axis: "z", distance: -10 });
+  assert.deepEqual(padMoves(10).left, { axis: "x", distance: -10 });
+  assert.deepEqual(padMoves(10).right, { axis: "x", distance: 10 });
+  assert.equal(machineJog(10), -10);
+  assert.equal(viewMm(-618), 618);
+  assert.deepEqual(viewPose({ positionX: 0, positionZ: -618 }), { x: 0, z: 618 });
+  assert.deepEqual(padMoves(JOG_STEP_MAX).right, { axis: "x", distance: JOG_STEP_MAX });
+  assert.equal(JOG_STEP_MIN, 1);
+  assert.equal(JOG_STEP_MAX, 1000);
+  assert.equal(JOG_UNHOMED_MAX, 100);
+  assert.equal(jogStepCap(false), 1000);
+  assert.equal(jogStepCap(true), 1000);
   assert.equal(jobLabel("setzero"), "Đặt gốc");
+  assert.equal(jogPastFrame({ homed: false, maxX: 820, maxZ: 800, positionX: 0 }, "x", 250), "");
+  assert.equal(jogPastFrame({ homed: true, maxX: 0, maxZ: 0, positionX: 0 }, "x", 250), "");
+  assert.equal(jogPastFrame({ homed: true, maxX: 820, maxZ: 800, positionX: 0, positionZ: 0 }, "x", 250), "");
+  assert.match(jogPastFrame({ homed: true, maxX: 820, maxZ: 800, positionX: 0, positionZ: 0 }, "z", -10), /gốc/);
+  assert.match(jogPastFrame({ homed: true, maxX: 820, maxZ: 800, positionX: 700, positionZ: 0 }, "x", 250), /820/);
+  assert.equal(motionFailReason({ phase: "done" }), "");
+  assert.equal(motionFailReason({ phase: "failed", reason: "Điểm đến nằm ngoài giới hạn mà mạch cho phép." }),
+    "Điểm đến nằm ngoài giới hạn mà mạch cho phép.");
 });
 
 // 2026-11-30 22:58 (+07): tốc độ theo phần trăm và chế độ chỉnh tay.
 test("speed percent shows the real travel speed of both axes", () => {
-  assert.deepEqual(speedMm(100), { x: 200, z: 40 });
-  assert.deepEqual(speedMm(1), { x: 2, z: 0.4 });
-  assert.match(speedText(50), /100 mm\/s, trục đứng khoảng 20 mm\/s/);
+  assert.deepEqual(speedMm(100), { x: 100, z: 20 });
+  assert.deepEqual(speedMm(1), { x: 1, z: 0.2 });
+  assert.match(speedText(50), /50 mm\/s, trục đứng khoảng 10 mm\/s/);
 });
 
 test("hand mode blocks the move buttons and is shown", () => {
@@ -117,6 +146,34 @@ test("safe zone is the rectangle that stays inside every saved corner", () => {
   const diagonal = { x: 795.456, z: 600 };
   assert.equal(zoneFromCorners({ endX, diagonal }), null);
   assert.deepEqual(zoneFromCorners({ endX, diagonal, endZ: { x: 2, z: 590.5 } }), { x: 795.45, z: 590.5 });
+  assert.equal(zoneFromPoints({ 1: { x: 0, z: 0 }, 2: { x: 820, z: 0 }, 3: { x: 820, z: 800 } }), null);
+  assert.deepEqual(zoneFromPoints({
+    1: { x: 0, z: 0 }, 2: { x: 820, z: 2 }, 3: { x: 810, z: 800 }, 4: { x: 3, z: 790 },
+  }), { x: 820, z: 800 });
+  assert.deepEqual(planeExtent({ maxX: 820, maxZ: 800, positionX: 10, positionZ: 20 }, {}, []), { minX: 0, minZ: 0, x: 820, z: 800 });
+  assert.deepEqual(planeExtent({ maxX: 600, maxZ: 600, positionX: 466, positionZ: 466 }, {}, [{ stopX: 67, stopZ: 258 }]),
+    { minX: 0, minZ: 0, x: 600, z: 600 });
+  assert.equal(planeExtent({ maxX: 0, maxZ: 0, positionX: 50 }, {}, []).x, 100);
+  assert.equal(planeExtent({ maxX: 800, maxZ: 600 }, { 2: { x: 0, z: -444 } }, []).minZ, -444);
+  const box = { left: 0, top: 0, width: 200, height: 100 };
+  assert.deepEqual(planeDot(0, 0, { x: 200, z: 100 }, box), { x: 0, y: 100 });
+  assert.deepEqual(planeDot(200, 100, { x: 200, z: 100 }, box), { x: 200, y: 0 });
+  const wide = { minX: 0, minZ: -444, x: 800, z: 600 };
+  assert.ok(planeDot(0, -444, wide, box).y > planeDot(0, 0, wide, box).y);
+});
+
+test("idle boards are unused, online, and in the area", () => {
+  const devices = [
+    { id: "free", deviceCode: "RailCam-1", deviceType: "esp32", status: "Online", farmingAreaId: "A" },
+    { id: "busy", deviceCode: "RailCam-2", deviceType: "esp32", status: "Online", farmingAreaId: "A" },
+    { id: "off", deviceCode: "RailCam-3", deviceType: "esp32", status: "Offline", farmingAreaId: "A" },
+    { id: "cam", deviceCode: "CAM-1", deviceType: "camera", status: "Online", farmingAreaId: "A" },
+    { id: "other", deviceCode: "RailCam-4", deviceType: "esp32", status: "Online", farmingAreaId: "B" },
+    { id: "open", deviceCode: "RailCam-5", deviceType: "esp32", status: "connected", farmingAreaId: null },
+  ];
+  const rails = [{ controllerDeviceId: "busy" }];
+  assert.deepEqual(idleBoards(devices, rails, { areaId: "A" }).map(item => item.id), ["free", "open"]);
+  assert.deepEqual(idleBoards(devices, rails, { areaId: "A", currentDeviceId: "off" }).map(item => item.id), ["free", "off", "open"]);
 });
 
 // 2026-11-30 23:52 (+07): danh sách gắn cho AI có cả bộ điều khiển của khung chưa khai camera riêng.
@@ -141,7 +198,7 @@ test("moving to a point needs the origin and saved limits", () => {
   assert.match(checkTarget(20, 20, 0, 0), /Lưu giới hạn/);
   assert.equal(checkTarget(20, 20, 800, 600), "");
   assert.notEqual(checkTarget("", 20, 800, 600), "");
-  assert.notEqual(checkTarget(795, 20, 800, 600), "");
+  assert.notEqual(checkTarget(801, 20, 800, 600), "");
   assert.equal(jobLabel("goto"), "Đưa camera tới điểm");
 });
 

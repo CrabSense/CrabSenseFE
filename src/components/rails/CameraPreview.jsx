@@ -66,7 +66,6 @@ export default function CameraPreview({ rail }) {
         <button type="button" className={"rail-button" + (on ? "" : " rail-button-primary")} aria-pressed={on} onClick={() => setOn(value => !value)}>
           {on ? <VideoOff size={16} aria-hidden="true" /> : <Video size={16} aria-hidden="true" />}{on ? "Tắt camera" : "Xem camera"}
         </button>
-        <span className="rail-note">Hình cập nhật khoảng 1–2 giây một lần, không lưu lại.</span>
       </div>
       {on && <Viewer key={rail.id} rail={rail} />}
     </div>
