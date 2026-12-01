@@ -195,7 +195,7 @@ function DeviceManagement({ kind = "all", navigation, onControllerTab }) {
       return;
     }
     if (action === "recording") {
-      navigate("/system/cameras");
+      navigate("/system/rails");
       return;
     }
     if (action === "rtsp") {

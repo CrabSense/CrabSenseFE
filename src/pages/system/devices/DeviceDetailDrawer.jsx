@@ -277,7 +277,7 @@ function DeviceDetailDrawer({ row, areas, locationsAvailable = true, schedule, t
         </div>
       ) : null}
       {row.type === "camera" ? (
-        <Link to="/system/cameras" className="mt-3 text-xs font-semibold text-[#13796e]">Lịch ghi hình ở Camera & Ghi hình</Link>
+        <Link to="/system/rails" className="mt-3 text-xs font-semibold text-[#13796e]">Ảnh theo dõi trên khung ray</Link>
       ) : null}
     </aside>
   );
