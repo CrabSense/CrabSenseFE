@@ -362,6 +362,17 @@ function InventoryView({ row, tab, revision, refresh }) {
 }
 InventoryView.propTypes = { row: PropTypes.object.isRequired, tab: PropTypes.string.isRequired, revision: PropTypes.number.isRequired, refresh: PropTypes.func.isRequired };
 
+function channelOptions(inventory, items, current) {
+  const names = new Map();
+  for (const e of inventory?.equipment || []) if (e.relayChannel != null && e.relayChannel !== "") names.set(String(e.relayChannel), e.name);
+  const ids = [
+    ...(inventory?.ports || []).filter(p => p.type === "DIGITAL_OUTPUT" && p.channel != null).map(p => p.channel),
+    ...names.keys(), ...(items || []).map(c => c.channel), current,
+  ].filter(x => x != null && x !== "").map(String);
+  return [...new Set(ids)].sort((a, b) => a.localeCompare(b, "vi", { numeric: true }))
+    .map(id => [id, "Kênh " + id + (names.get(id) ? " · " + names.get(id) : "")]);
+}
+
 function CommandHistory({ row, revision, refresh }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -376,7 +387,11 @@ function CommandHistory({ row, revision, refresh }) {
     const a=document.createElement("a");a.href=url;a.download="controller-commands-page-"+page+".csv";a.click();URL.revokeObjectURL(url);
   };
   const state = useResource(load, revision);
+  // 2026-12-01 13:56 (+07): kênh SSR chọn từ output của controller và các kênh đã có trong lịch sử.
+  const loadOutputs = useCallback(signal => api.getControllerPorts(row.id, signal), [row.id]);
+  const outputs = useResource(loadOutputs, revision, true);
   const data = state.value;
+  const channels = channelOptions(outputs.value, data?.items, channel);
   const pages = Math.max(1, Math.ceil((data?.totalCount || 0) / pageSize));
   return <Panel title="Nhật ký lệnh điều khiển">
     <p className="mb-3 text-xs text-[#54747e]">Lệnh được lưu tại Cloud. Phản hồi lệnh không phải bằng chứng thiết bị điện đã thực sự hoạt động.</p>
@@ -384,7 +399,7 @@ function CommandHistory({ row, revision, refresh }) {
       <label className="text-xs text-[#526f79]">Trạng thái<select className={fieldClass} value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}><option value="">Tất cả</option>{Object.entries(COMMAND_STATES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
       <label className="text-xs text-[#526f79]">Từ (giờ địa phương)<input type="datetime-local" className={fieldClass} value={from} onChange={e=>{setFrom(e.target.value);setPage(1);}}/></label>
       <label className="text-xs text-[#526f79]">Đến (không gồm mốc cuối)<input type="datetime-local" className={fieldClass} value={to} onChange={e=>{setTo(e.target.value);setPage(1);}}/></label>
-      <label className="text-xs text-[#526f79]">Kênh SSR<input className={fieldClass} maxLength={64} value={channel} onChange={e=>{setChannel(e.target.value);setPage(1);}}/></label>
+      <label className="text-xs text-[#526f79]">Kênh SSR<select className={fieldClass} value={channel} onChange={e=>{setChannel(e.target.value);setPage(1);}}><option value="">Tất cả kênh</option>{channels.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
       <label className="text-xs text-[#526f79]">Số dòng<select className={fieldClass} value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}>{[10,25,50,100].map(n => <option key={n}>{n}</option>)}</select></label>
     </div>
     <SystemState loading={state.loading} error={state.error} onRetry={refresh}>

@@ -39,6 +39,16 @@ export default function EnvironmentalThresholds() {
   const [notice, setNotice] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  // 2026-12-01 13:56 (+07): loại cảm biến chọn từ cảm biến của trại (ngưỡng so khớp đúng từng chữ).
+  const [sensors, setSensors] = useState([]);
+  const [sensorError, setSensorError] = useState("");
+  useEffect(() => {
+    alertThresholdService.getSensors().then(setSensors).catch((e) => setSensorError(e.message));
+  }, []);
+  const typeCounts = sensors.reduce(
+    (map, s) => (s.sensorType ? map.set(s.sensorType, (map.get(s.sensorType) || 0) + 1) : map),
+    new Map(),
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -225,14 +235,26 @@ export default function EnvironmentalThresholds() {
           <div className="grid gap-4 md:grid-cols-4">
             <label className="space-y-2 text-sm">
               <span>Sensor Type</span>
-              <input
+              <select
                 className={field}
                 required
                 disabled={editingId !== "new"}
                 value={form.sensorType}
                 onChange={(e) => change("sensorType", e.target.value)}
-                placeholder="SensorType từ BE"
-              />
+              >
+                <option value="">
+                  {typeCounts.size ? "Chọn loại cảm biến" : "Trại chưa có cảm biến"}
+                </option>
+                {editingId !== "new" && form.sensorType && !typeCounts.has(form.sensorType) && (
+                  <option value={form.sensorType}>{form.sensorType}</option>
+                )}
+                {[...typeCounts].map(([type, count]) => (
+                  <option key={type} value={type}>
+                    {type} · {count} cảm biến
+                  </option>
+                ))}
+              </select>
+              {sensorError && <span role="alert" className="block text-red-400">{sensorError}</span>}
             </label>
 
             <label className="space-y-2 text-sm">
