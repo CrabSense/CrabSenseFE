@@ -5,7 +5,7 @@ import {
   buildGrid, checkCaptureSettings, checkJog, checkLimits, checkStop, cornerCells, cornersReady,
   daysText, minuteToTime, railErrorMessage, railState, speedMm, speedText, timeToMinute, jobLabel, padMoves, zoneFromCorners,
   jogBlockReason, motorMode, crabText, slotList, aiCameraOptions,
-  moveBlockReason, checkTarget,
+  moveBlockReason, checkTarget, railSummary,
 } from "../src/components/rails/railModel.js";
 
 test("schedule time and weekdays", () => {
@@ -143,4 +143,12 @@ test("moving to a point needs the origin and saved limits", () => {
   assert.notEqual(checkTarget("", 20, 800, 600), "");
   assert.notEqual(checkTarget(795, 20, 800, 600), "");
   assert.equal(jobLabel("goto"), "Đưa camera tới điểm");
+});
+
+// 2026-12-01 10:42 (+07): tóm tắt cấu trúc giá.
+test("rail summary counts placed, switched off and scheduled boxes", () => {
+  const slot = (column, extra) => ({ boxId: "b" + column, tier: 0, column, enabled: true, paused: false, stopStatus: "valid", ...extra });
+  const slots = [slot(0), slot(1, { enabled: false }), slot(2, { stopStatus: "missing" }), slot(3, { paused: true })];
+  assert.deepEqual(railSummary(2, 4, slots), { cells: 8, placed: 4, withStop: 3, off: 1, scheduled: 1 });
+  assert.match(railErrorMessage("BR-78", "area"), /chuyển khu/);
 });

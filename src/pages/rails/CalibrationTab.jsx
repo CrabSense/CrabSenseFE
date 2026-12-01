@@ -5,7 +5,8 @@
 // 2026-11-30 23:04 (+07): hiện cua trong từng hộp và bảng hộp đã xếp.
 // 2026-11-30 23:52 (+07): chuyển sang trang của quản trị viên trại.
 // 2026-12-01 10:38 (+07): thêm nút đưa camera tới điểm dừng của hộp đang chọn.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import PropTypes from "prop-types";
 import { Panel } from "../../components/rails/RailPanels";
 import railService from "../../services/railService";
 import { useRailAction } from "../../components/rails/useRailData";
@@ -20,10 +21,16 @@ import { tabProps } from "./railProps";
 
 const text = value => (value == null ? "" : String(value));
 
-export default function CalibrationTab({ rail, slots, reload }) {
+// 2026-12-01 10:42 (+07): focusBox là hộp được chọn sẵn khi bấm "Gán điểm" ở thẻ Cấu trúc và hộp.
+export default function CalibrationTab({ rail, slots, reload, focusBox }) {
+  const focused = slots.find(item => item.boxId === focusBox);
   const [limits, setLimits] = useState({ x: text(rail.maxX || ""), z: text(rail.maxZ || "") });
-  const [selected, setSelected] = useState(null);
-  const [stop, setStop] = useState({ x: "", z: "" });
+  const [selected, setSelected] = useState(focused?.boxId ?? null);
+  const [stop, setStop] = useState({ x: text(focused?.stopX), z: text(focused?.stopZ) });
+  const stopPanel = useRef(null);
+  useEffect(() => {
+    if (focusBox) stopPanel.current?.scrollIntoView?.({ block: "center" });
+  }, [focusBox]);
   const [confirm, setConfirm] = useState("");
   const [marks, setMarks] = useState({});
   const limitAction = useRailAction(reload);
@@ -117,6 +124,7 @@ export default function CalibrationTab({ rail, slots, reload }) {
             <ActionMessage error={confirm ? "" : fillAction.error} notice={fillAction.notice} />
           </div>
         </Panel>
+        <div ref={stopPanel}>
         <Panel title={slot ? "Điểm dừng hộp " + slot.boxCode : "Sửa điểm dừng"}>
           {!slot ? <p className="rail-note">Chọn một hộp trong lưới để nhập hoặc lấy điểm dừng.</p> : (
             <form onSubmit={saveStop} className="rail-stack">
@@ -139,6 +147,7 @@ export default function CalibrationTab({ rail, slots, reload }) {
             </form>
           )}
         </Panel>
+        </div>
       </div>
 
       <Panel title={"Hộp đã xếp trên khung (" + slots.length + ")"}>
@@ -162,4 +171,4 @@ export default function CalibrationTab({ rail, slots, reload }) {
     </div>
   );
 }
-CalibrationTab.propTypes = tabProps;
+CalibrationTab.propTypes = { ...tabProps, focusBox: PropTypes.string };

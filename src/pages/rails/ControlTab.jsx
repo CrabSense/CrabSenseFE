@@ -1,5 +1,6 @@
 // 2026-11-30 00:24 (+07): M03 lịch chụp và điều khiển.
 // 2026-11-30 23:52 (+07): chuyển sang trang của quản trị viên trại.
+// 2026-12-01 10:42 (+07): liệt kê hộp sẽ được chụp theo lịch và cho bật tắt từng hộp.
 import { useCallback, useState } from "react";
 import PropTypes from "prop-types";
 import { Plus } from "lucide-react";
@@ -8,6 +9,7 @@ import railService from "../../services/railService";
 import useRailData, { useRailAction } from "../../components/rails/useRailData";
 import { ActionMessage, ConfirmModal, Field, Pill, RailModal } from "../../components/rails/RailUi";
 import { DAY_LABELS, daysText, minuteToTime, timeToMinute } from "../../components/rails/railModel";
+import SlotList from "../../components/rails/SlotList";
 import MovePanel from "./MovePanel";
 import { tabProps } from "./railProps";
 
@@ -55,11 +57,12 @@ ScheduleForm.propTypes = {
   onSaved: PropTypes.func.isRequired,
 };
 
-export default function ControlTab({ rail, reload }) {
+export default function ControlTab({ rail, slots, reload }) {
   const load = useCallback(signal => railService.schedules(rail.id, signal), [rail.id]);
   const schedules = useRailData(load);
   const action = useRailAction(schedules.reload);
   const resume = useRailAction(reload);
+  const toggle = useRailAction(reload);
   const [editing, setEditing] = useState(null);
   const [removing, setRemoving] = useState(null);
 
@@ -102,6 +105,15 @@ export default function ControlTab({ rail, reload }) {
         </div>
       </Panel>
       <MovePanel rail={rail} reload={reload} />
+      <Panel title="Hộp được chụp theo lịch">
+        <div className="rail-stack">
+          <p className="rail-note">Khung đi lần lượt từ hàng trên xuống, mỗi hàng từ trái qua phải. Hộp đang tắt, bị tạm dừng hoặc chưa có điểm dừng hợp lệ thì không có lượt.</p>
+          <SlotList slots={slots} busy={toggle.busy}
+            onToggle={slot => toggle.run(() => railService.setSlotEnabled(rail.id, slot.boxId, !slot.enabled),
+              "Đã " + (slot.enabled ? "tắt" : "bật") + " hộp " + slot.boxCode + ".")} />
+          <ActionMessage error={toggle.error} notice={toggle.notice} />
+        </div>
+      </Panel>
       {editing && (
         <ScheduleForm railId={rail.id} schedule={editing.id ? editing : null} onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); schedules.reload(); }} />

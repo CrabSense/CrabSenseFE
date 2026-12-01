@@ -53,6 +53,10 @@ const railService = {
   devices: signal => list("/devices", { signal }),
   kiosks: (areaId, signal) => list("/kiosks", { params: { farmingAreaId: areaId }, signal }),
 
+  // 2026-12-01 10:42 (+07): quản trị viên trại chọn khu mà khung chạy.
+  setArea: (railId, farmingAreaId) =>
+    request(rail(railId) + "/area", { method: "PUT", body: { farmingAreaId }, context: "area" }),
+
   // Quản trị viên trại chọn dãy mà khung chạy dọc
   rows: (areaId, signal) => list("/rails/rows", { params: { farmingAreaId: areaId }, signal }),
   setRow: (railId, farmingRowId) => request(rail(railId) + "/row", { method: "PUT", body: { farmingRowId } }),

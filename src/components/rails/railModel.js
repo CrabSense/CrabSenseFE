@@ -22,6 +22,7 @@ const CODE_MESSAGES = {
 const CONTEXT_MESSAGES = {
   cancel: { "BR-78": "Không có việc nào đang chạy để hủy." },
   stop: { "BR-88": "Hộp này chưa nằm trong ô của khung." },
+  area: { "BR-78": "Khung đang chạy việc. Chờ xong rồi chuyển khu." },
   move: { "BR-75": "Điểm đến phải nằm trong giới hạn đã lưu và cách mép ít nhất 10 mm." },
   interpolate: {
     "BR-88": "Cần lưu điểm dừng hợp lệ cho 3 ô góc: trên trái, trên phải, dưới trái.",
@@ -124,6 +125,17 @@ export function slotList(slots = []) {
     const joins = slot.enabled && !slot.paused && slot.stopStatus === "valid";
     return { slot, status, order: joins ? ++next : 0 };
   });
+}
+
+// 2026-12-01 10:42 (+07): tóm tắt cấu trúc giá và số hộp được chụp theo lịch.
+export function railSummary(tiers, columns, slots = []) {
+  return {
+    cells: tiers * columns,
+    placed: slots.length,
+    withStop: slots.filter(slot => slot.stopStatus === "valid").length,
+    off: slots.filter(slot => !slot.enabled).length,
+    scheduled: slotList(slots).filter(item => item.order > 0).length,
+  };
 }
 
 export function buildGrid(tiers, columns, slots = []) {
