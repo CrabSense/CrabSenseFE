@@ -41,17 +41,16 @@ const railService = {
   slots: (railId, signal) => list(rail(railId) + "/slots", { signal }),
   // 2026-11-30 23:04 (+07): hình camera đang thấy; null khi chưa có hình mới.
   preview: (railId, signal) => request(rail(railId) + "/preview", { signal }),
-  // Quản trị hệ thống: thêm, nối thiết bị, cho dùng hoặc khóa, gỡ
+  // Quản trị hệ thống: xem danh sách, cho dùng hoặc khóa
+  // 2026-12-01 13:45 (+07): thêm, đổi controller và gỡ khung chuyển sang quản trị viên trại.
   platformList: signal => list("/rails/platform", { signal }),
   setEnabled: (railId, enabled) => request(rail(railId) + "/enabled", { method: "PUT", body: { enabled } }),
+
+  // Quản trị viên trại: controller đang trống trong các khu mình quản, thêm, đổi và gỡ khung
+  boards: signal => list("/rails/boards", { signal }),
   register: body => request("/rails", { method: "POST", body }),
   update: (railId, body) => request(rail(railId), { method: "PUT", body }),
-  remove: railId => request(rail(railId), { method: "DELETE" }),
-
-  // Dữ liệu cho biểu mẫu của Quản trị hệ thống
-  systemAreas: signal => list("/system/device-monitoring/areas", { signal }),
-  devices: signal => list("/devices", { signal }),
-  kiosks: (areaId, signal) => list("/kiosks", { params: { farmingAreaId: areaId }, signal }),
+  remove: railId => request(rail(railId), { method: "DELETE", context: "delete" }),
 
   // 2026-12-01 10:42 (+07): quản trị viên trại chọn khu mà khung chạy.
   setArea: (railId, farmingAreaId) =>

@@ -125,14 +125,14 @@ export default function MovePanel({ rail, reload }) {
             <Pill tone={mode.tone}>{mode.label}</Pill>
             {rail.motorsReleased ? (
               <button type="button" className="rail-button rail-button-primary" disabled={motor.busy || changingMode || !rail.online}
-                onClick={() => motor.run(() => railService.setManualMode(rail.id, false), "Đã gửi lệnh khóa động cơ. Chờ mạch báo xong.")}>Khóa động cơ</button>
+                onClick={() => motor.run(() => railService.setManualMode(rail.id, false), "Đã gửi lệnh khóa động cơ. Chờ controller báo xong.")}>Khóa động cơ</button>
             ) : (
               <button type="button" className="rail-button" disabled={motor.busy || Boolean(rail.currentKind) || !rail.online}
                 onClick={() => { motor.clear(); setConfirmRelease(true); }}>Chỉnh tay</button>
             )}
           </div>
           {rail.motorsReleased ? (
-            <p className="rail-warning">Đẩy camera bằng tay tới vạch gốc rồi bấm &quot;Đặt gốc tại đây&quot; (mạch tự khóa động cơ). Nút mũi tên và Về gốc đang tắt.</p>
+            <p className="rail-warning">Đẩy camera bằng tay tới vạch gốc rồi bấm &quot;Đặt gốc tại đây&quot; (controller tự khóa động cơ). Nút mũi tên và Về gốc đang tắt.</p>
           ) : (
             <p className="rail-note">Ngoài chế độ chỉnh tay, động cơ giữ lực khi còn nguồn. Đẩy mạnh quá sức giữ hoặc mất nguồn thì khung vẫn có thể xê dịch.</p>
           )}
@@ -171,7 +171,7 @@ export default function MovePanel({ rail, reload }) {
           <button type="button" className="rail-button rail-button-primary" disabled={zero.busy || Boolean(rail.currentKind) || !rail.online}
             onClick={() => { zero.clear(); setConfirmZero(true); }}>Đặt gốc tại đây</button>
           <button type="button" className="rail-button" disabled={busy || rail.currentKind === "home" || Boolean(rail.motorsReleased)}
-            onClick={() => run(() => railService.home(rail.id), "Đã gửi lệnh về gốc. Chờ mạch báo xong.")}>Về gốc</button>
+            onClick={() => run(() => railService.home(rail.id), "Đã gửi lệnh về gốc. Chờ controller báo xong.")}>Về gốc</button>
           <button type="button" className="rail-button rail-button-danger" disabled={busy || !rail.currentKind}
             onClick={() => run(() => railService.cancel(rail.id), "Đã hủy việc đang chạy.")}>Hủy việc đang chạy</button>
         </div>
@@ -204,20 +204,20 @@ export default function MovePanel({ rail, reload }) {
         </form>
         <p className="rail-note">{blocked || invalid || "Số dương đi xa gốc, số âm đi về phía gốc."}</p>
         <ActionMessage error={error} notice={notice} />
-        <p className="rail-note">Mạch từ chối lệnh (ví dụ vượt giới hạn) thì lý do nằm ở thẻ Lịch sử chụp.</p>
+        <p className="rail-note">Controller từ chối lệnh (ví dụ vượt giới hạn) thì lý do nằm ở thẻ Lịch sử chụp.</p>
         <p className="rail-warning">Hủy việc không phải nút dừng khẩn cấp. Cần dừng ngay thì ngắt nguồn động cơ.</p>
       </div>
       {confirmRelease && (
         <ConfirmModal title="Chuyển sang chỉnh tay?" confirmLabel="Nhả động cơ" busy={motor.busy} error={motor.error}
           onClose={() => setConfirmRelease(false)}
-          onConfirm={async () => { if (await motor.run(() => railService.setManualMode(rail.id, true), "Đã gửi lệnh nhả động cơ. Chờ mạch báo xong.")) setConfirmRelease(false); }}>
+          onConfirm={async () => { if (await motor.run(() => railService.setManualMode(rail.id, true), "Đã gửi lệnh nhả động cơ. Chờ controller báo xong.")) setConfirmRelease(false); }}>
           Đỡ camera và trục đứng trước khi bấm: động cơ nhả lực thì trục đứng có thể tụt xuống. Gốc sẽ mất, phải đặt gốc lại mới chụp tiếp.
         </ConfirmModal>
       )}
       {confirmZero && (
         <ConfirmModal title="Đặt gốc tại vị trí này?" confirmLabel="Đặt gốc" busy={zero.busy} error={zero.error}
           onClose={() => setConfirmZero(false)}
-          onConfirm={async () => { if (await zero.run(() => railService.setZero(rail.id), "Đã gửi lệnh đặt gốc. Chờ mạch báo xong.")) setConfirmZero(false); }}>
+          onConfirm={async () => { if (await zero.run(() => railService.setZero(rail.id), "Đã gửi lệnh đặt gốc. Chờ controller báo xong.")) setConfirmZero(false); }}>
           Kiểm tra camera đã nằm đúng vạch gốc và hai bên trục đứng ngang nhau. Vị trí hiện tại sẽ thành X 0, Z 0. Đặt sai chỗ thì mọi hộp bị chụp lệch.
         </ConfirmModal>
       )}

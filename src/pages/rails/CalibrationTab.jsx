@@ -89,7 +89,7 @@ export default function CalibrationTab({ rail, slots, reload, focusBox }) {
             ))}
           </ul>
           {!hasPosition && <p className="rail-note">Lưu góc cần khung đã có gốc, không chạy việc và đã báo vị trí.</p>}
-          {zone && <p className="rail-notice">Vùng tính được: X 0 đến {formatMm(zone.x)} mm, Z 0 đến {formatMm(zone.z)} mm. Bấm &quot;Lưu giới hạn&quot; để áp dụng. Muốn khóa cứng trên mạch, gõ qua cáp: zone {zone.x} {zone.z}</p>}
+          {zone && <p className="rail-notice">Vùng tính được: X 0 đến {formatMm(zone.x)} mm, Z 0 đến {formatMm(zone.z)} mm. Bấm &quot;Lưu giới hạn&quot; để áp dụng. Muốn khóa cứng trên controller, gõ qua cáp: zone {zone.x} {zone.z}</p>}
           <p className="rail-note">Mũi tên không đi quá giới hạn đang lưu. Chưa tới được góc thì nhập giới hạn tạm lớn hơn, lưu, rồi đo lại.</p>
           <form className="rail-form" onSubmit={event => { event.preventDefault(); if (!limitError) { limitAction.clear(); setConfirm("limits"); } }}>
             <Field label="Giới hạn X (mm)"><input type="number" step="0.1" min="0" value={limits.x} onChange={e => setLimits({ ...limits, x: e.target.value })} /></Field>

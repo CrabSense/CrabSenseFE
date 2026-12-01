@@ -17,7 +17,7 @@ export default function SpeedSlider({ value, onChange, onCommit }) {
         aria-describedby={noteId} aria-valuetext={value + " phần trăm"} style={{ "--rail-speed-fill": ((value - 1) / 99) * 100 + "%" }}
         onChange={event => onChange(Number(event.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
       <div className="rail-speed-scale" aria-hidden="true"><span>1%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
-      <p id={noteId} className="rail-note">{speedText(value)} 100% là mức cao nhất mạch phát được; tăng dần, nhanh quá động cơ trượt bước thì vị trí bị sai.</p>
+      <p id={noteId} className="rail-note">{speedText(value)} 100% là mức cao nhất controller phát được; tăng dần, nhanh quá động cơ trượt bước thì vị trí bị sai.</p>
     </div>
   );
 }

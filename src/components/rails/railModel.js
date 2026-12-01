@@ -20,6 +20,7 @@ const CODE_MESSAGES = {
   "BR-90": "Hộp đang tắt, chưa nằm trong ô hoặc không có việc để chạy.",
 };
 const CONTEXT_MESSAGES = {
+  delete: { "BR-78": "Khung đang chạy việc. Chờ xong hoặc hủy việc rồi gỡ." },
   cancel: { "BR-78": "Không có việc nào đang chạy để hủy." },
   stop: { "BR-88": "Hộp này chưa nằm trong ô của khung." },
   area: { "BR-78": "Khung đang chạy việc. Chờ xong rồi chuyển khu." },
@@ -283,4 +284,13 @@ export function aiCameraOptions(cameras = [], rails = [], assignments = []) {
     .map(rail => ({ id: rail.controllerDeviceId, deviceCode: rail.controllerCode, name: "Khung ray " + rail.code }));
   const assigned = new Set(assignments.map(item => item.deviceId));
   return [...cameras.filter(item => !assigned.has(item.id)), ...fromRails];
+}
+
+// 2026-12-01 13:45 (+07): danh sách controller để chọn cho khung ray.
+export function boardsOfArea(boards, areaId) {
+  return (boards || []).filter(board => board.farmingAreaId === areaId);
+}
+
+export function boardLabel(board) {
+  return [board.deviceCode, board.kioskCode && "Kiosk " + board.kioskCode, board.ipAddress].filter(Boolean).join(" · ");
 }
