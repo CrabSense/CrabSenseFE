@@ -6,7 +6,7 @@ import farmManagementService from "../../services/farmManagementService";
 import useRailData, { useRailAction } from "../../components/rails/useRailData";
 import { ActionMessage, ConfirmModal } from "../../components/rails/RailUi";
 import RailPlane from "../../components/rails/RailPlane";
-import { buildGrid, cellName, checkStop, crabText, formatMm, TEACH_POINTS, viewPose, zoneFromPoints } from "../../components/rails/railModel";
+import { buildGrid, cellName, checkStop, crabText, DEFAULT_ZONE_MARKS, defaultStop, formatMm, TEACH_POINTS, viewPose, zoneFromPoints } from "../../components/rails/railModel";
 import MovePanel from "./MovePanel";
 import { tabProps } from "./railProps";
 
@@ -70,6 +70,19 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
       await railService.saveStop(rail.id, id, pose.x, pose.z);
     }, "Đã xếp " + (box?.code || "hộp") + " và ghi điểm.");
   };
+  const fillDefaults = () => {
+    setMarks(DEFAULT_ZONE_MARKS);
+    save.run(async () => {
+      for (const cell of cells) {
+        if (!cell.slot) continue;
+        const stop = defaultStop(cell.tier, cell.column);
+        if (!stop) continue;
+        const problem = checkStop(stop.x, stop.z, rail.maxX, rail.maxZ);
+        if (problem) throw new Error(problem);
+        await railService.saveStop(rail.id, cell.slot.boxId, stop.x, stop.z);
+      }
+    }, "Đã điền điểm mặc định.");
+  };
 
   return (
     <div className="rail-teach">
@@ -88,6 +101,7 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
               onClick={() => setWhich("zone")}>Bốn góc</button>
             <button type="button" className={"rail-button" + (which === "boxes" ? " rail-button-primary" : "")}
               onClick={() => setWhich("boxes")}>Điểm hộp</button>
+            <button type="button" className="rail-button" disabled={save.busy} onClick={fillDefaults}>Điền mặc định</button>
           </div>
           {which === "zone" ? (
             <>

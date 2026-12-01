@@ -6,7 +6,7 @@ import {
   daysText, minuteToTime, railErrorMessage, railState, speedMm, speedText, timeToMinute, jobLabel, padMoves, machineJog, viewMm, viewPose, zoneFromCorners, zoneFromPoints, planeExtent, planeDot,
   JOG_STEP_MIN, JOG_STEP_MAX, JOG_UNHOMED_MAX, jogStepCap, motionFailReason,
   jogBlockReason, jogPastFrame, motorMode, crabText, slotList, aiCameraOptions, idleBoards, railFaultHelp, railStatusNotes,
-  moveBlockReason, checkTarget, railSummary,
+  moveBlockReason, checkTarget, railSummary, DEFAULT_ZONE_MARKS, defaultStop,
 } from "../src/components/rails/railModel.js";
 
 test("schedule time and weekdays", () => {
@@ -139,6 +139,20 @@ test("box list follows the capture order and names the crab", () => {
   assert.equal(crabText({ crabCodes: ["CRAB-0001"] }), "CRAB-0001");
   assert.equal(crabText({ crabCodes: ["CRAB-0001", "CRAB-0002"] }), "2 con: CRAB-0001, CRAB-0002");
   assert.equal(crabText({}), "—");
+});
+
+test("rack teach defaults match the measured 3 by 2 frame", () => {
+  assert.deepEqual(DEFAULT_ZONE_MARKS, {
+    1: { x: 0, z: 0 }, 2: { x: 0, z: 450 }, 3: { x: 630, z: 450 }, 4: { x: 630, z: 0 },
+  });
+  assert.deepEqual(zoneFromPoints(DEFAULT_ZONE_MARKS), { x: 630, z: 450 });
+  assert.deepEqual(defaultStop(1, 1), { x: 130, z: 150 });
+  assert.deepEqual(defaultStop(1, 2), { x: 130, z: 300 });
+  assert.deepEqual(defaultStop(2, 1), { x: 130, z: 450 });
+  assert.deepEqual(defaultStop(2, 2), { x: 430, z: 450 });
+  assert.deepEqual(defaultStop(3, 1), { x: 430, z: 300 });
+  assert.deepEqual(defaultStop(3, 2), { x: 430, z: 150 });
+  assert.equal(defaultStop(4, 1), null);
 });
 
 test("safe zone is the rectangle that stays inside every saved corner", () => {

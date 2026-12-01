@@ -338,6 +338,21 @@ export const ZONE_CORNERS = [
   ["endZ", "Góc 4 · cuối ray đứng"],
 ];
 export const TEACH_POINTS = ["1", "2", "3", "4"];
+export const DEFAULT_ZONE_MARKS = {
+  1: { x: 0, z: 0 },
+  2: { x: 0, z: 450 },
+  3: { x: 630, z: 450 },
+  4: { x: 630, z: 0 },
+};
+const DEFAULT_STOPS = {
+  "1,1": { x: 130, z: 150 },
+  "1,2": { x: 130, z: 300 },
+  "2,1": { x: 130, z: 450 },
+  "2,2": { x: 430, z: 450 },
+  "3,1": { x: 430, z: 300 },
+  "3,2": { x: 430, z: 150 },
+};
+export const defaultStop = (tier, column) => DEFAULT_STOPS[tier + "," + column] || null;
 
 /** Đủ 4 điểm thì vùng chạy là hình chữ nhật từ gốc tới max X và max Z. */
 export function zoneFromPoints(marks) {
