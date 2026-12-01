@@ -55,6 +55,22 @@ const emptyFlow = {
   toComponentId: "",
 };
 
+// 2026-12-01 13:52 (+07): khớp RasComponentCatalog ở máy chủ.
+const RAS_COMPONENT_TYPES = [
+  ["CULTURE", "Hộp nuôi"],
+  ["FILTER", "Lọc cơ học"],
+  ["DRAIN_TANK", "Bể xả"],
+  ["BIOFILTER", "Bể vi sinh"],
+  ["SKIMMER", "Skimmer"],
+  ["CORAL_TANK", "Bể san hô"],
+  ["SETTLING_TANK", "Bể lắng"],
+  ["PUMP", "Máy bơm"],
+  ["VALVE", "Van"],
+  ["UV", "Đèn UV"],
+  ["OZONE", "Máy ozone"],
+  ["HEATER", "Máy sưởi"],
+];
+
 const GUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -1067,9 +1083,10 @@ export default function RasManagement() {
                 />
               </label>
 
+              {/* 2026-12-01 13:52 (+07): loại thiết bị chọn trong danh mục máy chủ, không gõ tay. */}
               <label className="block space-y-2 text-sm">
-                <span>Type (Optional)</span>
-                <input
+                <span>Loại thiết bị</span>
+                <select
                   className={field}
                   value={nodeForm.type}
                   onChange={(event) =>
@@ -1078,7 +1095,14 @@ export default function RasManagement() {
                       type: event.target.value,
                     }))
                   }
-                />
+                >
+                  <option value="">Tự nhận theo mã node</option>
+                  {RAS_COMPONENT_TYPES.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
               </label>
 
               <button
