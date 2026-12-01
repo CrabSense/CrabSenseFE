@@ -5,6 +5,7 @@ import {
   buildGrid, checkCaptureSettings, checkJog, checkLimits, checkStop, cornerCells, cornersReady,
   daysText, minuteToTime, railErrorMessage, railState, speedMm, speedText, timeToMinute, jobLabel, padMoves, zoneFromCorners,
   jogBlockReason, motorMode, crabText, slotList, aiCameraOptions,
+  moveBlockReason, checkTarget,
 } from "../src/components/rails/railModel.js";
 
 test("schedule time and weekdays", () => {
@@ -129,4 +130,17 @@ test("AI camera options include rail controllers without their own camera", () =
   const options = aiCameraOptions(cameras, rails, [{ deviceId: "c2" }, { deviceId: "e3" }]);
   assert.deepEqual(options.map(item => item.id), ["c1", "e1"]);
   assert.equal(options[1].name, "Khung ray RAY-A");
+});
+
+// 2026-12-01 10:38 (+07): đưa camera tới điểm.
+test("moving to a point needs the origin and saved limits", () => {
+  const rail = { homed: true, error: false, currentKind: null, motorsReleased: false };
+  assert.equal(moveBlockReason(rail), "");
+  assert.match(moveBlockReason({ ...rail, homed: false }), /Đặt gốc/);
+  assert.match(moveBlockReason({ ...rail, currentKind: "goto" }), /đang chạy/);
+  assert.match(checkTarget(20, 20, 0, 0), /Lưu giới hạn/);
+  assert.equal(checkTarget(20, 20, 800, 600), "");
+  assert.notEqual(checkTarget("", 20, 800, 600), "");
+  assert.notEqual(checkTarget(795, 20, 800, 600), "");
+  assert.equal(jobLabel("goto"), "Đưa camera tới điểm");
 });

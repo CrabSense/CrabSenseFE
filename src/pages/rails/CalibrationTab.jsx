@@ -4,6 +4,7 @@
 // 2026-11-30 17:17 (+07): bỏ khung điều khiển bị lặp.
 // 2026-11-30 23:04 (+07): hiện cua trong từng hộp và bảng hộp đã xếp.
 // 2026-11-30 23:52 (+07): chuyển sang trang của quản trị viên trại.
+// 2026-12-01 10:38 (+07): thêm nút đưa camera tới điểm dừng của hộp đang chọn.
 import { useState } from "react";
 import { Panel } from "../../components/rails/RailPanels";
 import railService from "../../services/railService";
@@ -11,8 +12,8 @@ import { useRailAction } from "../../components/rails/useRailData";
 import { ActionMessage, ConfirmModal, Field, Pill, SlotGrid } from "../../components/rails/RailUi";
 import SlotList from "../../components/rails/SlotList";
 import {
-  cellName, checkLimits, checkStop, cornerCells, cornersReady, crabText, formatMm, stopInfo, STOP_STATUS, ZONE_CORNERS,
-  zoneFromCorners,
+  cellName, checkLimits, checkStop, checkTarget, cornerCells, cornersReady, crabText, formatMm, moveBlockReason, stopInfo,
+  STOP_STATUS, ZONE_CORNERS, zoneFromCorners,
 } from "../../components/rails/railModel";
 import MovePanel from "./MovePanel";
 import { tabProps } from "./railProps";
@@ -28,6 +29,7 @@ export default function CalibrationTab({ rail, slots, reload }) {
   const limitAction = useRailAction(reload);
   const stopAction = useRailAction(reload);
   const fillAction = useRailAction(reload);
+  const goTo = useRailAction(reload);
 
   const corners = cornerCells(rail.tiers, rail.columns);
   const slot = slots.find(item => item.boxId === selected);
@@ -41,6 +43,7 @@ export default function CalibrationTab({ rail, slots, reload }) {
     setSelected(cell.slot.boxId);
     setStop({ x: text(cell.slot.stopX), z: text(cell.slot.stopZ) });
     stopAction.clear();
+    goTo.clear();
   };
   const markCorner = key => {
     const next = { ...marks, [key]: { x: Number(rail.positionX), z: Number(rail.positionZ) } };
@@ -49,6 +52,9 @@ export default function CalibrationTab({ rail, slots, reload }) {
     if (zone) setLimits({ x: text(zone.x), z: text(zone.z) });
   };
   const zone = zoneFromCorners(marks);
+  const targetProblem = slot ? moveBlockReason(rail) || checkTarget(stop.x, stop.z, rail.maxX, rail.maxZ) : "";
+  const goToStop = () => goTo.run(() => railService.moveTo(rail.id, Number(stop.x), Number(stop.z)),
+    "Đã gửi lệnh đưa camera tới điểm của hộp " + slot.boxCode + ".");
   const saveStop = event => {
     event.preventDefault();
     if (!slot || stopError) return;
@@ -122,11 +128,14 @@ export default function CalibrationTab({ rail, slots, reload }) {
               <div className="rail-actions">
                 <button type="button" className="rail-button" disabled={!hasPosition}
                   onClick={() => setStop({ x: text(rail.positionX), z: text(rail.positionZ) })}>Lấy vị trí hiện tại</button>
+                <button type="button" className="rail-button" disabled={goTo.busy || Boolean(targetProblem)} onClick={goToStop}>Đưa camera tới điểm này</button>
                 <button type="submit" className="rail-button rail-button-primary" disabled={stopAction.busy || Boolean(stopError)}>Lưu điểm dừng</button>
               </div>
+              {targetProblem && targetProblem !== stopError && <p className="rail-note">{targetProblem}</p>}
               {!hasPosition && <p className="rail-note">Lấy vị trí hiện tại cần khung đã về gốc, không chạy việc và đã báo vị trí.</p>}
               <p className="rail-note">{stopError}</p>
               <ActionMessage error={stopAction.error} notice={stopAction.notice} />
+              <ActionMessage error={goTo.error} notice={goTo.notice} />
             </form>
           )}
         </Panel>

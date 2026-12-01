@@ -22,6 +22,7 @@ const CODE_MESSAGES = {
 const CONTEXT_MESSAGES = {
   cancel: { "BR-78": "Không có việc nào đang chạy để hủy." },
   stop: { "BR-88": "Hộp này chưa nằm trong ô của khung." },
+  move: { "BR-75": "Điểm đến phải nằm trong giới hạn đã lưu và cách mép ít nhất 10 mm." },
   interpolate: {
     "BR-88": "Cần lưu điểm dừng hợp lệ cho 3 ô góc: trên trái, trên phải, dưới trái.",
     "BR-75": "Nội suy ra điểm vượt giới hạn mềm. Kiểm tra lại 3 ô góc.",
@@ -74,6 +75,7 @@ export const JOB_LABELS = {
   home: "Về gốc",
   setzero: "Đặt gốc",
   manual: "Dịch khung",
+  goto: "Đưa camera tới điểm",
   release: "Nhả động cơ",
   hold: "Khóa động cơ",
   immediate: "Chụp theo yêu cầu",
@@ -241,6 +243,18 @@ export function jogBlockReason(rail) {
   if (!rail) return "Chưa có trạng thái khung.";
   if (rail.currentKind) return "Khung đang chạy: " + jobLabel(rail.currentKind).toLowerCase() + ".";
   return rail.motorsReleased ? "Đang chỉnh tay. Bấm Khóa động cơ để điều khiển bằng nút." : "";
+}
+
+// 2026-12-01 10:38 (+07): đưa camera tới điểm cần đã đặt gốc, vì mạch đi theo tọa độ.
+export function moveBlockReason(rail) {
+  const blocked = jogBlockReason(rail);
+  if (blocked) return blocked;
+  return !rail.homed || rail.error ? "Đặt gốc trước khi đưa camera tới điểm." : "";
+}
+
+export function checkTarget(x, z, maxX, maxZ) {
+  if (!(Number(maxX) > 0 && Number(maxZ) > 0)) return "Lưu giới hạn X, Z trước khi đưa camera tới điểm.";
+  return checkStop(x, z, maxX, maxZ);
 }
 
 /** Chế độ động cơ theo tin mới nhất mạch báo về. Mất kết nối thì không khẳng định đang giữ lực. */

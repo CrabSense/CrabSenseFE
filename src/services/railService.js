@@ -63,6 +63,8 @@ const railService = {
   home: railId => request(rail(railId) + "/home", { method: "POST" }),
   jog: (railId, axis, distanceMm) => request(rail(railId) + "/jog", { method: "POST", body: { axis, distanceMm } }),
   cancel: railId => request(rail(railId) + "/cancel", { method: "POST", context: "cancel" }),
+  // 2026-12-01 10:38 (+07): đưa camera thẳng tới điểm X, Z.
+  moveTo: (railId, xMm, zMm) => request(rail(railId) + "/move", { method: "POST", body: { xMm, zMm }, context: "move" }),
   resume: railId => request(rail(railId) + "/resume", { method: "POST" }),
 
   // Lịch chụp

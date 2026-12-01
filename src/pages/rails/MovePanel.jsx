@@ -5,6 +5,7 @@
 // 2026-11-30 22:25 (+07): xếp dọc bước đi, tốc độ, góc gốc để ô và ghi chú không lệch cột.
 // 2026-11-30 22:58 (+07): thanh kéo tốc độ 1–100 % tự lưu khi thả; thêm chế độ chỉnh tay.
 // 2026-11-30 23:04 (+07): thêm khung xem camera.
+// 2026-12-01 10:38 (+07): thêm đi thẳng tới tọa độ X, Z (hai trục chạy cùng lúc).
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
@@ -15,7 +16,8 @@ import { ActionMessage, ConfirmModal, Field, Pill } from "../../components/rails
 import SpeedSlider from "../../components/rails/SpeedSlider";
 import CameraPreview from "../../components/rails/CameraPreview";
 import {
-  checkJog, formatMm, jobLabel, jogBlockReason, JOG_STEPS, motorMode, ORIGIN_CORNERS, padMoves, phaseInfo,
+  checkJog, checkTarget, formatMm, jobLabel, jogBlockReason, JOG_STEPS, motorMode, moveBlockReason, ORIGIN_CORNERS,
+  padMoves, phaseInfo,
 } from "../../components/rails/railModel";
 
 const CORNER_KEY = "crabsense.rail.originCorner";
@@ -41,6 +43,8 @@ export default function MovePanel({ rail, reload }) {
   const zero = useRailAction(reload);
   const speedSave = useRailAction(reload);
   const motor = useRailAction(reload);
+  const goTo = useRailAction(reload);
+  const [target, setTarget] = useState({ x: "", z: "" });
   const [axis, setAxis] = useState("x");
   const [distance, setDistance] = useState("10");
   const [step, setStep] = useState(10);
@@ -64,6 +68,13 @@ export default function MovePanel({ rail, reload }) {
   }, [savedSpeed]);
   const move = (moveAxis, value) => run(() => railService.jog(rail.id, moveAxis, value),
     "Đã gửi lệnh dịch trục " + moveAxis.toUpperCase() + " " + formatMm(value) + " mm.");
+  const targetProblem = moveBlockReason(rail) || checkTarget(target.x, target.z, rail.maxX, rail.maxZ);
+  const sendTo = event => {
+    event.preventDefault();
+    if (targetProblem) return;
+    goTo.run(() => railService.moveTo(rail.id, Number(target.x), Number(target.z)),
+      "Đã gửi lệnh tới X " + formatMm(Number(target.x)) + " mm, Z " + formatMm(Number(target.z)) + " mm.");
+  };
   const jog = event => {
     event.preventDefault();
     if (blocked || invalid) return;
@@ -166,6 +177,18 @@ export default function MovePanel({ rail, reload }) {
         </div>
         {rail.currentKind && rail.currentKind !== "home" && !rail.motorsReleased && <p className="rail-note">Về gốc được ưu tiên: bấm Về gốc sẽ hủy việc đang chạy.</p>}
         <ActionMessage error={confirmZero ? "" : zero.error} notice={zero.notice} />
+
+        <form onSubmit={sendTo} className="rail-form" aria-label="Đi tới tọa độ">
+          <Field label="Tới X (mm)">
+            <input type="number" step="0.01" value={target.x} onChange={e => setTarget({ ...target, x: e.target.value })} />
+          </Field>
+          <Field label="Tới Z (mm)">
+            <input type="number" step="0.01" value={target.z} onChange={e => setTarget({ ...target, z: e.target.value })} />
+          </Field>
+          <button type="submit" className="rail-button rail-button-primary" disabled={goTo.busy || Boolean(targetProblem)}>Đi tới điểm</button>
+        </form>
+        <p className="rail-note">{targetProblem || "Hai trục chạy cùng lúc, camera đi theo đường thẳng tới điểm."}</p>
+        <ActionMessage error={goTo.error} notice={goTo.notice} />
 
         <form onSubmit={jog} className="rail-form">
           <Field label="Trục">
