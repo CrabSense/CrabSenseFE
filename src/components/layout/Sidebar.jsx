@@ -18,6 +18,7 @@ import {
   ClipboardList,
   FlaskConical,
   Grid3x3,
+  Laptop,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -48,6 +49,13 @@ const MAIN_NAV_ITEMS = [
     to: "/farm-management",
     labelKey: "nav.farmManagement",
     icon: Boxes,
+  },
+  // 2026-12-01 14:22 (+07): đăng ký Kiosk là bước đầu tiên khi lắp thiết bị.
+  {
+    to: "/kiosks",
+    labelKey: "nav.farmKiosks",
+    icon: Laptop,
+    adminOnly: true,
   },
   // 2026-11-30 00:25 (+07): Quản trị viên trại xếp hộp vào ô khung ray.
   // 2026-11-30 23:52 (+07): cũng là nơi thiết lập và điều khiển khung.
