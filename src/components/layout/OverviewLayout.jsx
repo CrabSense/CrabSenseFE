@@ -15,7 +15,10 @@ export default function OverviewLayout() {
   const currentPage = SYSTEM_ADMIN_ITEMS.find(item => item.to === pathname || (item.nested && pathname.startsWith(item.to + "/")));
   const user = authService.getStoredUser();
   const [open, setOpen] = useState(false);
-  const inDeviceGroup = pathname === "/system/devices" || pathname.startsWith("/system/devices/");
+  const deviceChildPaths = ["/system/rails", "/system/water-bench"];
+  const inDeviceGroup = pathname === "/system/devices"
+    || pathname.startsWith("/system/devices/")
+    || deviceChildPaths.some(path => pathname === path || pathname.startsWith(path + "/"));
   const [devicesExpanded, setDevicesExpanded] = useState(inDeviceGroup);
   const [search, setSearch] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
@@ -28,8 +31,8 @@ export default function OverviewLayout() {
   useEffect(() => { setOpen(false); setSearch(""); }, [pathname]);
   // Reveal the active child when opening a direct link or using browser navigation.
   useEffect(() => {
-    if (pathname === "/system/devices" || pathname.startsWith("/system/devices/")) setDevicesExpanded(true);
-  }, [pathname]);
+    if (inDeviceGroup) setDevicesExpanded(true);
+  }, [inDeviceGroup]);
   const matches = SYSTEM_ADMIN_ITEMS.filter(({ labelKey }) => t(labelKey).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const logout = async () => {
     if (loggingOut) return;

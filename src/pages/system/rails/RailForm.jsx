@@ -1,6 +1,7 @@
 // 2026-11-30 00:23 (+07): biểu mẫu đăng ký và sửa khung ray (M01, M02).
 // 2026-11-30 23:52 (+07): bỏ ô chọn dãy, dãy do quản trị viên trại chọn.
 // 2026-12-01 10:27 (+07): một bộ mạch gồm cả camera và TMC2209: chỉ gõ mã mạch, không phải tạo thiết bị hay gắn camera riêng.
+// 2026-12-01 10:24 (+07): bỏ ô Kiosk — controller đã nối Kiosk; job ray theo mã thiết bị.
 import { useCallback, useState } from "react";
 import PropTypes from "prop-types";
 import railService from "../../../services/railService";
@@ -13,16 +14,15 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
     areaId: rail?.farmingAreaId || "",
     controllerCode: rail?.controllerCode || "",
     code: rail?.code || "",
-    kioskId: rail?.kioskId || "",
     aiServiceId: null,
   });
   const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
-  const changeArea = areaId => setForm(current => ({ ...current, areaId, controllerCode: "", kioskId: "" }));
+  const changeArea = areaId => setForm(current => ({ ...current, areaId, controllerCode: "" }));
 
   const load = useCallback(async signal => {
-    if (!form.areaId) return { devices: [], kiosks: [] };
-    const [devices, kiosks] = await Promise.all([railService.devices(signal), railService.kiosks(form.areaId, signal)]);
-    return { devices: devices.filter(device => !device.farmingAreaId || device.farmingAreaId === form.areaId), kiosks };
+    if (!form.areaId) return { devices: [] };
+    const devices = await railService.devices(signal);
+    return { devices: devices.filter(device => !device.farmingAreaId || device.farmingAreaId === form.areaId) };
   }, [form.areaId]);
   const options = useRailData(load);
   // Chỉ lúc đăng ký mới hỏi dịch vụ AI; đọc không được thì vẫn đăng ký được khung.
@@ -50,7 +50,8 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
     const links = {
       controllerCode: boardCode,
       code: form.code.trim(),
-      kioskId: form.kioskId || null,
+      // Giữ Kiosk đã ghép (nếu có); đăng ký mới không bắt chọn lại.
+      kioskId: rail?.kioskId || null,
       cameraDeviceId: rail?.cameraDeviceId || null,
     };
     run(async () => {
@@ -96,12 +97,6 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
           <datalist id="rail-boards">
             {(options.data?.devices || []).filter(device => !usedDevices.has(device.id)).map(device => <option key={device.id} value={device.deviceCode} />)}
           </datalist>
-          <Field label="Kiosk (không bắt buộc)" hint={form.areaId && !options.loading && !options.data?.kiosks.length ? "Khu này chưa khai báo Kiosk." : null}>
-            <select value={form.kioskId} onChange={e => set("kioskId", e.target.value)} disabled={!form.areaId}>
-              <option value="">Chưa ghép Kiosk</option>
-              {(options.data?.kiosks || []).map(kiosk => <option key={kiosk.id} value={kiosk.id}>{kiosk.code}{kiosk.name ? " · " + kiosk.name : ""}</option>)}
-            </select>
-          </Field>
           {adding && (
             <Field label="Dịch vụ AI nhận ảnh của khung" hint={ai.error ? "Chưa đọc được dịch vụ AI, nối sau ở Quản lý dịch vụ AI." : !ai.loading && !services.length ? "Chưa có dịch vụ AI đang bật." : "Chọn dịch vụ nhận diện cua lột. Ảnh vẫn được lưu khi chưa nối."}>
               <select value={aiServiceId} onChange={e => set("aiServiceId", e.target.value)} disabled={!services.length}>
