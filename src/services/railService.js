@@ -1,7 +1,7 @@
 // 2026-11-30 00:21 (+07): gọi API khung ray camera cho Quản trị hệ thống và Quản trị viên trại.
 // 2026-11-30 23:52 (+07): tách việc của quản trị hệ thống và quản trị viên trại.
 import fetchAPI from "./api";
-import { railErrorMessage } from "../components/rails/railModel";
+import { motionFailReason, railErrorMessage } from "../components/rails/railModel";
 
 const id = value => encodeURIComponent(value);
 
@@ -33,6 +33,29 @@ async function list(path, options) {
 
 const rail = railId => "/rails/" + id(railId);
 
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/** POST xong chỉ là máy chủ nhận việc. Đợi mạch báo, lỗi thì ném ra để hiện trên nút. */
+async function awaitMotion(railId) {
+  const deadline = Date.now() + 120000;
+  while (Date.now() < deadline) {
+    const status = await request(rail(railId) + "/status");
+    if (!status?.currentKind) {
+      const rows = await list(rail(railId) + "/runs", { params: { take: 1 } });
+      const why = motionFailReason(rows[0]);
+      if (why) throw new Error(why);
+      return;
+    }
+    await pause(250);
+  }
+  throw new Error("Chưa nhận được kết quả từ mạch. Xem thẻ Lịch sử chụp.");
+}
+
+async function command(railId, path, body) {
+  await request(rail(railId) + path, { method: "POST", body });
+  await awaitMotion(railId);
+}
+
 const railService = {
   // Khung của trại (quản trị viên trại, quản lý trại)
   list: signal => list("/rails", { signal }),
@@ -63,12 +86,15 @@ const railService = {
 
   // Điều khiển
   // 2026-11-30 17:11 (+07): đặt gốc tại vị trí hiện tại.
-  setZero: railId => request(rail(railId) + "/set-zero", { method: "POST" }),
-  home: railId => request(rail(railId) + "/home", { method: "POST" }),
-  jog: (railId, axis, distanceMm) => request(rail(railId) + "/jog", { method: "POST", body: { axis, distanceMm } }),
+  setZero: railId => command(railId, "/set-zero"),
+  home: railId => command(railId, "/home"),
+  jog: (railId, axis, distanceMm) => command(railId, "/jog", { axis, distanceMm }),
   cancel: railId => request(rail(railId) + "/cancel", { method: "POST", context: "cancel" }),
   // 2026-12-01 10:38 (+07): đưa camera thẳng tới điểm X, Z.
-  moveTo: (railId, xMm, zMm) => request(rail(railId) + "/move", { method: "POST", body: { xMm, zMm }, context: "move" }),
+  moveTo: async (railId, xMm, zMm) => {
+    await request(rail(railId) + "/move", { method: "POST", body: { xMm, zMm }, context: "move" });
+    await awaitMotion(railId);
+  },
   resume: railId => request(rail(railId) + "/resume", { method: "POST" }),
 
   // Lịch chụp
@@ -83,6 +109,8 @@ const railService = {
   setLimits: (railId, maxX, maxZ) => request(rail(railId) + "/calibration", { method: "PUT", body: { maxX, maxZ } }),
   saveStop: (railId, boxId, x, z) =>
     request(rail(railId) + "/stops/" + id(boxId), { method: "PUT", body: { x, z }, context: "stop" }),
+  clearStop: (railId, boxId) =>
+    request(rail(railId) + "/stops/" + id(boxId), { method: "DELETE", context: "stop" }),
   interpolate: railId => request(rail(railId) + "/stops/interpolate", { method: "POST", context: "interpolate" }),
   saveCaptureSettings: (railId, body) => request(rail(railId) + "/capture-settings", { method: "PUT", body }),
   // 2026-11-30 22:58 (+07): bật (true) hoặc tắt (false) chế độ chỉnh tay.

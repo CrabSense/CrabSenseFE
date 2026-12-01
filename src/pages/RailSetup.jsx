@@ -3,7 +3,7 @@
 // 2026-11-30 23:04 (+07): hiện cua trong từng hộp và bảng hộp đã xếp.
 // 2026-11-30 23:52 (+07): quản trị viên trại thiết lập và điều khiển khung ngay trên trang này.
 // 2026-12-01 10:42 (+07): một thẻ "Cấu trúc và hộp": khu, số hàng và cột, hộp ở từng ô, bật tắt chụp, mở điểm dừng.
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { useSearchParams } from "react-router-dom";
 import { Activity, CalendarClock, Camera, Grid3x3, History, RefreshCw, Ruler } from "lucide-react";
@@ -15,7 +15,7 @@ import useRailData, { useRailAction } from "../components/rails/useRailData";
 import { ActionMessage, ConfirmModal, Field, Pill, RailModal, SlotGrid } from "../components/rails/RailUi";
 import SlotList from "../components/rails/SlotList";
 import {
-  cellName, buildGrid, crabText, MAX_COLUMNS, MAX_TIERS, railState, railSummary, stopInfo,
+  cellName, buildGrid, crabText, formatMm, railState, railStatusNotes, railSummary, stopInfo,
 } from "../components/rails/railModel";
 import { LoadState } from "../components/rails/RailPanels";
 import RailTheme from "../components/rails/railTheme";
@@ -26,7 +26,6 @@ import SettingsTab from "./rails/SettingsTab";
 import HistoryTab from "./rails/HistoryTab";
 
 const card = "rounded-2xl border border-[#24382a] bg-[#0d1510] p-5";
-const range = max => Array.from({ length: max }, (_, index) => index + 1);
 
 function Card({ title, children }) {
   return (
@@ -114,7 +113,9 @@ function SlotModal({ rail, slot, slots, onClose, onDone }) {
       <div className="rail-actions">
         <span className="rail-note">{cellName(slot.tier, slot.column)} · Cua: {crabText(slot)}</span>
         <Pill tone={slot.enabled ? "ok" : "neutral"}>{slot.enabled ? "Đang bật" : "Đang tắt"}</Pill>
-        <Pill tone={stopInfo(slot.stopStatus).tone}>Điểm dừng: {stopInfo(slot.stopStatus).label.toLowerCase()}</Pill>
+        <Pill tone={stopInfo(slot.stopStatus).tone}>
+          {slot.stopX == null ? "Chưa set điểm" : "Đã set X " + formatMm(slot.stopX) + " · Z " + formatMm(slot.stopZ)}
+        </Pill>
         {slot.paused && <Pill tone="warn">Tạm dừng chụp: {slot.pauseReason}</Pill>}
       </div>
       <form className="rail-form" onSubmit={event => {
@@ -131,7 +132,7 @@ function SlotModal({ rail, slot, slots, onClose, onDone }) {
         </Field>
         <button type="submit" className="rail-button" disabled={busy || !target}>Chuyển ô</button>
       </form>
-      <p className="rail-note">Chuyển ô thì phải kiểm tra lại điểm dừng ở thẻ Hiệu chuẩn.</p>
+      <p className="rail-note">Chuyển ô không đổi điểm đã set. Kiểm tra lại tọa độ trên ô.</p>
       <ActionMessage error={error} />
       <div className="rail-actions rail-actions-end">
         <button type="button" className="rail-button rail-button-danger" disabled={busy} onClick={() => setRemoving(true)}>Gỡ khỏi ô</button>
@@ -148,39 +149,7 @@ SlotModal.propTypes = {
   onClose: PropTypes.func.isRequired, onDone: PropTypes.func.isRequired,
 };
 
-function LayoutForm({ rail, onSaved }) {
-  const [tiers, setTiers] = useState(rail.tiers);
-  const [columns, setColumns] = useState(rail.columns);
-  const [confirm, setConfirm] = useState(false);
-  const { busy, run, error, notice, clear } = useRailAction();
-  const changed = tiers !== rail.tiers || columns !== rail.columns;
-  return (
-    <Card title="Cấu trúc giá">
-      <form className="rail-form" onSubmit={event => { event.preventDefault(); if (changed) { clear(); setConfirm(true); } }}>
-        <Field label="Số hàng (tầng)">
-          <select value={tiers} onChange={e => { clear(); setTiers(Number(e.target.value)); }}>{range(MAX_TIERS).map(n => <option key={n} value={n}>{n}</option>)}</select>
-        </Field>
-        <Field label="Số cột">
-          <select value={columns} onChange={e => { clear(); setColumns(Number(e.target.value)); }}>{range(MAX_COLUMNS).map(n => <option key={n} value={n}>{n}</option>)}</select>
-        </Field>
-        <button type="submit" className="rail-button rail-button-primary" disabled={busy || !changed}>Lưu kích thước</button>
-      </form>
-      <p className="rail-note">{tiers} hàng × {columns} cột = {tiers * columns} ô, mỗi ô một hộp.</p>
-      <ActionMessage error={confirm ? "" : error} notice={notice} />
-      {confirm && (
-        <ConfirmModal title="Đổi kích thước giá?" confirmLabel="Lưu kích thước" busy={busy} error={error} onClose={() => setConfirm(false)}
-          onConfirm={async () => {
-            if (await run(() => railService.setLayout(rail.id, tiers, columns), "Đã lưu kích thước giá.")) { setConfirm(false); onSaved(); }
-          }}>
-          Giá mới {tiers} tầng × {columns} cột. Sau đó phải kiểm tra lại mọi điểm dừng ở thẻ Hiệu chuẩn.
-        </ConfirmModal>
-      )}
-    </Card>
-  );
-}
-LayoutForm.propTypes = { rail: PropTypes.object.isRequired, onSaved: PropTypes.func.isRequired };
-
-function RailBoard({ areaId, rail, areaRails, reloadRails, onChanged, onStop }) {
+function RailBoard({ areaId, rail, areaRails, reloadRails, onChanged }) {
   const load = useCallback(async signal => {
     const [boxes, ...slotLists] = await Promise.all([
       farmManagementService.getBoxes({ farmingAreaId: areaId }),
@@ -191,7 +160,14 @@ function RailBoard({ areaId, rail, areaRails, reloadRails, onChanged, onStop }) 
   const state = useRailData(load);
   const [cell, setCell] = useState(null);
   const [notice, setNotice] = useState("");
+  const [tiers, setTiers] = useState(rail.tiers);
+  const [columns, setColumns] = useState(rail.columns);
+  const [confirm, setConfirm] = useState(false);
   const toggle = useRailAction();
+  const layout = useRailAction();
+  const valid = Number.isInteger(tiers) && Number.isInteger(columns) && tiers >= 1 && columns >= 1;
+  const layoutChanged = tiers !== rail.tiers || columns !== rail.columns;
+  useEffect(() => { setTiers(rail.tiers); setColumns(rail.columns); }, [rail.tiers, rail.columns]);
 
   if (!state.data) return <Card><Waiting state={state} /></Card>;
   const slots = state.data.slotsByRail.get(rail.id) || [];
@@ -212,7 +188,18 @@ function RailBoard({ areaId, rail, areaRails, reloadRails, onChanged, onStop }) 
   };
 
   return (
-    <Card title="Ô và hộp">
+    <Card title="Giá và hộp trên khung này">
+      <form className="rail-form" onSubmit={event => { event.preventDefault(); if (layoutChanged && valid) { layout.clear(); setConfirm(true); } }}>
+        <Field label="Số hàng (tầng)">
+          <input type="number" min="1" step="1" value={Number.isFinite(tiers) ? tiers : ""} onChange={e => { layout.clear(); setTiers(e.target.value === "" ? "" : Number(e.target.value)); }} />
+        </Field>
+        <Field label="Số cột">
+          <input type="number" min="1" step="1" value={Number.isFinite(columns) ? columns : ""} onChange={e => { layout.clear(); setColumns(e.target.value === "" ? "" : Number(e.target.value)); }} />
+        </Field>
+        <button type="submit" className="rail-button rail-button-primary" disabled={layout.busy || !layoutChanged || !valid}>Lưu kích thước</button>
+      </form>
+      <p className="rail-note">{valid ? `${tiers} hàng × ${columns} cột = ${tiers * columns} ô trên khung ${rail.code}. Bấm ô để xếp, chuyển, bật tắt hoặc gỡ hộp.` : "Nhập số hàng và số cột từ 1 trở lên."}</p>
+      <ActionMessage error={confirm ? "" : layout.error} notice={layout.notice} />
       <div className="rail-actions">
         <Pill tone="ok">Đã xếp {summary.placed}/{summary.cells} ô</Pill>
         <Pill tone={summary.scheduled ? "ok" : "warn"}>Chụp theo lịch {summary.scheduled} hộp</Pill>
@@ -225,42 +212,50 @@ function RailBoard({ areaId, rail, areaRails, reloadRails, onChanged, onStop }) 
       <SlotGrid tiers={rail.tiers} columns={rail.columns} slots={slots} onSelect={selected => { setNotice(""); setCell(selected); }}
         renderCell={item => {
           if (!item.slot) return { title: "+ Xếp hộp", lines: ["Ô trống"], label: cellName(item.tier, item.column) + ", ô trống, bấm để xếp hộp" };
-          const stop = stopInfo(item.slot.stopStatus);
+          const set = item.slot.stopX != null && item.slot.stopZ != null;
           const status = !item.slot.enabled ? "Đang tắt" : item.slot.paused ? "Tạm dừng chụp" : "Đang bật";
           return {
             title: item.slot.boxCode,
-            tone: !item.slot.enabled ? "neutral" : item.slot.paused || item.slot.stopStatus !== "valid" ? "warn" : "ok",
-            lines: [crabText(item.slot), status, item.slot.stopStatus === "valid" ? null : stop.label],
-            label: cellName(item.tier, item.column) + ", hộp " + item.slot.boxCode + ", " + status,
+            tone: !item.slot.enabled ? "neutral" : item.slot.paused || !set ? "warn" : "ok",
+            lines: [
+              crabText(item.slot),
+              status,
+              set ? "Đã set X " + formatMm(item.slot.stopX) + " · Z " + formatMm(item.slot.stopZ) : "Chưa set điểm",
+            ],
+            label: cellName(item.tier, item.column) + ", hộp " + item.slot.boxCode + ", " + (set ? "đã set điểm" : "chưa set điểm"),
           };
         }} />
-      <p className="rail-note">Mỗi ô một hộp, mỗi hộp chỉ nằm ở một ô của một khung. Bấm ô để xếp, chuyển, bật tắt hoặc gỡ hộp.</p>
+      <p className="rail-note">Mỗi ô một hộp, mỗi hộp chỉ nằm trên một khung. Thay đổi chỉ áp cho {rail.code}.</p>
       <h3 className="text-sm font-bold text-[#f4f7f4]">Hộp đã xếp trên khung {rail.code}</h3>
-      <SlotList slots={slots} busy={toggle.busy} onToggle={switchBox} onStop={item => onStop(item.boxId)}
+      <SlotList slots={slots} busy={toggle.busy} onToggle={switchBox}
         onSelect={item => { setNotice(""); setCell({ tier: item.tier, column: item.column }); }} />
       {cell && !slot && <AssignModal rail={rail} cell={cell} boxes={free} onClose={() => setCell(null)} onDone={done} />}
       {cell && slot && <SlotModal key={slot.boxId} rail={rail} slot={slot} slots={slots} onClose={() => setCell(null)} onDone={done} />}
+      {confirm && (
+        <ConfirmModal title="Đổi kích thước giá?" confirmLabel="Lưu kích thước" busy={layout.busy} error={layout.error} onClose={() => setConfirm(false)}
+          onConfirm={async () => {
+            if (await layout.run(() => railService.setLayout(rail.id, tiers, columns), "Đã lưu kích thước giá.")) {
+              setConfirm(false);
+              reloadRails();
+            }
+          }}>
+          Giá của {rail.code}: {tiers} tầng × {columns} cột. Ô mới trống, hộp cũ giữ nguyên ô nếu còn nằm trong kích thước.
+        </ConfirmModal>
+      )}
     </Card>
   );
 }
 RailBoard.propTypes = {
   areaId: PropTypes.string.isRequired, rail: PropTypes.object.isRequired,
   areaRails: PropTypes.array.isRequired, reloadRails: PropTypes.func.isRequired,
-  onChanged: PropTypes.func.isRequired, onStop: PropTypes.func.isRequired,
+  onChanged: PropTypes.func.isRequired,
 };
 
-// Dãy mà khung chạy dọc. Không bắt buộc; mỗi dãy chỉ một khung.
-// 2026-12-01 10:42 (+07): gộp chọn khu và dãy. Chỉ chuyển khu khi khung chưa có hộp nào trong ô.
-function PlaceForm({ rail, areas, areaRails, placed, onSaved, onMoved }) {
-  const load = useCallback(signal => railService.rows(rail.farmingAreaId, signal), [rail.farmingAreaId]);
-  const rows = useRailData(load);
+// 2026-12-01 13:12 (+07): khung gắn khu, không gắn dãy nuôi.
+function PlaceForm({ rail, areas, placed, onMoved }) {
   const [areaId, setAreaId] = useState(rail.farmingAreaId);
   const [confirm, setConfirm] = useState(false);
-  const [rowId, setRowId] = useState(rail.farmingRowId || "");
   const move = useRailAction();
-  const { busy, run, error, notice, clear } = useRailAction();
-  const used = new Set(areaRails.filter(item => item.id !== rail.id).map(item => item.farmingRowId).filter(Boolean));
-  const changed = rowId !== (rail.farmingRowId || "");
   const moving = areaId !== rail.farmingAreaId;
   const areaName = areas.find(area => area.id === areaId)?.name || "khu đã chọn";
   return (
@@ -275,38 +270,21 @@ function PlaceForm({ rail, areas, areaRails, placed, onSaved, onMoved }) {
       </form>
       {placed > 0 && <p className="rail-note">Muốn chuyển khu thì gỡ hết hộp khỏi ô trước.</p>}
       <ActionMessage error={confirm ? "" : move.error} />
-      <form className="rail-form" onSubmit={async event => {
-        event.preventDefault();
-        if (changed && await run(() => railService.setRow(rail.id, rowId || null), "Đã lưu dãy của khung.")) onSaved();
-      }}>
-        <Field label="Dãy (không bắt buộc)">
-          <select value={rowId} onChange={e => { clear(); setRowId(e.target.value); }} disabled={!rows.data}>
-            <option value="">Không gắn dãy</option>
-            {(rows.data || []).map(row => (
-              <option key={row.id} value={row.id} disabled={used.has(row.id)}>
-                {row.code} · {row.name}{used.has(row.id) ? " (đã có khung)" : ""}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <button type="submit" className="rail-button" disabled={busy || !changed}>Lưu dãy</button>
-      </form>
-      <ActionMessage error={error || rows.error} notice={notice} />
       {confirm && (
         <ConfirmModal title="Chuyển khung sang khu khác?" confirmLabel="Chuyển khu" busy={move.busy} error={move.error}
           onClose={() => setConfirm(false)}
           onConfirm={async () => {
             if (await move.run(() => railService.setArea(rail.id, areaId))) { setConfirm(false); onMoved(areaId); }
           }}>
-          Khung {rail.code} chuyển sang {areaName}. Dãy đã chọn và gốc bị xóa, phải đặt gốc lại. Kiểm tra Kiosk của khu mới có khai địa chỉ mạch.
+          Khung {rail.code} chuyển sang {areaName}. Gốc bị xóa, phải đặt gốc lại. Kiểm tra Kiosk của khu mới có khai địa chỉ mạch.
         </ConfirmModal>
       )}
     </Card>
   );
 }
 PlaceForm.propTypes = {
-  rail: PropTypes.object.isRequired, areas: PropTypes.array.isRequired, areaRails: PropTypes.array.isRequired,
-  placed: PropTypes.number.isRequired, onSaved: PropTypes.func.isRequired, onMoved: PropTypes.func.isRequired,
+  rail: PropTypes.object.isRequired, areas: PropTypes.array.isRequired,
+  placed: PropTypes.number.isRequired, onMoved: PropTypes.func.isRequired,
 };
 
 const TABS = [
@@ -320,7 +298,7 @@ const TABS = [
 // Thẻ chỉ để xem vẫn mở được khi khung bị khóa.
 const VIEW_ONLY = ["status", "history"];
 
-function RailWorkspace({ rail, tab, onTab, areas, areaRails, reloadRails, onMoved, focusBox, onStop }) {
+function RailWorkspace({ rail, tab, onTab, areas, areaRails, reloadRails, onMoved }) {
   const load = useCallback(async signal => {
     const [status, slots] = await Promise.all([railService.status(rail.id, signal), railService.slots(rail.id, signal)]);
     return { status, slots };
@@ -329,17 +307,17 @@ function RailWorkspace({ rail, tab, onTab, areas, areaRails, reloadRails, onMove
   const { data, loading, error, loadedAt, reload } = useRailData(load, value => (value?.status?.currentKind ? 3000 : 10000));
   const status = data?.status;
   const state = railState(status);
+  const notes = railStatusNotes(status);
   const locked = status?.enabled === false;
   const Content = tab[3];
   const body = Content
-    ? data && <Content key={tab[0]} rail={status} slots={data.slots} reload={reload} loadedAt={loadedAt} focusBox={focusBox} />
+    ? data && <Content key={tab[0]} rail={status} slots={data.slots} reload={reload} loadedAt={loadedAt} />
     : (
       <div className="rail-stack">
-        <PlaceForm key={"place-" + rail.id + rail.farmingAreaId} rail={rail} areas={areas} areaRails={areaRails}
-          placed={data?.slots.length ?? 0} onSaved={reloadRails} onMoved={onMoved} />
-        <LayoutForm key={"size-" + rail.id} rail={rail} onSaved={reloadRails} />
         <RailBoard key={"board-" + rail.id + rail.farmingAreaId} areaId={rail.farmingAreaId} rail={rail} areaRails={areaRails}
-          reloadRails={reloadRails} onChanged={reload} onStop={onStop} />
+          reloadRails={reloadRails} onChanged={reload} />
+        <PlaceForm key={"place-" + rail.id + rail.farmingAreaId} rail={rail} areas={areas}
+          placed={data?.slots.length ?? 0} onMoved={onMoved} />
       </div>
     );
   return (
@@ -352,7 +330,14 @@ function RailWorkspace({ rail, tab, onTab, areas, areaRails, reloadRails, onMove
           {!status.kioskId && <Pill tone="warn">Chưa ghép Kiosk</Pill>}
         </div>
       )}
-      {locked && <p role="alert" className="rail-warning">Quản trị hệ thống đang tạm khóa khung ray này. Bạn xem được trạng thái và lịch sử, chưa thiết lập hay điều khiển được.</p>}
+      {notes.map(note => (
+        <div key={note.key} role="alert" className={note.tone === "bad" ? "rail-alert" : "rail-warning"}>
+          <span><strong>{note.title}.</strong> {note.why} {note.fix}</span>
+          {note.tab ? (
+            <button type="button" className="rail-button" onClick={() => onTab(note.tab)}>{note.action}</button>
+          ) : null}
+        </div>
+      ))}
       <div>
         <nav className="rail-tabs" aria-label="Chức năng của khung ray">
           {TABS.map(([id, label, Icon]) => (
@@ -374,7 +359,7 @@ function RailWorkspace({ rail, tab, onTab, areas, areaRails, reloadRails, onMove
 RailWorkspace.propTypes = {
   rail: PropTypes.object.isRequired, tab: PropTypes.array.isRequired, onTab: PropTypes.func.isRequired,
   areas: PropTypes.array.isRequired, areaRails: PropTypes.array.isRequired, reloadRails: PropTypes.func.isRequired,
-  onMoved: PropTypes.func.isRequired, focusBox: PropTypes.string, onStop: PropTypes.func.isRequired,
+  onMoved: PropTypes.func.isRequired,
 };
 
 const NO_RAILS = [];
@@ -386,12 +371,10 @@ export default function RailSetup() {
   const [params, setParams] = useSearchParams();
   const railId = params.get("rail");
   const tab = TABS.find(item => item[0] === params.get("tab")) || TABS[0];
-  // Đổi khung hoặc thẻ thì bỏ hộp đang được chọn sẵn.
-  const choose = (key, value, box) => setParams(current => {
+  const choose = (key, value) => setParams(current => {
     const next = new URLSearchParams(current);
     next.set(key, value);
-    if (box) next.set("box", box);
-    else next.delete("box");
+    next.delete("box");
     return next;
   }, { replace: true });
 
@@ -428,7 +411,6 @@ export default function RailSetup() {
       {rail && (
         <RailWorkspace key={rail.id} rail={rail} tab={tab} onTab={id => choose("tab", id)}
           areas={areas} areaRails={areaRails} reloadRails={layouts.reload}
-          focusBox={params.get("box") || undefined} onStop={boxId => choose("tab", "calibration", boxId)}
           onMoved={areaId => {
             // Đang lọc theo khu thì đổi bộ lọc theo, để khung vừa chuyển vẫn hiện.
             if (selectedAreaId) setSelectedAreaId(areaId);

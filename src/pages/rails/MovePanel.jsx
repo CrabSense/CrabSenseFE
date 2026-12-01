@@ -12,15 +12,15 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import { Panel } from "../../components/rails/RailPanels";
 import railService from "../../services/railService";
 import { useRailAction } from "../../components/rails/useRailData";
-import { ActionMessage, ConfirmModal, Field, Pill } from "../../components/rails/RailUi";
+import { ActionMessage, ConfirmModal, Pill } from "../../components/rails/RailUi";
 import SpeedSlider from "../../components/rails/SpeedSlider";
 import CameraPreview from "../../components/rails/CameraPreview";
 import {
-  checkJog, checkTarget, formatMm, jobLabel, jogBlockReason, JOG_STEPS, motorMode, moveBlockReason, ORIGIN_CORNERS,
+  formatMm, jobLabel, jogBlockReason, jogPastFrame, JOG_STEP_MIN, jogStepCap, machineJog, motorMode,
+  viewMm, viewPose,
   padMoves, phaseInfo,
 } from "../../components/rails/railModel";
 
-const CORNER_KEY = "crabsense.rail.originCorner";
 const ARROWS = [
   ["up", "Đi lên", ArrowUp],
   ["left", "Qua trái", ArrowLeft],
@@ -28,25 +28,12 @@ const ARROWS = [
   ["down", "Đi xuống", ArrowDown],
 ];
 
-// Vị trí góc gốc chỉ để xếp mũi tên đúng chiều, nhớ riêng trên trình duyệt này.
-function savedCorner() {
-  try {
-    const value = window.localStorage.getItem(CORNER_KEY);
-    return ORIGIN_CORNERS[value] ? value : "bl";
-  } catch {
-    return "bl";
-  }
-}
-
 export default function MovePanel({ rail, reload }) {
-  const { busy, run, error, notice } = useRailAction(reload);
+  const { busy, run, clear, error, notice } = useRailAction(reload);
   const zero = useRailAction(reload);
   const speedSave = useRailAction(reload);
   const motor = useRailAction(reload);
-  const goTo = useRailAction(reload);
-  const [target, setTarget] = useState({ x: "", z: "" });
-  const [axis, setAxis] = useState("x");
-  const [distance, setDistance] = useState("10");
+  const stop = useRailAction(reload);
   const [step, setStep] = useState(10);
   const savedSpeed = rail.speedPercent ?? 20;
   const [speed, setSpeed] = useState(savedSpeed);
@@ -55,30 +42,24 @@ export default function MovePanel({ rail, reload }) {
   const sending = useRef(false);
   const lastSaved = useRef(savedSpeed);
   const [confirmRelease, setConfirmRelease] = useState(false);
-  const [corner, setCorner] = useState(savedCorner);
   const [confirmZero, setConfirmZero] = useState(false);
   const blocked = jogBlockReason(rail);
-  const invalid = checkJog(distance);
   const mode = motorMode(rail);
   const changingMode = rail.currentKind === "release" || rail.currentKind === "hold";
-  const moves = padMoves(corner, step);
+  const stepMax = jogStepCap(rail.homed);
+  const stepNow = Math.min(step, stepMax);
+  const moves = padMoves(stepNow);
   useEffect(() => {
     lastSaved.current = savedSpeed;
     setSpeed(savedSpeed);
   }, [savedSpeed]);
-  const move = (moveAxis, value) => run(() => railService.jog(rail.id, moveAxis, value),
-    "Đã gửi lệnh dịch trục " + moveAxis.toUpperCase() + " " + formatMm(value) + " mm.");
-  const targetProblem = moveBlockReason(rail) || checkTarget(target.x, target.z, rail.maxX, rail.maxZ);
-  const sendTo = event => {
-    event.preventDefault();
-    if (targetProblem) return;
-    goTo.run(() => railService.moveTo(rail.id, Number(target.x), Number(target.z)),
-      "Đã gửi lệnh tới X " + formatMm(Number(target.x)) + " mm, Z " + formatMm(Number(target.z)) + " mm.");
-  };
-  const jog = event => {
-    event.preventDefault();
-    if (blocked || invalid) return;
-    move(axis, Number(distance));
+  const pose = viewPose(rail);
+  const seen = { ...rail, positionX: viewMm(rail.positionX), positionZ: viewMm(rail.positionZ) };
+  const move = (moveAxis, value) => {
+    const over = jogPastFrame(seen, moveAxis, value);
+    if (over) { run(() => Promise.reject(new Error(over))); return; }
+    run(() => railService.jog(rail.id, moveAxis, machineJog(value)),
+      "Khung đã dịch trục " + moveAxis.toUpperCase() + " " + formatMm(value) + " mm.");
   };
   const saveSpeed = async value => {
     queued.current = value;
@@ -99,113 +80,88 @@ export default function MovePanel({ rail, reload }) {
     }
     sending.current = false;
   };
-  const chooseCorner = value => {
-    setCorner(value);
-    try { window.localStorage.setItem(CORNER_KEY, value); } catch { /* không lưu được thì thôi */ }
-  };
-  const position = !rail.homed || rail.positionX == null
-    ? "chưa rõ" : "X " + formatMm(rail.positionX) + " mm, Z " + formatMm(rail.positionZ) + " mm";
+  const position = !pose
+    ? "chưa rõ" : "X " + formatMm(pose.x) + " mm, Z " + formatMm(pose.z) + " mm";
   return (
     <Panel title="Điều khiển khung">
-      <div className="rail-stack">
+      <div className="rail-stack rail-move-compact">
         <p className="rail-note" data-testid="current-job">
-          Việc đang chạy: <strong>{jobLabel(rail.currentKind)}</strong>
-          {rail.currentKind ? " · " + phaseInfo(rail.currentPhase).label : ""}
-          {" · "}Vị trí: {position}
+          {jobLabel(rail.currentKind)}{rail.currentKind ? " · " + phaseInfo(rail.currentPhase).label : ""} · {position}
         </p>
-        {!rail.online && <p className="rail-warning">Khung đang mất kết nối. Lệnh chỉ chạy khi Kiosk nhận được, quá 5 phút sẽ bị bỏ.</p>}
+        {!rail.online && <p className="rail-warning">Mất kết nối.</p>}
         {!rail.homed && !rail.currentKind && !rail.motorsReleased && (
-          <p className="rail-warning">Khung chưa có gốc (mới mất điện, mất mạng hoặc lỗi). Dùng mũi tên đưa camera về vạch gốc rồi bấm &quot;Đặt gốc tại đây&quot;. Lúc này chưa chặn được vùng an toàn, gần mép hãy chọn bước nhỏ.</p>
+          <p className="rail-warning">Chưa gốc. Đưa cam về vạch rồi Đặt gốc.</p>
         )}
 
-        <CameraPreview rail={rail} />
-
-        <div className="rail-motor" data-testid="motor-mode">
-          <div className="rail-actions">
-            <Pill tone={mode.tone}>{mode.label}</Pill>
-            {rail.motorsReleased ? (
-              <button type="button" className="rail-button rail-button-primary" disabled={motor.busy || changingMode || !rail.online}
-                onClick={() => motor.run(() => railService.setManualMode(rail.id, false), "Đã gửi lệnh khóa động cơ. Chờ mạch báo xong.")}>Khóa động cơ</button>
-            ) : (
-              <button type="button" className="rail-button" disabled={motor.busy || Boolean(rail.currentKind) || !rail.online}
-                onClick={() => { motor.clear(); setConfirmRelease(true); }}>Chỉnh tay</button>
+        <div className="rail-move-tools">
+          <CameraPreview rail={rail} />
+          <div className="rail-motor" data-testid="motor-mode">
+            <div className="rail-actions">
+              <Pill tone={mode.tone}>{mode.label}</Pill>
+              {rail.motorsReleased ? (
+                <button type="button" className="rail-button rail-button-primary" disabled={motor.busy || changingMode || !rail.online}
+                  onClick={() => motor.run(() => railService.setManualMode(rail.id, false), "Đã gửi lệnh khóa động cơ. Chờ mạch báo xong.")}>Khóa động cơ</button>
+              ) : (
+                <button type="button" className="rail-button" disabled={motor.busy || Boolean(rail.currentKind) || !rail.online}
+                  onClick={() => { motor.clear(); setConfirmRelease(true); }}>Chỉnh tay</button>
+              )}
+            </div>
+            {rail.motorsReleased && (
+              <p className="rail-warning">Mũi tên tắt. Đẩy tay rồi Đặt gốc.</p>
             )}
           </div>
-          {rail.motorsReleased ? (
-            <p className="rail-warning">Đẩy camera bằng tay tới vạch gốc rồi bấm &quot;Đặt gốc tại đây&quot; (mạch tự khóa động cơ). Nút mũi tên và Về gốc đang tắt.</p>
-          ) : (
-            <p className="rail-note">Ngoài chế độ chỉnh tay, động cơ giữ lực khi còn nguồn. Đẩy mạnh quá sức giữ hoặc mất nguồn thì khung vẫn có thể xê dịch.</p>
-          )}
-          <ActionMessage error={confirmRelease ? "" : motor.error} notice={motor.notice} />
         </div>
 
-        <div className="rail-stack">
-          <fieldset className="rail-days">
-            <legend>Mỗi lần bấm đi (mm)</legend>
-            {JOG_STEPS.map(value => (
-              <label key={value} className="rail-day">
-                <input type="radio" name="rail-step" checked={step === value} onChange={() => setStep(value)} />{value}
-              </label>
-            ))}
-          </fieldset>
-          <SpeedSlider value={speed} onChange={setSpeed} onCommit={saveSpeed} />
-          <ActionMessage error={speedSave.error} notice={speedSave.notice} />
-          <Field label="Góc gốc nằm ở" hint="Mũi tên đi ngược thì đổi mục này.">
-            <select value={corner} onChange={e => chooseCorner(e.target.value)}>
-              {Object.entries(ORIGIN_CORNERS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </Field>
+        <div className="rail-move-main">
+          <div className="rail-move-sliders">
+            <div className="rail-speed">
+              <div className="rail-speed-head">
+                <span id="rail-jog-step-label">Bước</span>
+                <label className="rail-speed-num">
+                  <input type="number" min={JOG_STEP_MIN} max={stepMax} step="1" value={stepNow}
+                    aria-labelledby="rail-jog-step-label"
+                    onChange={event => {
+                      clear();
+                      const next = Number(event.target.value);
+                      if (!Number.isFinite(next)) return;
+                      setStep(Math.min(stepMax, Math.max(JOG_STEP_MIN, Math.round(next))));
+                    }} />
+                  <span>mm</span>
+                </label>
+              </div>
+              <input type="range" min={JOG_STEP_MIN} max={stepMax} step="1" value={stepNow}
+                aria-labelledby="rail-jog-step-label" aria-valuetext={stepNow + " milimét"}
+                style={{ "--rail-speed-fill": ((stepNow - JOG_STEP_MIN) / (stepMax - JOG_STEP_MIN)) * 100 + "%" }}
+                onChange={event => { clear(); setStep(Number(event.target.value)); }} />
+            </div>
+            <SpeedSlider value={speed} onChange={setSpeed} onCommit={saveSpeed} />
+          </div>
+          <div className="rail-move-hands">
+            <div className="rail-pad" role="group" aria-label="Di chuyển khung bằng mũi tên">
+              {ARROWS.map(([key, label, Icon]) => (
+                <button key={key} type="button" className={"rail-button rail-pad-button rail-pad-" + key} aria-label={label}
+                  disabled={busy || Boolean(blocked)} onClick={() => move(moves[key].axis, moves[key].distance)}>
+                  <Icon size={20} aria-hidden="true" />
+                  <small>{moves[key].axis.toUpperCase()} {moves[key].distance > 0 ? "+" : "−"}{stepNow}</small>
+                </button>
+              ))}
+            </div>
+            <div className="rail-actions">
+              <button type="button" className="rail-button rail-button-primary" disabled={zero.busy || Boolean(rail.currentKind) || !rail.online}
+                onClick={() => { zero.clear(); setConfirmZero(true); }}>Đặt gốc</button>
+              <button type="button" className="rail-button" disabled={busy || rail.currentKind === "home" || Boolean(rail.motorsReleased)}
+                onClick={() => run(() => railService.home(rail.id), "Đã gửi lệnh về gốc. Chờ mạch báo xong.")}>Về gốc</button>
+              <button type="button" className="rail-button rail-button-danger"
+                onClick={() => stop.run(() => railService.cancel(rail.id), "Đã gửi lệnh dừng.")}>Dừng</button>
+            </div>
+          </div>
         </div>
-
-        <div className="rail-pad" role="group" aria-label="Di chuyển khung bằng mũi tên">
-          {ARROWS.map(([key, label, Icon]) => (
-            <button key={key} type="button" className={"rail-button rail-pad-button rail-pad-" + key} aria-label={label}
-              disabled={busy || Boolean(blocked)} onClick={() => move(moves[key].axis, moves[key].distance)}>
-              <Icon size={22} aria-hidden="true" />
-              <small>{moves[key].axis.toUpperCase()} {moves[key].distance > 0 ? "+" : "−"}{step}</small>
-            </button>
-          ))}
-        </div>
-
-        <div className="rail-actions">
-          <button type="button" className="rail-button rail-button-primary" disabled={zero.busy || Boolean(rail.currentKind) || !rail.online}
-            onClick={() => { zero.clear(); setConfirmZero(true); }}>Đặt gốc tại đây</button>
-          <button type="button" className="rail-button" disabled={busy || rail.currentKind === "home" || Boolean(rail.motorsReleased)}
-            onClick={() => run(() => railService.home(rail.id), "Đã gửi lệnh về gốc. Chờ mạch báo xong.")}>Về gốc</button>
-          <button type="button" className="rail-button rail-button-danger" disabled={busy || !rail.currentKind}
-            onClick={() => run(() => railService.cancel(rail.id), "Đã hủy việc đang chạy.")}>Hủy việc đang chạy</button>
-        </div>
-        {rail.currentKind && rail.currentKind !== "home" && !rail.motorsReleased && <p className="rail-note">Về gốc được ưu tiên: bấm Về gốc sẽ hủy việc đang chạy.</p>}
-        <ActionMessage error={confirmZero ? "" : zero.error} notice={zero.notice} />
-
-        <form onSubmit={sendTo} className="rail-form" aria-label="Đi tới tọa độ">
-          <Field label="Tới X (mm)">
-            <input type="number" step="0.01" value={target.x} onChange={e => setTarget({ ...target, x: e.target.value })} />
-          </Field>
-          <Field label="Tới Z (mm)">
-            <input type="number" step="0.01" value={target.z} onChange={e => setTarget({ ...target, z: e.target.value })} />
-          </Field>
-          <button type="submit" className="rail-button rail-button-primary" disabled={goTo.busy || Boolean(targetProblem)}>Đi tới điểm</button>
-        </form>
-        <p className="rail-note">{targetProblem || "Hai trục chạy cùng lúc, camera đi theo đường thẳng tới điểm."}</p>
-        <ActionMessage error={goTo.error} notice={goTo.notice} />
-
-        <form onSubmit={jog} className="rail-form">
-          <Field label="Trục">
-            <select value={axis} onChange={e => setAxis(e.target.value)}>
-              <option value="x">X (ngang)</option>
-              <option value="z">Z (dọc)</option>
-            </select>
-          </Field>
-          <Field label="Quãng đi (mm)">
-            <input type="number" step="0.1" value={distance} onChange={e => setDistance(e.target.value)} />
-          </Field>
-          <button type="submit" className="rail-button" disabled={busy || Boolean(blocked) || Boolean(invalid)}>Dịch khung</button>
-        </form>
-        <p className="rail-note">{blocked || invalid || "Số dương đi xa gốc, số âm đi về phía gốc."}</p>
-        <ActionMessage error={error} notice={notice} />
-        <p className="rail-note">Mạch từ chối lệnh (ví dụ vượt giới hạn) thì lý do nằm ở thẻ Lịch sử chụp.</p>
-        <p className="rail-warning">Hủy việc không phải nút dừng khẩn cấp. Cần dừng ngay thì ngắt nguồn động cơ.</p>
+        {(busy || blocked) && (
+          <p className="rail-warning">{busy ? "Đang chờ mạch." : blocked}</p>
+        )}
+        <ActionMessage
+          error={error || speedSave.error || (confirmRelease ? "" : motor.error) || (confirmZero ? "" : (zero.error || stop.error))}
+          notice={notice || speedSave.notice || motor.notice || zero.notice || stop.notice} />
       </div>
       {confirmRelease && (
         <ConfirmModal title="Chuyển sang chỉnh tay?" confirmLabel="Nhả động cơ" busy={motor.busy} error={motor.error}

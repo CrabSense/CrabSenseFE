@@ -2,14 +2,12 @@
 export const SOFT_MARGIN_MM = 10;
 export const MAX_RETRIES = 2;
 export const MAX_JOG_MM = 2000;
-export const MAX_TIERS = 6;
-export const MAX_COLUMNS = 8;
 export const DAY_LABELS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
 const CODE_MESSAGES = {
   "BR-73": "Tài khoản của bạn không có quyền làm thao tác này.",
   "BR-74": "Khung ray chưa về gốc hoặc đang lỗi. Hãy về gốc trước.",
-  "BR-75": "Giá trị không hợp lệ hoặc vượt giới hạn mềm (cách mép ít nhất 10 mm).",
+  "BR-75": "Tọa độ nằm ngoài khổ khung đã khai báo.",
   "BR-77": "Khung chưa dừng đúng hộp.",
   "BR-78": "Khung ray đang bận. Chờ xong hoặc hủy việc đang chạy.",
   "BR-82": "Yêu cầu chụp không còn ở trạng thái chờ.",
@@ -21,15 +19,18 @@ const CODE_MESSAGES = {
 };
 const CONTEXT_MESSAGES = {
   cancel: { "BR-78": "Không có việc nào đang chạy để hủy." },
-  stop: { "BR-88": "Hộp này chưa nằm trong ô của khung." },
+  stop: {
+    "BR-88": "Hộp này chưa nằm trong ô của khung.",
+    "BR-78": "Khung đang chạy tới hộp này, chưa xóa điểm được.",
+  },
   area: { "BR-78": "Khung đang chạy việc. Chờ xong rồi chuyển khu." },
-  move: { "BR-75": "Điểm đến phải nằm trong giới hạn đã lưu và cách mép ít nhất 10 mm." },
+  move: { "BR-75": "Điểm đến phải nằm trong khổ khung đã lưu." },
   interpolate: {
     "BR-88": "Cần lưu điểm dừng hợp lệ cho 3 ô góc: trên trái, trên phải, dưới trái.",
     "BR-75": "Nội suy ra điểm vượt giới hạn mềm. Kiểm tra lại 3 ô góc.",
   },
   layout: {
-    "BR-75": "Số tầng từ 1 đến 6, số cột từ 1 đến 8.",
+    "BR-75": "Số hàng và số cột phải là số nguyên từ 1 trở lên.",
     "BR-87": "Không thu nhỏ được: còn hộp nằm ngoài kích thước mới. Gỡ hoặc chuyển hộp trước.",
   },
   remove: { "BR-78": "Khung đang chạy tới hộp này, chưa gỡ được.", "BR-87": "Hộp không còn nằm trong ô." },
@@ -63,13 +64,93 @@ export function formatWhen(value) {
 /** Trạng thái chính của khung, theo thứ tự cần chú ý. tone: ok | warn | bad | neutral | busy */
 export function railState(rail) {
   if (!rail) return { key: "unknown", label: "Chưa rõ", tone: "neutral" };
-  if (rail.error) return { key: "error", label: "Đang lỗi", tone: "bad" };
+  if (rail.error) return { key: "error", label: "Lỗi chuyển động", tone: "bad" };
   if (!rail.online) return { key: "offline", label: "Mất kết nối", tone: "neutral" };
   if (rail.currentKind) return { key: "busy", label: "Đang chạy", tone: "busy" };
   // 2026-11-30 22:58 (+07): đang chỉnh tay thì báo riêng, vì nút điều khiển bị khóa.
   if (rail.motorsReleased) return { key: "manual", label: "Đang chỉnh tay", tone: "warn" };
   if (!rail.homed) return { key: "unhomed", label: "Chưa về gốc", tone: "warn" };
   return { key: "ready", label: "Sẵn sàng", tone: "ok" };
+}
+
+/** Chữ dưới badge đỏ: vì sao dừng và làm gì tiếp. */
+export function railFaultHelp(rail) {
+  if (!rail?.error) return null;
+  const why = String(rail.errorReason || "").trim()
+    || "Mạch đã dừng khẩn cấp nên gốc không còn tin được.";
+  return {
+    why,
+    fix: rail.homed
+      ? "Vào thẻ Hiệu chuẩn, kiểm tra ray không kẹt rồi đặt gốc lại."
+      : "Vào thẻ Hiệu chuẩn. Kiểm tra ray không kẹt, mạch đang nối, rồi đặt gốc lại. Cờ lỗi hết khi đặt gốc xong.",
+  };
+}
+
+const NOTE_TAB = {
+  calibration: "Mở Hiệu chuẩn",
+  control: "Mở Lịch và điều khiển",
+  history: "Mở Lịch sử chụp",
+  status: "Mở Trạng thái",
+};
+
+/** Mọi trạng thái bất thường: vì sao và làm gì, kèm thẻ nên mở. */
+export function railStatusNotes(rail) {
+  if (!rail) return [];
+  const notes = [];
+  if (rail.enabled === false) {
+    notes.push({
+      key: "locked", tone: "warn", title: "Khung đang khóa", tab: null,
+      why: "Quản trị hệ thống đang tạm khóa khung này.",
+      fix: "Chỉ xem trạng thái và lịch sử. Nhờ quản trị hệ thống mở khóa trước khi thiết lập hay điều khiển.",
+    });
+  }
+  const fault = railFaultHelp(rail);
+  if (fault) {
+    notes.push({ key: "error", tone: "bad", title: "Lỗi chuyển động", tab: "calibration", ...fault });
+  }
+  if (rail.online === false) {
+    notes.push({
+      key: "offline", tone: "warn", title: "Mất kết nối", tab: "status",
+      why: "Kiosk hoặc mạch không gửi tin trong khoảng thời gian cho phép.",
+      fix: "Kiểm tra Kiosk đang chạy, mạch còn nguồn và Wi-Fi. Khi có tin trở lại, dòng Kết nối trên thẻ Trạng thái đổi thành đang kết nối.",
+    });
+  }
+  if (!rail.kioskId) {
+    notes.push({
+      key: "kiosk", tone: "warn", title: "Chưa ghép Kiosk", tab: null,
+      why: "Khung chưa gắn máy Kiosk nên lệnh và ảnh không đi được.",
+      fix: "Nhờ quản trị hệ thống ghép Kiosk trên trang khung ray của hệ thống.",
+    });
+  }
+  if (rail.schedulePaused) {
+    notes.push({
+      key: "paused", tone: "warn", title: "Lịch đang dừng", tab: "control",
+      why: "Lịch chụp bị tạm sau khi mất liên lạc, đổi giới hạn, hoặc bấm dừng.",
+      fix: "Kiểm tra điểm dừng rồi vào thẻ Lịch và điều khiển bấm Cho lịch chạy lại.",
+    });
+  }
+  if (rail.gap) {
+    notes.push({
+      key: "gap", tone: "warn", title: "Có hụt ảnh", tab: "history",
+      why: "Có hộp không chụp được sau số lần thử trong cửa sổ lịch.",
+      fix: "Xem Lịch sử chụp hộp nào hụt. Kiểm tra camera, điểm dừng, rồi chạy lịch hoặc yêu cầu chụp lại.",
+    });
+  }
+  if (rail.motorsReleased) {
+    notes.push({
+      key: "manual", tone: "warn", title: "Đang chỉnh tay", tab: "control",
+      why: "Động cơ đang nhả lực nên nút điều khiển trên màn hình bị khóa.",
+      fix: "Bấm Khóa động cơ trên thẻ Lịch và điều khiển, hoặc đặt gốc nếu vừa dịch khung bằng tay.",
+    });
+  }
+  if (!rail.homed && !rail.error) {
+    notes.push({
+      key: "unhomed", tone: "warn", title: "Chưa về gốc", tab: "calibration",
+      why: "Khung chưa có gốc tin được, lệnh đi tới điểm và lịch chụp chưa chạy.",
+      fix: "Đưa cụm camera về vạch gốc rồi vào thẻ Hiệu chuẩn bấm Đặt gốc.",
+    });
+  }
+  return notes.map(note => ({ ...note, action: NOTE_TAB[note.tab] || "" }));
 }
 
 export const JOB_LABELS = {
@@ -97,6 +178,12 @@ export const PHASES = {
   cleared: { label: "Đã hủy", tone: "neutral" },
 };
 export const phaseInfo = phase => PHASES[phase] || { label: phase || "—", tone: "neutral" };
+
+/** Lý do mạch từ chối, lấy từ lượt chạy vừa xong. */
+export function motionFailReason(run) {
+  if (!run || !["failed", "fault", "lost", "unknown"].includes(run.phase)) return "";
+  return String(run.reason || "").trim() || "Mạch từ chối lệnh.";
+}
 
 export const STOP_STATUS = {
   missing: { label: "Chưa có điểm dừng", tone: "neutral" },
@@ -188,11 +275,10 @@ export function checkLimits(maxX, maxZ) {
 
 export function checkStop(x, z, maxX, maxZ) {
   if (!(Number(maxX) > 0 && Number(maxZ) > 0)) return "Lưu giới hạn X, Z trước khi lưu điểm dừng.";
-  const inside = (value, max) => value >= SOFT_MARGIN_MM && value <= Number(max) - SOFT_MARGIN_MM;
-  return inside(number(x), maxX) && inside(number(z), maxZ)
+  const inside = (value, max) => Number.isFinite(number(value)) && number(value) >= 0 && number(value) <= Number(max);
+  return inside(x, maxX) && inside(z, maxZ)
     ? ""
-    : "X từ " + SOFT_MARGIN_MM + " đến " + formatMm(maxX - SOFT_MARGIN_MM) + " mm, Z từ " + SOFT_MARGIN_MM +
-      " đến " + formatMm(maxZ - SOFT_MARGIN_MM) + " mm.";
+    : "Điểm phải nằm trong khổ X 0–" + formatMm(maxX) + " mm, Z 0–" + formatMm(maxZ) + " mm.";
 }
 
 export function checkJog(distance) {
@@ -209,28 +295,37 @@ export function checkCaptureSettings({ speedPercent, settleMs, retries }) {
   return "";
 }
 
-// 2026-11-30 17:11 (+07): nút mũi tên và vùng an toàn 4 góc.
-export const JOG_STEPS = [1, 5, 10, 50, 100];
-export const ORIGIN_CORNERS = {
-  bl: "Dưới trái", tl: "Trên trái", br: "Dưới phải", tr: "Trên phải",
-};
-
-/** Mỗi mũi tên đi trục nào, bao nhiêu mm. Dấu khớp cơ khí hiện tại; góc gốc vẫn đảo chiều tương đối. */
-export function padMoves(corner, step) {
-  // 2026-11-30 19:06 (+07): đảo dấu — trái/phải và lên/xuống trước đó ngược với máy.
-  const right = corner.endsWith("r") ? step : -step;
-  const up = corner.startsWith("t") ? step : -step;
+// 2026-12-01 13:34 (+07): bước mũi tên kéo 1–1000 mm (0 mm không dịch khung).
+// Chưa gốc thì mạch (jog_max) từ chối quãng lớn hơn 100 mm.
+export const JOG_STEP_MIN = 1;
+export const JOG_STEP_MAX = 1000;
+export const JOG_UNHOMED_MAX = 100;
+export const jogStepCap = () => JOG_STEP_MAX;
+/** Màn hình: gốc dưới trái, lên +Z, phải +X. Mạch đếm ngược nên lệnh gửi đi phải đổi dấu. */
+export function viewMm(value) {
+  if (value == null || value === "") return value;
+  const n = Number(value);
+  return n === 0 ? 0 : -n;
+}
+export function viewPose(rail) {
+  if (!rail || rail.positionX == null || rail.positionZ == null) return null;
+  return { x: viewMm(rail.positionX), z: viewMm(rail.positionZ) };
+}
+export function machineJog(distance) {
+  return -Number(distance);
+}
+export function padMoves(step) {
   return {
-    up: { axis: "z", distance: up },
-    down: { axis: "z", distance: -up },
-    left: { axis: "x", distance: -right },
-    right: { axis: "x", distance: right },
+    up: { axis: "z", distance: step },
+    down: { axis: "z", distance: -step },
+    left: { axis: "x", distance: -step },
+    right: { axis: "x", distance: step },
   };
 }
 
 // 2026-11-30 22:58 (+07): tốc độ tính theo phần trăm. 100 % = 8000 xung/giây trên mỗi trục;
-// với dây đai GT2 (40 xung/mm) và vít me bước 8 mm (200 xung/mm) là khoảng 200 và 40 mm/s.
-export const speedMm = percent => ({ x: percent * 2, z: Math.round(percent * 4) / 10 });
+// đai GT2 (80 xung/mm) và vít đứng bước 8 mm (400 xung/mm) là khoảng 100 và 20 mm/s.
+export const speedMm = percent => ({ x: percent, z: percent / 5 });
 export function speedText(percent) {
   const speed = speedMm(percent);
   return "Trục ngang khoảng " + formatMm(speed.x) + " mm/s, trục đứng khoảng " + formatMm(speed.z) + " mm/s.";
@@ -241,6 +336,43 @@ export const ZONE_CORNERS = [
   ["diagonal", "Góc 3 · góc chéo với gốc"],
   ["endZ", "Góc 4 · cuối ray đứng"],
 ];
+export const TEACH_POINTS = ["1", "2", "3", "4"];
+
+/** Đủ 4 điểm thì vùng chạy là hình chữ nhật từ gốc tới max X và max Z. */
+export function zoneFromPoints(marks) {
+  const points = TEACH_POINTS.map(key => marks[key]).filter(Boolean);
+  if (points.length < 4) return null;
+  const down = value => Math.floor(value * 100) / 100;
+  return {
+    x: down(Math.max(...points.map(point => Number(point.x) || 0))),
+    z: down(Math.max(...points.map(point => Number(point.z) || 0))),
+  };
+}
+
+/** Khổ sơ đồ 2D: gồm cả tọa độ âm. Sàn max 100 mm, min 0 nếu chưa có điểm âm. */
+export function planeExtent(rail = {}, marks = {}, slots = []) {
+  const nums = list => list.map(Number).filter(Number.isFinite);
+  const xs = nums([0, rail.maxX, rail.positionX, ...Object.values(marks).map(point => point?.x), ...slots.map(slot => slot.stopX)]);
+  const zs = nums([0, rail.maxZ, rail.positionZ, ...Object.values(marks).map(point => point?.z), ...slots.map(slot => slot.stopZ)]);
+  return {
+    minX: Math.min(0, ...xs),
+    minZ: Math.min(0, ...zs),
+    x: Math.max(100, ...xs),
+    z: Math.max(100, ...zs),
+  };
+}
+
+/** mm → pixel SVG. minX/minZ mặc định 0 nên gốc dưới trái khi chưa có điểm âm. */
+export function planeDot(x, z, extent, box) {
+  const minX = extent.minX ?? 0;
+  const minZ = extent.minZ ?? 0;
+  const spanX = (extent.x || 1) - minX || 1;
+  const spanZ = (extent.z || 1) - minZ || 1;
+  return {
+    x: box.left + (((Number(x) || 0) - minX) / spanX) * box.width,
+    y: box.top + box.height - (((Number(z) || 0) - minZ) / spanZ) * box.height,
+  };
+}
 
 /** Hình chữ nhật lớn nhất bắt đầu từ gốc mà không vượt góc nào; null khi chưa đủ 3 góc. */
 export function zoneFromCorners(corners) {
@@ -248,6 +380,19 @@ export function zoneFromCorners(corners) {
   if (!endX || !diagonal || !endZ) return null;
   const down = value => Math.floor(value * 100) / 100;
   return { x: down(Math.min(endX.x, diagonal.x)), z: down(Math.min(diagonal.z, endZ.z)) };
+}
+
+/** rail.position* đã là tọa độ màn hình (gốc dưới trái). Sau gốc: không âm, không vượt khổ khai báo. */
+export function jogPastFrame(rail, axis, distance) {
+  if (!rail?.homed) return "";
+  const now = Number(axis === "z" ? rail.positionZ : rail.positionX);
+  const at = (Number.isFinite(now) ? now : 0) + Number(distance);
+  if (at < -0.01) return "Đã ở gốc dưới trái. Xuống hoặc trái nữa thì ra ngoài khung.";
+  const max = Number(axis === "z" ? rail.maxZ : rail.maxX);
+  if (!(max > 0)) return "";
+  return at > max + 0.01
+    ? "Vượt khổ khung X " + formatMm(rail.maxX) + " × Z " + formatMm(rail.maxZ) + " mm."
+    : "";
 }
 
 /** Lý do không bấm được các nút điều khiển; chuỗi rỗng là bấm được. */
@@ -274,6 +419,27 @@ export function motorMode(rail) {
   if (rail.motorsReleased) return { key: "released", label: "Chỉnh tay: động cơ đã nhả", tone: "warn" };
   if (!rail.online) return { key: "unknown", label: "Chưa rõ chế độ (mất kết nối)", tone: "neutral" };
   return { key: "held", label: "Động cơ đang giữ lực", tone: "ok" };
+}
+
+const ONLINE = new Set(["online", "connected", "active", "running"]);
+
+function isOnline(device) {
+  return ONLINE.has(String(device?.status || "").toLowerCase());
+}
+
+function isRailBoard(device) {
+  const type = String(device?.deviceType || "").toLowerCase();
+  return type === "esp32" || type.includes("rail");
+}
+
+/** Mạch rảnh: đúng khu hoặc chưa gán khu, không gắn khung khác, đang kết nối. Khi sửa thì giữ mạch đang dùng. */
+export function idleBoards(devices = [], rails = [], { areaId, currentDeviceId } = {}) {
+  const used = new Set(rails.map(rail => rail.controllerDeviceId).filter(id => id && id !== currentDeviceId));
+  return devices.filter(device => {
+    if (!device?.id || used.has(device.id) || !isRailBoard(device)) return false;
+    if (areaId && device.farmingAreaId && device.farmingAreaId !== areaId) return false;
+    return device.id === currentDeviceId || isOnline(device);
+  });
 }
 
 // 2026-11-30 23:52 (+07): khung chưa khai camera riêng thì ảnh ghi theo bộ điều khiển, nên cho gán bộ điều khiển đó vào AI.

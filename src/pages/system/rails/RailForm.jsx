@@ -1,12 +1,13 @@
 // 2026-11-30 00:23 (+07): biểu mẫu đăng ký và sửa khung ray (M01, M02).
 // 2026-11-30 23:52 (+07): bỏ ô chọn dãy, dãy do quản trị viên trại chọn.
-// 2026-12-01 10:27 (+07): một bộ mạch gồm cả camera và TMC2209: chỉ gõ mã mạch, không phải tạo thiết bị hay gắn camera riêng.
+// 2026-12-01 13:09 (+07): chọn mạch rảnh đang kết nối; không gõ mã để tự tạo thiết bị.
 // 2026-12-01 10:24 (+07): bỏ ô Kiosk — controller đã nối Kiosk; job ray theo mã thiết bị.
 import { useCallback, useState } from "react";
 import PropTypes from "prop-types";
 import railService from "../../../services/railService";
 import systemAdminService from "../../../services/systemAdminService";
 import useRailData, { useRailAction } from "../../../components/rails/useRailData";
+import { checkLimits, idleBoards } from "../../../components/rails/railModel";
 import { ActionMessage, Field, RailModal } from "../../../components/rails/RailUi";
 
 export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
@@ -14,6 +15,8 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
     areaId: rail?.farmingAreaId || "",
     controllerCode: rail?.controllerCode || "",
     code: rail?.code || "",
+    maxX: rail?.maxX > 0 ? String(rail.maxX) : "",
+    maxZ: rail?.maxZ > 0 ? String(rail.maxZ) : "",
     aiServiceId: null,
   });
   const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
@@ -37,22 +40,27 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
   const aiServiceId = form.aiServiceId ?? (services.length === 1 ? services[0].id : "");
   const { busy, run, error } = useRailAction();
 
-  // Mạch đã gắn khung khác thì không gợi ý.
   const others = rails.filter(item => item.id !== rail?.id);
-  const usedDevices = new Set(others.map(item => item.controllerDeviceId));
+  const boards = idleBoards(options.data?.devices || [], others, {
+    areaId: form.areaId,
+    currentDeviceId: rail?.controllerDeviceId,
+  });
   const boardCode = form.controllerCode.trim();
-  const ready = form.areaId && boardCode && form.code.trim();
+  const travelError = checkLimits(form.maxX, form.maxZ);
+  const ready = form.areaId && boardCode && form.code.trim() && !travelError;
   const boardChanged = rail && boardCode.toLowerCase() !== String(rail.controllerCode || "").toLowerCase();
 
   const submit = event => {
     event.preventDefault();
     if (!ready) return;
+    const travel = { maxX: Number(form.maxX), maxZ: Number(form.maxZ) };
     const links = {
       controllerCode: boardCode,
       code: form.code.trim(),
       // Giữ Kiosk đã ghép (nếu có); đăng ký mới không bắt chọn lại.
       kioskId: rail?.kioskId || null,
       cameraDeviceId: rail?.cameraDeviceId || null,
+      ...travel,
     };
     run(async () => {
       if (rail) {
@@ -90,13 +98,23 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
           <Field label="Mã khung ray" hint="Tối đa 40 ký tự.">
             <input value={form.code} maxLength={40} onChange={e => set("code", e.target.value)} placeholder="Ví dụ RAY-A01" required />
           </Field>
-          <Field label="Mã bộ mạch (camera và động cơ)" hint="Dạng RailCam-XXXX, hiện khi gõ status qua cáp. Mạch chưa có trong hệ thống thì được thêm khi lưu.">
-            <input value={form.controllerCode} maxLength={100} list="rail-boards" onChange={e => set("controllerCode", e.target.value)}
-              placeholder="Ví dụ RailCam-1A2B" disabled={!form.areaId} required autoComplete="off" />
+          <Field label="Rộng X (mm)" hint="Hành trình ngang, ví dụ 800.">
+            <input type="number" min="21" step="1" value={form.maxX} onChange={e => set("maxX", e.target.value)} required />
           </Field>
-          <datalist id="rail-boards">
-            {(options.data?.devices || []).filter(device => !usedDevices.has(device.id)).map(device => <option key={device.id} value={device.deviceCode} />)}
-          </datalist>
+          <Field label="Cao Z (mm)" hint="Hành trình đứng, ví dụ 800.">
+            <input type="number" min="21" step="1" value={form.maxZ} onChange={e => set("maxZ", e.target.value)} required />
+          </Field>
+          <Field label="Mã bộ mạch (camera và động cơ)" hint={!form.areaId ? "Chọn khu trước." : options.loading ? "Đang đọc mạch…" : boards.length ? "Chỉ hiện mạch rảnh, đang kết nối, thuộc khu này hoặc chưa gán khu." : "Không có mạch rảnh đang kết nối. Ghép Kiosk rồi chờ mạch báo online."}>
+            <select value={form.controllerCode} onChange={e => set("controllerCode", e.target.value)} disabled={!form.areaId || (!boards.length && !boardCode)} required>
+              <option value="">{boards.length ? "Chọn mạch rảnh" : "Không có mạch rảnh"}</option>
+              {boardCode && !boards.some(device => device.deviceCode === boardCode) && (
+                <option value={boardCode}>{boardCode} · đang dùng</option>
+              )}
+              {boards.map(device => (
+                <option key={device.id} value={device.deviceCode}>{device.deviceCode}{device.id === rail?.controllerDeviceId ? " · đang dùng" : ""}</option>
+              ))}
+            </select>
+          </Field>
           {adding && (
             <Field label="Dịch vụ AI nhận ảnh của khung" hint={ai.error ? "Chưa đọc được dịch vụ AI, nối sau ở Quản lý dịch vụ AI." : !ai.loading && !services.length ? "Chưa có dịch vụ AI đang bật." : "Chọn dịch vụ nhận diện cua lột. Ảnh vẫn được lưu khi chưa nối."}>
               <select value={aiServiceId} onChange={e => set("aiServiceId", e.target.value)} disabled={!services.length}>
@@ -109,6 +127,7 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
         {boardChanged && (
           <p className="rail-warning">Đổi bộ mạch thì trại phải đặt gốc lại, và mạch mới cần nối lại dịch vụ AI.</p>
         )}
+        {travelError && <p className="rail-note">{travelError}</p>}
         <ActionMessage error={error || options.error} />
         <div className="rail-actions rail-actions-end">
           <button type="button" className="rail-button" onClick={onClose} disabled={busy}>Đóng</button>
