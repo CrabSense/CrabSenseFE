@@ -4,6 +4,7 @@
 // 2026-11-30 23:52 (+07): quản trị viên trại thiết lập và điều khiển khung ngay trên trang này.
 // 2026-12-01 10:42 (+07): một thẻ "Cấu trúc và hộp": khu, số hàng và cột, hộp ở từng ô, bật tắt chụp, mở điểm dừng.
 // 2026-12-01 13:45 (+07): thêm khung, đổi controller và gỡ khung ngay trên trang này.
+// 2026-12-01 17:39 (+07): số hàng và số cột là ô nhập số từ 1 trở lên, bỏ giới hạn trên đã gỡ ở railModel (sửa lỗi biên dịch).
 import { useCallback, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { useSearchParams } from "react-router-dom";
@@ -16,7 +17,7 @@ import useRailData, { useRailAction } from "../components/rails/useRailData";
 import { ActionMessage, ConfirmModal, Field, Pill, RailModal, SlotGrid } from "../components/rails/RailUi";
 import SlotList from "../components/rails/SlotList";
 import {
-  cellName, buildGrid, crabText, MAX_COLUMNS, MAX_TIERS, railState, railSummary, stopInfo,
+  cellName, buildGrid, crabText, railState, railSummary, stopInfo,
 } from "../components/rails/railModel";
 import { LoadState } from "../components/rails/RailPanels";
 import RailTheme from "../components/rails/railTheme";
@@ -28,7 +29,6 @@ import HistoryTab from "./rails/HistoryTab";
 import RailForm from "./rails/RailForm";
 
 const card = "rounded-2xl border border-[#24382a] bg-[#0d1510] p-5";
-const range = max => Array.from({ length: max }, (_, index) => index + 1);
 
 function Card({ title, children }) {
   return (
@@ -151,23 +151,29 @@ SlotModal.propTypes = {
 };
 
 function LayoutForm({ rail, onSaved }) {
-  const [tiers, setTiers] = useState(rail.tiers);
-  const [columns, setColumns] = useState(rail.columns);
+  // 2026-12-01 17:39 (+07): giữ chữ đang gõ để xóa và gõ lại được; chỉ lưu khi cả hai là số nguyên từ 1.
+  const [tierText, setTierText] = useState(String(rail.tiers));
+  const [columnText, setColumnText] = useState(String(rail.columns));
   const [confirm, setConfirm] = useState(false);
   const { busy, run, error, notice, clear } = useRailAction();
-  const changed = tiers !== rail.tiers || columns !== rail.columns;
+  const tiers = Number(tierText);
+  const columns = Number(columnText);
+  const valid = [tiers, columns].every(value => Number.isInteger(value) && value >= 1);
+  const changed = valid && (tiers !== rail.tiers || columns !== rail.columns);
   return (
     <Card title="Cấu trúc giá">
       <form className="rail-form" onSubmit={event => { event.preventDefault(); if (changed) { clear(); setConfirm(true); } }}>
         <Field label="Số hàng (tầng)">
-          <select value={tiers} onChange={e => { clear(); setTiers(Number(e.target.value)); }}>{range(MAX_TIERS).map(n => <option key={n} value={n}>{n}</option>)}</select>
+          <input type="number" inputMode="numeric" min="1" step="1" value={tierText} onChange={e => { clear(); setTierText(e.target.value); }} />
         </Field>
         <Field label="Số cột">
-          <select value={columns} onChange={e => { clear(); setColumns(Number(e.target.value)); }}>{range(MAX_COLUMNS).map(n => <option key={n} value={n}>{n}</option>)}</select>
+          <input type="number" inputMode="numeric" min="1" step="1" value={columnText} onChange={e => { clear(); setColumnText(e.target.value); }} />
         </Field>
         <button type="submit" className="rail-button rail-button-primary" disabled={busy || !changed}>Lưu kích thước</button>
       </form>
-      <p className="rail-note">{tiers} hàng × {columns} cột = {tiers * columns} ô, mỗi ô một hộp.</p>
+      <p className="rail-note">{valid
+        ? `${tiers} hàng × ${columns} cột = ${tiers * columns} ô, mỗi ô một hộp.`
+        : "Số hàng và số cột phải là số nguyên từ 1 trở lên."}</p>
       <ActionMessage error={confirm ? "" : error} notice={notice} />
       {confirm && (
         <ConfirmModal title="Đổi kích thước giá?" confirmLabel="Lưu kích thước" busy={busy} error={error} onClose={() => setConfirm(false)}
