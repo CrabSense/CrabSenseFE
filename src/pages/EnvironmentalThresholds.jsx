@@ -7,6 +7,7 @@ import farmingService from "../services/farmingService";
 import authService from "../services/authService";
 import {FARM_ADMINISTRATOR_ROLE} from "../constants/roles";
 import {useSearchParams} from "react-router-dom";
+import useSelectedArea from "../hooks/useSelectedArea";
 
 const panel = "rounded-xl border border-[#24382A] bg-[#0D1510] p-5";
 const field = "w-full rounded-lg border border-[#304736] bg-[#050806] px-3 py-2 text-sm text-[#F4F7F4] outline-none focus:border-[#77FF00]";
@@ -21,17 +22,19 @@ const emptyForm = {
   isActive: true,
 };
 
-function SensorOverrides({canEdit,initialId}){
+function SensorOverrides({canEdit,initialId,areaId}){
   const [rows,setRows]=useState([]),[id,setId]=useState(initialId||""),[min,setMin]=useState(""),[max,setMax]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
-  const load=useCallback(async()=>{setLoading(true);setError("");try{const data=await alertThresholdService.getSensors();setRows(data);setId(old=>data.some(s=>s.id===old)?old:"");}catch(e){setError(e.message);}finally{setLoading(false);}},[]);
+  const load=useCallback(async()=>{setLoading(true);setError("");try{const all=await alertThresholdService.getSensors();const data=areaId?all.filter(s=>s.farmingAreaId===areaId):all;setRows(data);setId(old=>data.some(s=>s.id===old)?old:"");}catch(e){setError(e.message);}finally{setLoading(false);}},[areaId]);
   useEffect(()=>{load();},[load]);
   useEffect(()=>{let active=true;setMin("");setMax("");setError("");if(id)alertThresholdService.getSensorThreshold(id).then(v=>{if(active){setMin(v.minThreshold??"");setMax(v.maxThreshold??"");}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[id]);
   const save=async(reset=false)=>{if(!id||!canEdit||busy)return;if(reset&&!window.confirm("Bỏ ngưỡng riêng, sử dụng ngưỡng chung?"))return;const a=Number(min),b=Number(max);if(!reset&&(min===""||max===""||!Number.isFinite(a)||!Number.isFinite(b)||a>=b)){setError("Nhập đủ min/max và min < max.");return;}setBusy(true);setError("");setNotice("");try{const v=await alertThresholdService.setSensorThreshold(id,{minThreshold:reset?null:a,maxThreshold:reset?null:b});setMin(v.minThreshold??"");setMax(v.maxThreshold??"");setNotice("Đã lưu ngưỡng Sensor.");}catch(e){setError(e.message);}finally{setBusy(false);}};
   const selected=rows.find(s=>s.id===id);
   return <section className={panel}><h2 className="text-lg font-semibold">Ngưỡng riêng theo Sensor</h2><p className="my-2 text-sm text-[#AAC5B0]">Chỉ Sensor thuộc khu được phân quyền. Ngưỡng riêng ưu tiên hơn ngưỡng chung; bỏ cả hai giá trị để dùng ngưỡng chung.</p>{error&&<p role="alert" className="text-red-400">{error}</p>}{notice&&<p role="status" className="text-[#77FF00]">{notice}</p>}<div className="grid gap-3 md:grid-cols-3"><label>Sensor<select className={field} disabled={loading||busy} value={id} onChange={e=>{setId(e.target.value);setNotice("");}}><option value="">Chọn Sensor</option>{rows.map(s=><option key={s.id} value={s.id}>{s.sensorCode} · {s.name||s.sensorType}</option>)}</select></label><label>Min ({selected?.unit||"—"})<input className={field} disabled={!id||!canEdit||busy} type="number" step="any" value={min} onChange={e=>setMin(e.target.value)}/></label><label>Max ({selected?.unit||"—"})<input className={field} disabled={!id||!canEdit||busy} type="number" step="any" value={max} onChange={e=>setMax(e.target.value)}/></label></div><div className="mt-3 flex flex-wrap gap-2">{canEdit&&<><button type="button" className={action} disabled={!id||busy} onClick={()=>save(false)}>Lưu ngưỡng riêng</button><button type="button" className="rounded-lg border border-[#304736] px-3 py-2" disabled={!id||busy} onClick={()=>save(true)}>Dùng ngưỡng chung</button></>}<button type="button" className="rounded-lg border border-[#304736] px-3 py-2" disabled={loading||busy} onClick={load}>Làm mới danh mục</button></div></section>;
 }
-SensorOverrides.propTypes={canEdit:PropTypes.bool.isRequired,initialId:PropTypes.string};
+SensorOverrides.propTypes={canEdit:PropTypes.bool.isRequired,initialId:PropTypes.string,areaId:PropTypes.string};
 export default function EnvironmentalThresholds() {
+  // 2026-12-02 (+07): theo khu đã chọn ở thanh trên: lọc danh sách ngưỡng, sensor, và tự chọn khu khi tạo ngưỡng mới.
+  const { selectedAreaId } = useSelectedArea();
   const [params]=useSearchParams();
   const canEdit=[FARM_ADMINISTRATOR_ROLE,"FarmOwner"].includes(authService.getStoredUser()?.role);
   const [thresholds, setThresholds] = useState([]);
@@ -54,6 +57,7 @@ export default function EnvironmentalThresholds() {
     .filter((s) => s.sensorType && s.farmingAreaId === form.farmingAreaId)
     .reduce((map, s) => map.set(s.sensorType, (map.get(s.sensorType) || 0) + 1), new Map());
 
+  const shownThresholds = selectedAreaId ? thresholds.filter((item) => item.farmingAreaId === selectedAreaId) : thresholds;
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -81,7 +85,7 @@ export default function EnvironmentalThresholds() {
 
   const startCreate = () => {
     setEditingId("new");
-    setForm({ ...emptyForm, farmingAreaId: areas.length === 1 ? areas[0].id : "" });
+    setForm({ ...emptyForm, farmingAreaId: selectedAreaId || (areas.length === 1 ? areas[0].id : "") });
     setError("");
     setNotice("");
   };
@@ -214,7 +218,7 @@ export default function EnvironmentalThresholds() {
         của cảm biến nếu đã cấu hình.
       </div>
 
-      <SensorOverrides canEdit={canEdit} initialId={params.get("sensorId")}/>
+      <SensorOverrides canEdit={canEdit} initialId={params.get("sensorId")} areaId={selectedAreaId||""}/>
 
       {error && (
         <div role="alert" className="rounded-lg border border-red-500/40 p-3 text-red-400">
@@ -344,7 +348,7 @@ export default function EnvironmentalThresholds() {
       <section className={`${panel} overflow-x-auto`}>
         {loading ? (
           <p>Loading thresholds...</p>
-        ) : thresholds.length === 0 ? (
+        ) : shownThresholds.length === 0 ? (
           <p className="text-[#91A394]">
             Backend chưa có cấu hình ngưỡng nào.
           </p>
@@ -362,7 +366,7 @@ export default function EnvironmentalThresholds() {
             </thead>
 
             <tbody>
-              {thresholds.map((item) => (
+              {shownThresholds.map((item) => (
                 <tr key={item.id} className="border-b border-[#24382A]">
                   <td className="p-3 font-medium">{item.sensorType}</td>
                   <td className="p-3">{item.minValue}</td>
