@@ -43,22 +43,18 @@ function FeatureRow({ t }) {
     { icon: Shell, label: t("login.featureYield") },
   ];
 
+  // 2026-12-03 00:45 (+07): tính năng thành 4 thẻ trắng có ô icon xanh nhạt thay vì 4 vòng tròn.
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-[420px] grid-cols-4 gap-1 min-[960px]:gap-3">
+    <div className="mx-auto grid w-full min-w-0 max-w-[420px] grid-cols-2 gap-3">
       {items.map(({ icon: Icon, label }) => (
-        <div key={label} className="min-w-0 text-center">
-          <div
-            className="mx-auto flex h-11 w-11 items-center justify-center rounded-full text-white shadow-[0_4px_10px_rgba(46,155,95,0.32)] min-[960px]:h-[52px] min-[960px]:w-[52px]"
-            style={{
-              background: "#147e75",
-            }}
-          >
-            <Icon size={22} strokeWidth={2.2} aria-hidden="true" />
+        <div
+          key={label}
+          className="flex min-w-0 items-center gap-3 rounded-2xl border border-[#dcebe8] bg-white/90 p-3 text-left shadow-[0_3px_12px_rgba(29,80,84,.06)]"
+        >
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#cce8dd] bg-[#e4f5ed] text-[#147e75]">
+            <Icon size={20} strokeWidth={2} aria-hidden="true" />
           </div>
-          <p
-            className="mt-2 whitespace-pre-line text-[10px] font-bold leading-[1.25] text-[#153b56] min-[960px]:text-[11.5px]"
-            style={textGlow}
-          >
+          <p className="min-w-0 whitespace-pre-line text-[11.5px] font-semibold leading-[1.3] text-[#153b56]">
             {label}
           </p>
         </div>
@@ -80,7 +76,7 @@ function BrandColumn({ t }) {
           <img
             src={import.meta.env.BASE_URL + "login/logo.png"}
             alt="CrabSense"
-            className="mx-auto block h-[132px] w-auto max-w-full object-contain min-[960px]:h-[180px]"
+            className="mx-auto block h-[132px] w-auto max-w-full object-contain drop-shadow-[0_10px_24px_rgba(20,126,117,0.22)] min-[960px]:h-[190px]"
           />
         </div>
       </div>
@@ -90,8 +86,7 @@ function BrandColumn({ t }) {
           <span className="hidden min-[960px]:block" />
           <div className="text-center">
             <h1
-              className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.6px] text-[#153b56] min-[960px]:text-[52px]"
-              style={textGlow}
+              className="bg-gradient-to-r from-[#3fa83f] via-[#147e75] to-[#0f6f86] bg-clip-text text-[40px] font-extrabold leading-[1.05] tracking-[-0.6px] text-transparent min-[960px]:text-[52px]"
             >
               CrabSense
             </h1>
@@ -400,7 +395,14 @@ function Login() {
   return (
     <main
       className="relative isolate min-h-dvh w-full overflow-x-hidden overflow-y-auto bg-[#edf6f5] text-[#153b56]"
-      style={{ ...fontStyle, colorScheme: "light" }}
+      style={{
+        ...fontStyle,
+        colorScheme: "light",
+        // 2026-12-03 00:45 (+07): nền có hai quầng sáng xanh ngọc và lưới chấm, vẽ bằng CSS (không dùng ảnh).
+        backgroundImage:
+          "radial-gradient(60% 55% at 18% 25%, rgba(63,168,63,0.14), transparent 70%), radial-gradient(55% 60% at 85% 80%, rgba(20,126,117,0.16), transparent 70%), radial-gradient(rgba(20,126,117,0.14) 1px, transparent 1.2px)",
+        backgroundSize: "auto, auto, 22px 22px",
+      }}
     >
       {/* 2026-12-03 01:05 (+07): bỏ ảnh nền và ảnh slogan do AI tạo; nền sáng phẳng giống System Admin. */}
       <div className="relative z-10 flex min-h-dvh w-full min-w-0 flex-col">
