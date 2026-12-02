@@ -11,7 +11,6 @@ import WaterBenchTechnical from "./pages/system/WaterBenchTechnical.jsx";
 import StorageManagement from "./pages/system/StorageManagement.jsx";
 import SystemOverview from "./pages/system/SystemOverview.jsx";
 import DeviceManagement from "./pages/system/DeviceManagement.jsx";
-import CameraManagement from "./pages/system/CameraManagement.jsx";
 import SensorManagement from "./pages/system/SensorManagement.jsx";
 import ControllerManagement from "./pages/system/ControllerManagement.jsx";
 import CameraRecording from "./pages/system/CameraRecording.jsx";
@@ -20,6 +19,9 @@ import StorageBackup from "./pages/system/StorageBackup.jsx";
 import Deployment from "./pages/system/Deployment.jsx";
 import SecurityAccess from "./pages/system/SecurityAccess.jsx";
 import SystemLogs from "./pages/system/SystemLogs.jsx";
+// 2026-11-30 00:25 (+07): màn khung ray camera.
+import RailList from "./pages/system/RailList.jsx";
+import RailSetup from "./pages/RailSetup.jsx";
 
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import AdminLayout from "./components/layout/AdminLayout.jsx";
@@ -28,6 +30,8 @@ import FarmUsersPage from "./pages/FarmUsersPage";
 import EnvironmentalThresholds from "./pages/EnvironmentalThresholds";
 import AlertManagement from "./pages/AlertManagement";
 import RasManagement from "./pages/RasManagement";
+// 2026-12-01 14:22 (+07): trang Kiosk và controller của quản trị viên trại.
+import FarmKiosks from "./pages/FarmKiosks";
 import WaterBenchWorkspace from "./pages/WaterBenchWorkspace";
 import OperationalReports from "./pages/OperationalReports";
 import {
@@ -79,8 +83,10 @@ function App() {
           <Route path="/water-bench" element={<ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}><WaterBenchWorkspace /></ProtectedRoute>} />
 
           <Route path="/analytics" element={<Analytics />} />
+          <Route path="/rail-setup" element={<ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}><RailSetup /></ProtectedRoute>} />
 
           <Route path="/farm-management" element={<FarmManagement />} />
+          <Route path="/kiosks" element={<ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}><FarmKiosks /></ProtectedRoute>} />
 
           <Route path="/settings" element={<Settings />} />
 
@@ -114,11 +120,13 @@ function App() {
         >
           <Route path="/system" element={<SystemOverview />} />
           <Route path="/system/devices" element={<DeviceManagement key="all" />} />
-          <Route path="/system/devices/cameras" element={<CameraManagement />} />
+          <Route path="/system/devices/cameras" element={<Navigate to="/system/rails" replace />} />
           <Route path="/system/devices/sensors" element={<SensorManagement />} />
           <Route path="/system/devices/controllers" element={<ControllerManagement />} />
           <Route path="/system/device-monitoring" element={<DeviceMonitoring />} />
           <Route path="/system/water-bench" element={<WaterBenchTechnical />} />
+          {/* 2026-12-01 00:29 (+07): bỏ trang chi tiết khung của quản trị hệ thống. */}
+          <Route path="/system/rails" element={<RailList />} />
           <Route path="/system/cameras" element={<CameraRecording />} />
           <Route path="/system/ai" element={<AiServices />} />
           <Route path="/system/storage" element={<StorageManagement />} />

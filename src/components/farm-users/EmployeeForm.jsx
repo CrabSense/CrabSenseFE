@@ -11,7 +11,18 @@ const EMPTY_FORM = {
   role: "FarmStaff",
   phone: "",
   farmingAreaId: "",
+  managerUserId: "",
 };
+
+// 2026-12-01 13:50 (+07): tạo Nhân viên phải chọn Quản lý trại phụ trách khu; chọn từ danh sách tài khoản đang có.
+function managersOfArea(managers, areaId) {
+  return managers.filter(
+    (manager) =>
+      manager.isActive &&
+      (manager.farmingAreaId === areaId ||
+        (manager.farmingAreaIds || []).includes(areaId))
+  );
+}
 
 const inputClass =
   "w-full rounded-xl border border-white/10 " +
@@ -30,10 +41,19 @@ export default function EmployeeForm({
   loading = false,
   areas = [],
   selectedAreaId = null,
+  managers = [],
 }) {
   const isEdit = Boolean(employee);
   const [form, setForm] = useState(EMPTY_FORM);
   const [validationError, setValidationError] = useState("");
+  const needsManager = !isEdit && form.role === "FarmStaff";
+  const areaManagers = managersOfArea(managers, form.farmingAreaId);
+  // Khu chỉ có một Quản lý trại thì chọn sẵn.
+  const managerId = areaManagers.some((item) => item.id === form.managerUserId)
+    ? form.managerUserId
+    : areaManagers.length === 1
+      ? areaManagers[0].id
+      : "";
 
   useEffect(() => {
     setForm(
@@ -125,6 +145,11 @@ export default function EmployeeForm({
       return;
     }
 
+    if (needsManager && !managerId) {
+      setValidationError("Chọn Quản lý trại phụ trách nhân viên này.");
+      return;
+    }
+
     onSubmit({
       username: form.username.trim(),
       fullName: form.fullName.trim(),
@@ -132,7 +157,7 @@ export default function EmployeeForm({
       password: form.password,
       role: form.role,
       farmingAreaId: form.farmingAreaId,
-
+      ...(needsManager ? { managerUserId: managerId } : {}),
     });
   }
 
@@ -304,6 +329,40 @@ export default function EmployeeForm({
         </select>
       </div>
 
+      {needsManager && (
+        <div>
+          <label htmlFor="emp-manager" className={labelClass}>
+            Quản lý trại phụ trách *
+          </label>
+          <select
+            id="emp-manager"
+            className={inputClass}
+            value={managerId}
+            onChange={(e) => change("managerUserId", e.target.value)}
+            required
+            disabled={loading || areaManagers.length === 0}
+          >
+            <option value="">
+              {!form.farmingAreaId
+                ? "Chọn khu vực nuôi trước"
+                : areaManagers.length
+                  ? "Chọn Quản lý trại"
+                  : "Khu này chưa có Quản lý trại"}
+            </option>
+            {areaManagers.map((manager) => (
+              <option key={manager.id} value={manager.id}>
+                {manager.fullName || manager.username} ({manager.username})
+              </option>
+            ))}
+          </select>
+          {form.farmingAreaId && areaManagers.length === 0 && (
+            <p className="mt-1.5 text-xs text-amber-300">
+              Tạo tài khoản Quản lý trại (Farm Manager) cho khu này trước, rồi mới tạo nhân viên.
+            </p>
+          )}
+        </div>
+      )}
+
       {validationError && (
         <p
           role="alert"
@@ -325,7 +384,7 @@ export default function EmployeeForm({
 
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || (needsManager && Boolean(form.farmingAreaId) && !areaManagers.length)}
           className="flex items-center gap-2 rounded-xl bg-[#77FF00] px-5 py-2.5 text-sm font-bold text-[#101B11] hover:bg-[#91FF37] disabled:opacity-50"
         >
           {loading && (
@@ -355,4 +414,5 @@ EmployeeForm.propTypes = {
     })
   ),
   selectedAreaId: PropTypes.string,
+  managers: PropTypes.array,
 };

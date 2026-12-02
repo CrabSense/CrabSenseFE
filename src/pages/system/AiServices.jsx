@@ -2,6 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Activity, Brain, Camera, Clock, Plus, RefreshCw, Search, Settings, X } from "lucide-react";
 import systemAdminService from "../../services/systemAdminService";
+// 2026-11-30 23:52 (+07): thêm camera của khung ray vào danh sách gắn cho dịch vụ AI.
+import railService from "../../services/railService";
+import { aiCameraOptions } from "../../components/rails/railModel";
+// 2026-12-01 13:57 (+07): chọn file model để lấy tên và SHA-256; tick lớp nhận diện thay cho gõ tay.
+import { fileSha256 } from "../../utils/sha256";
+import { classLabel, classOptions } from "./aiClasses";
+import AiModelForm from "./AiModelForm";
 import { DataTable, KpiGrid, Panel, SystemPage, SystemState } from "../../components/system/SystemChrome";
 import { formatWhen } from "./deviceModel";
 import "./ai-services.css";
@@ -10,8 +17,7 @@ const TABS = [["services","Dịch vụ AI"],["models","Mô hình AI"],["cameras"
 const HEALTH = { Online:"Đang hoạt động", Offline:"Mất kết nối", Degraded:"Có sự cố", NotIntegrated:"Chưa kết nối worker", Stopped:"Đã dừng", Disabled:"Vô hiệu hóa" };
 const COMMAND = { RestartRequested:"Chờ khởi động lại", StopRequested:"Chờ dừng", DeployRequested:"Chờ triển khai", RollbackRequested:"Chờ hoàn tác", Running:"Đã xác nhận chạy", Stopped:"Đã xác nhận dừng", Failed:"Lệnh thất bại" };
 const JOB = { Queued:"Đang chờ", Running:"Đang xử lý", Succeeded:"Thành công", Failed:"Thất bại" };
-const EMPTY = { name:"", modelName:"", version:"", deviceLabel:"", confidenceThreshold:"0.75", frameSamplingFps:"2", batchSize:"4", classes:"", isEnabled:true };
-const MODEL_EMPTY = { version:"", artifactName:"", sha256:"" };
+const EMPTY = { name:"", modelName:"", version:"", deviceLabel:"", confidenceThreshold:"0.75", frameSamplingFps:"2", batchSize:"4", classes:[], isEnabled:true };
 const PAGE_SIZE = 10;
 const display = value => value ?? "—";
 const healthKey = row => HEALTH[row?.runtimeStatus] ? row.runtimeStatus : "NotIntegrated";
@@ -23,19 +29,20 @@ function labelsOf(value) {
 }
 const list = value => { if (!Array.isArray(value)) throw new Error("API AI trả dữ liệu không đúng định dạng."); return value; };
 
-function AiServiceForm({ service, busy, onClose, onSave }) {
+function AiServiceForm({ service, services, busy, onClose, onSave }) {
   const ref = useRef(null);
   const [form,setForm] = useState(() => service ? { name:service.name || "", modelName:service.modelName || "", version:service.version || "",
     deviceLabel:service.deviceLabel || "", confidenceThreshold:String(service.confidenceThreshold ?? 0.75), frameSamplingFps:String(service.frameSamplingFps ?? 2),
-    batchSize:String(service.batchSize ?? 4), classes:labelsOf(service.detectionClassesJson).join("\n"), isEnabled:service.isEnabled !== false } : EMPTY);
+    batchSize:String(service.batchSize ?? 4), classes:labelsOf(service.detectionClassesJson), isEnabled:service.isEnabled !== false } : EMPTY);
   const [error,setError] = useState("");
   useEffect(() => { const dialog = ref.current; dialog.showModal(); return () => dialog.close(); }, []);
   const set = (key,value) => setForm(current => ({...current,[key]:value}));
+  const options = classOptions(services.flatMap(item => labelsOf(item.detectionClassesJson)));
+  const toggleClass = (name,checked) => setForm(current => ({...current,classes:checked ? [...current.classes,name] : current.classes.filter(item => item !== name)}));
   const submit = async event => {
     event.preventDefault(); setError("");
     if (!form.name.trim() || !form.modelName.trim() || !form.version.trim()) { setError("Tên, model và phiên bản là bắt buộc."); return; }
-    const detectionClasses = [...new Set(form.classes.split("\n").map(x=>x.trim()).filter(Boolean))];
-    if (detectionClasses.length > 100 || detectionClasses.some(x=>x.length>80)) { setError("Tối đa 100 lớp, mỗi lớp tối đa 80 ký tự."); return; }
+    const detectionClasses = form.classes;
     const body = { name:form.name.trim(), deviceLabel:form.deviceLabel.trim() || null, confidenceThreshold:Number(form.confidenceThreshold),
       frameSamplingFps:Number(form.frameSamplingFps), batchSize:Number(form.batchSize) };
     try { await onSave(service ? {...body,detectionClasses,isEnabled:form.isEnabled} : {...body,modelName:form.modelName.trim(),version:form.version.trim(),detectionClassesJson:JSON.stringify(detectionClasses)}); }
@@ -54,14 +61,16 @@ function AiServiceForm({ service, busy, onClose, onSave }) {
         <label>FPS lấy mẫu <input type="number" required min="0.01" max="120" step="0.01" value={form.frameSamplingFps} onChange={e=>set("frameSamplingFps",e.target.value)}/></label>
         <label>Batch size (cấu hình) <input type="number" required min="1" max="128" step="1" value={form.batchSize} onChange={e=>set("batchSize",e.target.value)}/></label>
         {service && <label className="ai-check"><input type="checkbox" checked={form.isEnabled} onChange={e=>set("isEnabled",e.target.checked)}/> Cho phép nhận job AI</label>}
-        <label className="ai-span">Lớp nhận diện (mỗi dòng một lớp; để trống = mọi lớp)<textarea rows={3} value={form.classes} onChange={e=>set("classes",e.target.value)} placeholder={"molting\nsoftshell"}/></label>
+        <fieldset className="ai-span ai-classes"><legend>Lớp nhận diện (không chọn lớp nào = nhận mọi lớp)</legend>
+          {options.map(name => <label key={name} className="ai-check"><input type="checkbox" checked={form.classes.includes(name)} onChange={e=>toggleClass(name,e.target.checked)}/> {classLabel(name)}</label>)}
+        </fieldset>
       </div>
       {error && <p className="ai-error" role="alert">{error}</p>}
       <div className="ai-actions"><button type="button" className="ai-button" disabled={busy} onClick={onClose}>Hủy</button><button type="submit" className="ai-button primary" disabled={busy}>{busy?"Đang lưu…":"Lưu cấu hình"}</button></div>
     </form>
   </dialog>;
 }
-AiServiceForm.propTypes = { service:PropTypes.object, busy:PropTypes.bool.isRequired, onClose:PropTypes.func.isRequired, onSave:PropTypes.func.isRequired };
+AiServiceForm.propTypes = { service:PropTypes.object, services:PropTypes.array.isRequired, busy:PropTypes.bool.isRequired, onClose:PropTypes.func.isRequired, onSave:PropTypes.func.isRequired };
 
 function AiServices() {
   const [services,setServices] = useState([]);
@@ -77,7 +86,6 @@ function AiServices() {
   const [search,setSearch] = useState("");
   const [status,setStatus] = useState("");
   const [page,setPage] = useState(1);
-  const [modelForm,setModelForm] = useState(MODEL_EMPTY);
   const [cameraId,setCameraId] = useState("");
   const [jobStatus,setJobStatus] = useState("");
   const [jobPage,setJobPage] = useState(1);
@@ -109,8 +117,9 @@ function AiServices() {
         let result;
         if (tab==="models") result = {models:list(await systemAdminService.getAiModels(selectedId,signal))};
         if (tab==="cameras") {
-          const [assignments,cameras] = await Promise.all([systemAdminService.getAiCameras(selectedId,signal),systemAdminService.getCameras()]);
-          result={assignments:list(assignments),cameras:list(cameras)};
+          // Không đọc được danh sách khung ray thì vẫn gắn được camera thường.
+          const [assignments,cameras,rails] = await Promise.all([systemAdminService.getAiCameras(selectedId,signal),systemAdminService.getCameras(),railService.platformList(signal).catch(()=>[])]);
+          result={assignments:list(assignments),cameras:list(cameras),rails};
         }
         if (tab==="jobs") {
           const jobs=await systemAdminService.getAiJobs(selectedId,{status:jobStatus,page:jobPage,pageSize:25},signal);
@@ -129,7 +138,7 @@ function AiServices() {
   },[selectedId,tab,jobStatus,jobPage,refreshKey]);
 
   const refresh = () => { load(); setRefreshKey(x=>x+1); };
-  const select = id => { setSelectedId(id); setJobPage(1); setCameraId(""); setModelForm(MODEL_EMPTY); setActionError(""); };
+  const select = id => { setSelectedId(id); setJobPage(1); setCameraId(""); setActionError(""); };
   const runAction = async (operation, message, close=false) => {
     if(lock.current) return;
     lock.current=true;setBusy(true);setActionError("");setNotice("");
@@ -158,7 +167,7 @@ function AiServices() {
   const jobs=detail?.jobs;
   const metrics=detail?.metrics;
   const audit=detail?.audit || [];
-  const cameraOptions=(detail?.cameras || []).filter(x=>!assignments.some(a=>a.deviceId===x.id));
+  const cameraOptions=aiCameraOptions(detail?.cameras || [],detail?.rails || [],assignments);
   return <SystemPage title="Quản lý dịch vụ AI" description="Cấu hình model, kết nối worker, camera và theo dõi quá trình suy luận thực tế." actions={<>
       <button type="button" className="ai-button" onClick={refresh}><RefreshCw size={16}/> Làm mới</button>
       <button type="button" className="ai-button primary" disabled={busy} onClick={()=>setFormMode("create")}><Plus size={17}/> Thêm dịch vụ</button></>}>
@@ -189,7 +198,7 @@ function AiServices() {
                 <div><span>Model worker báo cáo</span><strong>{display(selected.reportedVersion)}</strong></div><div><span>Trạng thái lệnh</span><strong>{commandLabel(selected)}</strong></div>
                 <div><span>Phiên bản chờ triển khai</span><strong>{display(selected.requestedVersion)}</strong></div><div><span>Máy chạy AI</span><strong>{display(selected.deviceLabel)}</strong></div>
                 <div><span>Ngưỡng confidence</span><strong>{display(selected.confidenceThreshold)}</strong></div><div><span>FPS lấy mẫu / Batch</span><strong>{display(selected.frameSamplingFps)} / {display(selected.batchSize)}</strong></div>
-                <div><span>Lớp nhận diện</span><strong>{labelsOf(selected.detectionClassesJson).join(", ") || "Tất cả"}</strong></div><div><span>Heartbeat cuối</span><strong>{selected.lastHeartbeatAt?formatWhen(selected.lastHeartbeatAt):"Chưa có"}</strong></div>
+                <div><span>Lớp nhận diện</span><strong>{labelsOf(selected.detectionClassesJson).map(classLabel).join(", ") || "Tất cả"}</strong></div><div><span>Heartbeat cuối</span><strong>{selected.lastHeartbeatAt?formatWhen(selected.lastHeartbeatAt):"Chưa có"}</strong></div>
               </div>
               {selected.commandError && <p className="ai-error" role="alert">{selected.commandError}</p>}
               <div className="ai-actions left">
@@ -206,13 +215,9 @@ function AiServices() {
             {!selected ? <Panel title="Chưa có dịch vụ"><p className="ai-hint">Đăng ký dịch vụ AI trước khi cấu hình.</p></Panel> : <SystemState loading={detailLoading} error={detailError} onRetry={refresh}>
               {detailForTab && tab==="models" && <>
                 <Panel title="Đăng ký phiên bản model">
-                  <p className="ai-hint">Đặt file .pt đã huấn luyện trên máy worker và nhập SHA-256. Đăng ký không tải lên hay kích hoạt model.</p>
-                  <form className="ai-inline-form" onSubmit={e=>{e.preventDefault();runAction(()=>systemAdminService.registerAiModel(selectedId,modelForm),"Đã đăng ký phiên bản model.").then(()=>setModelForm(MODEL_EMPTY)).catch(()=>{});}}>
-                    <label>Phiên bản<input required maxLength={80} value={modelForm.version} onChange={e=>setModelForm(f=>({...f,version:e.target.value}))} placeholder="v1.0.0"/></label>
-                    <label>Tên file .pt<input required maxLength={123} value={modelForm.artifactName} onChange={e=>setModelForm(f=>({...f,artifactName:e.target.value}))} placeholder="crab-v1.pt"/></label>
-                    <label>SHA-256<input required minLength={64} maxLength={64} value={modelForm.sha256} onChange={e=>setModelForm(f=>({...f,sha256:e.target.value}))} placeholder="64 ký tự hex"/></label>
-                    <button className="ai-button primary" type="submit" disabled={busy}>Đăng ký</button>
-                  </form>
+                  <p className="ai-hint">Chọn file .pt đã huấn luyện để lấy tên file và mã kiểm tra SHA-256. File không được tải lên: chép chính file đó vào thư mục model trên máy chạy AI. Đăng ký chưa kích hoạt model.</p>
+                  <AiModelForm key={selectedId} busy={busy} hash={fileSha256}
+                    onRegister={body=>runAction(()=>systemAdminService.registerAiModel(selectedId,body),"Đã đăng ký phiên bản model.")}/>
                 </Panel>
                 <Panel title="Danh sách phiên bản">
                   <DataTable empty="Chưa có phiên bản model được đăng ký." rows={models} columns={[{key:"version",label:"Phiên bản",render:r=><strong>{r.version}</strong>},{key:"artifactName",label:"Artifact"},{key:"sha256",label:"SHA-256",render:r=><span className="ai-code" title={r.sha256}>{r.sha256.slice(0,12)}…</span>},{key:"state",label:"Trạng thái",render:r=>r.version===selected.version&&selected.reportedVersion===r.version&&healthKey(selected)==="Online"?"Đang chạy":r.version===selected.version?"Đã cấu hình":r.version===selected.previousVersion?"Phiên bản trước":"Đã đăng ký"},{key:"actions",label:"Thao tác",render:r=><button type="button" className="ai-button small" disabled={!canCommand||selected.isEnabled===false||r.version===selected.version&&healthKey(selected)==="Online"} onClick={()=>perform(()=>systemAdminService.deployAi(selectedId,r.version),"Đã gửi yêu cầu triển khai; chờ worker kiểm tra artifact.","Triển khai model "+r.version+"?")}>Triển khai</button>}]}/>
@@ -241,7 +246,7 @@ function AiServices() {
           </>}
         </>}
       </SystemState>
-      {formMode && <AiServiceForm service={formMode==="edit"?selected:undefined} busy={busy} onClose={()=>setFormMode("")} onSave={submitForm}/>}
+      {formMode && <AiServiceForm service={formMode==="edit"?selected:undefined} services={services} busy={busy} onClose={()=>setFormMode("")} onSave={submitForm}/>}
     </div>
   </SystemPage>;
 }

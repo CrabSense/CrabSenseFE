@@ -566,6 +566,7 @@ export default function FarmUsersPage({
               loading={busy}
               areas={areas}
               selectedAreaId={selectedAreaId}
+              managers={users.filter((user) => user.role === "FarmManager")}
             />
           )}
 

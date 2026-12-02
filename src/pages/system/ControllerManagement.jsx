@@ -7,6 +7,7 @@ import { DataTable, KpiGrid, Panel, SystemPage, SystemState } from "../../compon
 import DeviceManagement from "./DeviceManagement";
 import "./controller-management.css";
 import ControllerProvisioning from "./ControllerProvisioning";
+import { csvCell } from "./csvCell";
 import { formatWhen, statusClass } from "./deviceModel";
 import { mapDeviceRows, STATUS_LABEL } from "./devices/rows";
 
@@ -181,7 +182,7 @@ function registrationUrl(deviceId, portId) {
   return "/system/devices/sensors?deviceId=" + encodeURIComponent(deviceId) + "&portId=" + encodeURIComponent(portId);
 }
 
-function Ports({ row, inventory, refresh, refreshing }) {
+function Ports({ row, inventory }) {
   const [type, setType] = useState("");
   const [presence, setPresence] = useState("");
   const [search, setSearch] = useState("");
@@ -220,114 +221,13 @@ function Ports({ row, inventory, refresh, refreshing }) {
         column("lastReportedAt", "Báo lúc", p => formatWhen(p.lastReportedAt)),
       ]}/>
     </Panel>
-    <Commissioning row={row} inventory={inventory} refresh={refresh} refreshing={refreshing}/>
+    {/* 2026-12-01 14:23 (+07): nghiệm thu và ánh xạ do quản trị viên trại làm trên trang Quản lý RAS. */}
+    <p className="text-xs text-[#54747e]">Nghiệm thu đầu ra do quản trị viên trại thực hiện trên trang Quản lý RAS. Ở đây chỉ xem trạng thái.</p>
   </div>;
 }
-Ports.propTypes = { row: PropTypes.object.isRequired, inventory: PropTypes.object.isRequired, refresh: PropTypes.func.isRequired, refreshing: PropTypes.bool };
+Ports.propTypes = { row: PropTypes.object.isRequired, inventory: PropTypes.object.isRequired };
 
-function isRecentOff(port) {
-  const age = Date.now() - new Date(port.lastReportedAt).getTime();
-  return port.isPresent && port.reportedOn === false && Number.isFinite(age) && age >= -60000 && age <= 120000;
-}
-
-function Commissioning({ row, inventory, refresh, refreshing }) {
-  const [portId, setPortId] = useState("");
-  const [status, setStatus] = useState("Verified");
-  const [confirmed, setConfirmed] = useState(false);
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const outputs = inventory.ports.filter(p => p.isPresent && p.type === "DIGITAL_OUTPUT");
-  const port = outputs.find(p => p.id === portId);
-  const exact = port && linkedEquipment(inventory, port).filter(e => String(e.relayChannel) === String(port.channel)).length === 1;
-  const locked = inventory.hardwareControlDisabled === true;
-  const eligible = Boolean(locked && port && isRecentOff(port) && (status !== "Verified" || exact) && confirmed && note.trim() && status !== port.commissioningStatus && !refreshing);
-  const save = async e => {
-    e.preventDefault(); if (!eligible || busy) return;
-    setBusy(true); setError(""); setMessage("");
-    try {
-      await api.saveControllerCommissioning(row.id, port.id, {
-        expectedConfigVersion: inventory.capabilityVersion, expectedStatus: port.commissioningStatus,
-        status, physicalCheckConfirmed: confirmed, note: note.trim(),
-      });
-      setMessage("Đã ghi nhận kết quả kiểm tra phần cứng; không gửi lệnh điều khiển.");
-      setConfirmed(false); setNote(""); refresh();
-    } catch (err) { setError(err?.message || "Không lưu được kết quả kiểm tra."); }
-    finally { setBusy(false); }
-  };
-  return <Panel title="Nghiệm thu cổng Output (Commissioning)">
-    <p className="mb-3 text-xs text-[#54747e]">Chỉ ghi nhận kết quả kiểm tra thực tế của kỹ thuật viên; không cấp điện, không kiểm thử tự động. Chỉ cho phép khi khóa điều khiển phần cứng đang bật, GPIO báo OFF trong 2 phút và không còn lệnh đang chạy. Verified yêu cầu một ánh xạ RAS chính xác.</p>
-    {!locked && <p role="alert" className="mb-3 text-sm text-[#95600d]">Chưa xác nhận khóa điều khiển phần cứng đang bật. Tạm khóa cấu hình nghiệm thu.</p>}
-    {!outputs.length ? <p className="text-sm text-[#526f79]">Chưa có output hiện diện để nghiệm thu.</p> : <form onSubmit={save} className="space-y-3">
-      <div className="grid gap-3 md:grid-cols-2">
-        <label className="text-xs text-[#526f79]">Output<select className={fieldClass} disabled={busy || refreshing || !locked} value={portId} onChange={e => {setPortId(e.target.value); setConfirmed(false); setNote(""); setError(""); setMessage("");}}><option value="">Chọn output</option>{outputs.map(p => <option key={p.id} value={p.id}>{portLabel(p)} · {p.commissioningStatus}</option>)}</select></label>
-        <label className="text-xs text-[#526f79]">Kết quả<select className={fieldClass} disabled={busy || refreshing || !locked} value={status} onChange={e => {setStatus(e.target.value); setConfirmed(false);}}><option value="Verified">Verified – Đã kiểm tra đạt</option><option value="Pending">Pending – Cần kiểm tra lại</option><option value="Disabled">Disabled – Không cho phép sử dụng</option></select></label>
-      </div>
-      {port && !isRecentOff(port) && <p className="text-xs text-[#95600d]">Chưa có phản hồi GPIO OFF đủ mới. Cập nhật trạng thái từ controller rồi thử lại.</p>}
-      {port && status === "Verified" && !exact && <p className="text-xs text-[#95600d]">Output chưa có ánh xạ RAS chính xác.</p>}
-      <label className="block text-xs text-[#526f79]">Ghi chú kiểm tra<textarea className={fieldClass} rows={3} maxLength={500} required disabled={busy || refreshing || !locked} value={note} onChange={e => setNote(e.target.value)} placeholder="Kết quả kiểm tra đấu dây, tải, bảo vệ và điều kiện an toàn"/></label>
-      <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={busy || refreshing || !locked} onChange={e => setConfirmed(e.target.checked)}/><span>Tôi đã kiểm tra thực tế và xác nhận trạng thái tải điện an toàn; không dựa riêng vào GPIO báo OFF.</span></label>
-      <button className="system-primary-button" type="submit" disabled={!eligible || busy}>{busy ? "Đang lưu…" : "Lưu kết quả nghiệm thu"}</button>
-    </form>}
-    {error && <p role="alert" className="mt-2 text-sm text-[#b93838]">{error}</p>}
-    {message && <p role="status" className="mt-2 text-sm text-[#13796e]">{message}</p>}
-  </Panel>;
-}
-Commissioning.propTypes = { row: PropTypes.object.isRequired, inventory: PropTypes.object.isRequired, refresh: PropTypes.func.isRequired, refreshing: PropTypes.bool };
-
-function RelayMapping({ row, inventory, refresh, refreshing, revision }) {
-  const areaId = row.raw.farmingAreaId;
-  const load = useCallback(signal => areaId ? api.getControllerRasDiagram(areaId, signal) : Promise.resolve(null), [areaId]);
-  const state = useResource(load, revision);
-  const [nodeId, setNodeId] = useState("");
-  const [channel, setChannel] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const nodes = (state.value?.nodes || []).filter(n => !n.relayDeviceId || n.relayDeviceId === row.id);
-  const node = nodes.find(n => n.id === nodeId);
-  const currentOutputs = inventory.ports.filter(p => p.isPresent && p.type === "DIGITAL_OUTPUT" && p.channel != null);
-  const locked = inventory.hardwareControlDisabled === true;
-  const available = currentOutputs.filter(p => p.commissioningStatus !== "Disabled" && isRecentOff(p) && !inventory.equipment.some(e => (e.controllerPortId === p.id || String(e.relayChannel) === String(p.channel)) && e.id !== nodeId));
-  const selectNode = e => {
-    const id = e.target.value; setNodeId(id);
-    const selected = nodes.find(n => n.id === id);
-    setChannel(selected?.relayDeviceId === row.id ? String(selected.relayChannel ?? "") : "");
-    setError(""); setNotice("");
-  };
-  const save = async e => {
-    e.preventDefault();
-    if (!locked || refreshing || !node || busy || (channel && !available.some(p => String(p.channel) === channel)) || (!channel && node.relayDeviceId !== row.id)) return;
-    if (!window.confirm(channel ? "Xác nhận đã kiểm tra tải điện an toàn trước khi ánh xạ RAS vào kênh " + channel + "? Cần nghiệm thu lại trước khi vận hành." : "Xác nhận đã kiểm tra tải điện an toàn trước khi gỡ liên kết? Thao tác này không tắt tải điện.")) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      await api.updateControllerRelay(areaId, node.id, { relayDeviceId: channel ? row.id : null, relayChannel: channel || null });
-      setNotice("Đã lưu ánh xạ. Không có lệnh bật/tắt nào được gửi.");
-      refresh();
-    } catch (err) { setError(err?.message || "Không lưu được ánh xạ."); }
-    finally { setBusy(false); }
-  };
-  if (!areaId) return <Panel title="Ánh xạ thiết bị RAS"><p className="text-sm text-[#526f79]">Gán Controller vào khu nuôi trước khi liên kết thiết bị RAS.</p></Panel>;
-  return <Panel title="Cấu hình ánh xạ thiết bị RAS">
-    <SystemState loading={state.loading} error={state.error} onRetry={refresh}>
-      <p className="mb-3 text-xs text-[#54747e]">Chỉ chọn thiết bị RAS có sẵn trong khu của Controller và output hiện diện báo OFF gần đây. Không thực hiện bật/tắt. Đổi ánh xạ sẽ yêu cầu nghiệm thu lại.</p>
-      {!locked && <p role="alert" className="mb-3 text-sm text-[#95600d]">Chưa xác nhận khóa điều khiển phần cứng đang bật. Tạm khóa thay đổi ánh xạ.</p>}
-      {!nodes.length ? <p className="text-sm text-[#526f79]">Không có thiết bị RAS phù hợp trong khu này.</p> : <form className="space-y-3" onSubmit={save}>
-        <div className="grid gap-3 md:grid-cols-2">
-          <label className="text-xs text-[#526f79]">Thiết bị RAS<select disabled={busy || refreshing || !locked} className={fieldClass} value={nodeId} onChange={selectNode}><option value="">Chọn thiết bị</option>{nodes.map(n => <option key={n.id} value={n.id}>{n.displayLabel || n.nodeCode}{n.relayDeviceId ? " · Đã liên kết kênh " + n.relayChannel : ""}</option>)}</select></label>
-          <label className="text-xs text-[#526f79]">Output<select disabled={!node || busy || refreshing || !locked} className={fieldClass} value={channel} onChange={e => setChannel(e.target.value)}><option value="">Không liên kết</option>{available.map(p => <option key={p.id} value={String(p.channel)}>{portLabel(p)} · {p.commissioningStatus}</option>)}</select></label>
-        </div>
-        <button type="submit" className="system-primary-button" disabled={busy || refreshing || !locked || !node || (!channel && node.relayDeviceId !== row.id) || (Boolean(channel) && !available.some(p => String(p.channel) === channel))}>{busy ? "Đang lưu…" : "Lưu ánh xạ"}</button>
-      </form>}
-      {error && <p role="alert" className="mt-2 text-sm text-[#b93838]">{error}</p>}
-      {notice && <p role="status" className="mt-2 text-sm text-[#13796e]">{notice}</p>}
-    </SystemState>
-  </Panel>;
-}
-RelayMapping.propTypes = { row: PropTypes.object.isRequired, inventory: PropTypes.object.isRequired, refresh: PropTypes.func.isRequired, refreshing: PropTypes.bool, revision: PropTypes.number };
-
-function Bindings({ row, inventory, refresh, refreshing, revision }) {
+function Bindings({ inventory }) {
   const ports = new Map(inventory.ports.map(p => [p.id, p]));
   return <div className="space-y-4">
     <Panel title="Sensor liên kết">
@@ -348,19 +248,30 @@ function Bindings({ row, inventory, refresh, refreshing, revision }) {
         column("commissioning", "Commissioning", e => shown(ports.get(e.controllerPortId)?.commissioningStatus)),
       ]}/>
     </Panel>
-    <RelayMapping row={row} inventory={inventory} refresh={refresh} refreshing={refreshing} revision={revision}/>
+    <p className="text-xs text-[#54747e]">Gán relay cho thiết bị RAS do quản trị viên trại thực hiện. Ở đây chỉ xem liên kết đang có.</p>
   </div>;
 }
-Bindings.propTypes = { row: PropTypes.object.isRequired, inventory: PropTypes.object.isRequired, refresh: PropTypes.func.isRequired, refreshing: PropTypes.bool, revision: PropTypes.number };
+Bindings.propTypes = { inventory: PropTypes.object.isRequired };
 
 function InventoryView({ row, tab, revision, refresh }) {
   const load = useCallback(signal => api.getControllerPorts(row.id, signal), [row.id]);
   const state = useResource(load, revision, true);
   return <SystemState loading={state.loading && !state.value} error={state.error} onRetry={refresh}>
-    {state.value && (tab === "ports" ? <div className="space-y-4"><Ports row={row} inventory={state.value} refresh={refresh} refreshing={state.loading}/><ControllerEventHistory row={row} kind="manifest" revision={revision} refresh={refresh}/></div> : <Bindings row={row} inventory={state.value} refresh={refresh} refreshing={state.loading} revision={revision}/>)}
+    {state.value && (tab === "ports" ? <div className="space-y-4"><Ports row={row} inventory={state.value}/><ControllerEventHistory row={row} kind="manifest" revision={revision} refresh={refresh}/></div> : <Bindings inventory={state.value}/>)}
   </SystemState>;
 }
 InventoryView.propTypes = { row: PropTypes.object.isRequired, tab: PropTypes.string.isRequired, revision: PropTypes.number.isRequired, refresh: PropTypes.func.isRequired };
+
+function channelOptions(inventory, items, current) {
+  const names = new Map();
+  for (const e of inventory?.equipment || []) if (e.relayChannel != null && e.relayChannel !== "") names.set(String(e.relayChannel), e.name);
+  const ids = [
+    ...(inventory?.ports || []).filter(p => p.type === "DIGITAL_OUTPUT" && p.channel != null).map(p => p.channel),
+    ...names.keys(), ...(items || []).map(c => c.channel), current,
+  ].filter(x => x != null && x !== "").map(String);
+  return [...new Set(ids)].sort((a, b) => a.localeCompare(b, "vi", { numeric: true }))
+    .map(id => [id, "Kênh " + id + (names.get(id) ? " · " + names.get(id) : "")]);
+}
 
 function CommandHistory({ row, revision, refresh }) {
   const [page, setPage] = useState(1);
@@ -370,13 +281,17 @@ function CommandHistory({ row, revision, refresh }) {
   const load = useCallback(signal => api.getControllerCommandHistory(row.id, { page, pageSize, status, channel, from:from?new Date(from).toISOString():"", to:to?new Date(to).toISOString():"" }, signal), [row.id, page, pageSize, status,channel,from,to]);
   const exportPage = data => {
     const keys=["createdAt","command","channel","status","requestSource","resultMessage","commandSequence"];
-    const cell=v=>'"'+String(v??"").replace(/^[=+@\-\t\r]/,"'  const load = useCallback(signal => api.getControllerCommandHistory(row.id, { page, pageSize, status }, signal), [row.id, page, pageSize, status]);").replaceAll('"','""')+'"';
-    const csv=[keys.join(","),...data.items.map(item=>keys.map(k=>cell(item[k])).join(","))].join("\n");
+    // 2026-12-01 14:23 (+07): sửa lỗi mỗi ô bắt đầu bằng = + - @ bị thay bằng một đoạn mã chương trình.
+    const csv=[keys.join(","),...data.items.map(item=>keys.map(k=>csvCell(item[k])).join(","))].join("\n");
     const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
     const a=document.createElement("a");a.href=url;a.download="controller-commands-page-"+page+".csv";a.click();URL.revokeObjectURL(url);
   };
   const state = useResource(load, revision);
+  // 2026-12-01 13:56 (+07): kênh SSR chọn từ output của controller và các kênh đã có trong lịch sử.
+  const loadOutputs = useCallback(signal => api.getControllerPorts(row.id, signal), [row.id]);
+  const outputs = useResource(loadOutputs, revision, true);
   const data = state.value;
+  const channels = channelOptions(outputs.value, data?.items, channel);
   const pages = Math.max(1, Math.ceil((data?.totalCount || 0) / pageSize));
   return <Panel title="Nhật ký lệnh điều khiển">
     <p className="mb-3 text-xs text-[#54747e]">Lệnh được lưu tại Cloud. Phản hồi lệnh không phải bằng chứng thiết bị điện đã thực sự hoạt động.</p>
@@ -384,7 +299,7 @@ function CommandHistory({ row, revision, refresh }) {
       <label className="text-xs text-[#526f79]">Trạng thái<select className={fieldClass} value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}><option value="">Tất cả</option>{Object.entries(COMMAND_STATES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
       <label className="text-xs text-[#526f79]">Từ (giờ địa phương)<input type="datetime-local" className={fieldClass} value={from} onChange={e=>{setFrom(e.target.value);setPage(1);}}/></label>
       <label className="text-xs text-[#526f79]">Đến (không gồm mốc cuối)<input type="datetime-local" className={fieldClass} value={to} onChange={e=>{setTo(e.target.value);setPage(1);}}/></label>
-      <label className="text-xs text-[#526f79]">Kênh SSR<input className={fieldClass} maxLength={64} value={channel} onChange={e=>{setChannel(e.target.value);setPage(1);}}/></label>
+      <label className="text-xs text-[#526f79]">Kênh SSR<select className={fieldClass} value={channel} onChange={e=>{setChannel(e.target.value);setPage(1);}}><option value="">Tất cả kênh</option>{channels.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
       <label className="text-xs text-[#526f79]">Số dòng<select className={fieldClass} value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}>{[10,25,50,100].map(n => <option key={n}>{n}</option>)}</select></label>
     </div>
     <SystemState loading={state.loading} error={state.error} onRetry={refresh}>

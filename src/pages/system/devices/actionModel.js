@@ -14,15 +14,7 @@ export function menuGroups(row) {
   add("Xem", "logs", "Xem nhật ký", true);
 
   if (row.type === "camera") {
-    add("Xem", "preview", "Xem nguồn hình ảnh đã cấu hình", true);
-    add(
-      "Xem",
-      "rtsp",
-      "Kiểm tra kết nối Camera",
-      false,
-      "Chưa tích hợp Camera Agent để xác minh stream RTSP.",
-    );
-    add("Xem", "recording", "Chuyển sang trang ghi hình", true);
+    add("Xem", "recording", "Khung ray camera", true);
   }
   if (row.type === "sensor") {
     add("Xem", "latest", "Xem dữ liệu mới nhất", true);

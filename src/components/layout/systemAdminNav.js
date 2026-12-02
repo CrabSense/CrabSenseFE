@@ -1,4 +1,4 @@
-import { Gauge, Cpu, Cctv, Radio, Activity, Brain, CalendarClock, HardDrive, DatabaseBackup, Shield, Rocket, ScrollText } from "lucide-react";
+import { Gauge, Cpu, MoveHorizontal, Radio, Activity, Brain, HardDrive, DatabaseBackup, Shield, Rocket, ScrollText } from "lucide-react";
 
 export const SYSTEM_ADMIN_GROUPS = [
   { labelKey: "nav.systemOverviewGroup", items: [
@@ -8,12 +8,12 @@ export const SYSTEM_ADMIN_GROUPS = [
     { to: "/system/devices", labelKey: "nav.deviceManagement", icon: Cpu },
     { to: "/system/devices/controllers", labelKey: "nav.manageControllers", icon: Cpu, child: true },
     { to: "/system/devices/sensors", labelKey: "nav.manageSensors", icon: Radio, child: true },
-    { to: "/system/devices/cameras", labelKey: "nav.manageCameras", icon: Cctv, child: true },
-    { to: "/system/device-monitoring", labelKey: "nav.deviceMonitoring", icon: Activity },
+    // 2026-12-01 10:21 (+07): đưa khung ray vào submenu Quản lý thiết bị.
+    { to: "/system/rails", labelKey: "nav.railManagement", icon: MoveHorizontal, child: true },
     { to: "/system/water-bench", labelKey: "nav.waterBenchTechnical", icon: Activity, child: true },
+    { to: "/system/device-monitoring", labelKey: "nav.deviceMonitoring", icon: Activity },
   ] },
   { labelKey: "nav.systemAiGroup", items: [
-    { to: "/system/cameras", labelKey: "nav.recordingSchedule", icon: CalendarClock },
     { to: "/system/ai", labelKey: "nav.aiManager", icon: Brain },
   ] },
   { labelKey: "nav.systemDataGroup", items: [

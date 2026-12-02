@@ -51,5 +51,9 @@
 .ai-form-grid label{display:grid;gap:5px;color:#526f79;font-size:12px;font-weight:600}
 .ai-form-grid .ai-check{display:flex;align-items:center;gap:7px;align-self:end;padding-bottom:12px}
 .ai-span{grid-column:1/-1}
+/* 2026-12-01 13:57 (+07): ô tick lớp nhận diện. */
+.ai-classes{display:flex;flex-wrap:wrap;gap:4px 18px;border:1px solid #c9dfd9;border-radius:10px;padding:6px 12px}
+.ai-classes legend{color:#526f79;font-size:12px;font-weight:600;padding:0 4px}
+.ai-form-grid .ai-classes .ai-check{padding-bottom:0;min-height:34px}
 @media(max-width:850px){.ai-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.ai-detail-grid,.ai-form-grid{grid-template-columns:1fr}.ai-context label{display:grid}.ai-context{align-items:flex-start}.ai-inline-form label{min-width:100%}.ai-tabs button{padding:10px}}

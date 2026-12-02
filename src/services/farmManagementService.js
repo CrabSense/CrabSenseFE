@@ -73,10 +73,12 @@ const farmManagementService = {
     return unwrapData(response, "Unable to update farming area.");
   },
 
-  createRow: async (payload) => {
+  // 2026-12-02 16:05 (+07): form gọi createRow(farmingAreaId, payload) nhưng hàm cũ chỉ nhận payload,
+  // nên mã khu bị gửi làm nội dung và BE trả "One or more validation errors occurred".
+  createRow: async (farmingAreaId, payload) => {
     const response = await fetchAPI("/farming-rows", {
       method: "POST",
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, farmingAreaId }),
     });
 
     return unwrapData(response, "Unable to create farming row.");

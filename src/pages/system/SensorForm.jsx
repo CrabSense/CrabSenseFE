@@ -3,7 +3,7 @@ import PropTypes from "prop-types";
 import {X,RefreshCw,CheckCircle2,Cpu,Link2} from "lucide-react";
 import api from "../../services/systemAdminService";
 import {deviceKind} from "./deviceModel";
-import {EMPTY_ID,isBus,bindingPayload,shown} from "./sensorModel";
+import {EMPTY_ID,isBus,bindingPayload,shown,sensorTypeOptions,sensorUnitOptions,unitOfType} from "./sensorModel";
 
 export function SensorDialog({title,children,onClose,busy=false}){
   const ref=useRef(null);
@@ -86,8 +86,9 @@ export default function SensorForm({sensor,areas,devices,types,initialArea="",in
       <div className="sen-form-grid">
         <Field label="Mã Sensor *"><input required maxLength={128} disabled={editing||Boolean(port?.sensorCode&&!isBus(port)&&method==="port")} value={f.sensorCode} onChange={e=>set("sensorCode",e.target.value)}/></Field>
         <Field label="Tên hiển thị"><input maxLength={200} value={f.name} onChange={e=>set("name",e.target.value)} placeholder="VD: Cảm biến pH bể A"/></Field>
-        <Field label="Loại Sensor *"><input required maxLength={64} list="sen-types" value={f.sensorType} onChange={e=>{const val=e.target.value;const found=types.find(t=>t.sensorType===val);setF(old=>({...old,sensorType:val,...(!editing&&found?{unit:found.unit||""}:{})}));}} placeholder="Chọn hoặc nhập loại"/><datalist id="sen-types">{[...new Set(types.map(t=>t.sensorType))].map(t=><option key={t} value={t}/>)}</datalist></Field>
-        <Field label="Đơn vị đo"><input maxLength={32} value={f.unit} onChange={e=>set("unit",e.target.value)} placeholder="pH, °C, mg/L…"/></Field>
+        {/* 2026-12-01 13:56 (+07): chọn loại thì tự điền đơn vị; không còn ô gõ tay. */}
+        <Field label="Loại Sensor *"><select required value={f.sensorType} onChange={e=>{const val=e.target.value;setF(old=>({...old,sensorType:val,...(!editing?{unit:unitOfType(types,val)}:{})}));}}><option value="">{types.length?"Chọn loại":"Chưa tải được danh mục loại"}</option>{sensorTypeOptions(types,f.sensorType).map(t=><option key={t} value={t}>{t}</option>)}</select></Field>
+        <Field label="Đơn vị đo"><select value={f.unit} onChange={e=>set("unit",e.target.value)}><option value="">Không có đơn vị</option>{sensorUnitOptions(types,f.unit).map(u=><option key={u} value={u}>{u}</option>)}</select></Field>
         {(editing||method==="manual")&&<Field label="Nguồn dữ liệu"><select value={f.sourceType} onChange={e=>{set("sourceType",e.target.value);if(!editing)chooseDevice("");}}><SourceOptions/>{!["Controller","Kiosk","CameraAnalysis","Manual","Legacy"].includes(f.sourceType)&&<option value={f.sourceType}>{f.sourceType}</option>}</select></Field>}
         {editing&&<div className="sen-note">Controller/port được chỉnh tại mục Liên kết phần cứng. Loại và đơn vị đã có dữ liệu đo không thể đổi ý nghĩa lịch sử.</div>}
       </div>

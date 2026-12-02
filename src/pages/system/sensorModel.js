@@ -4,6 +4,11 @@ export const QUALITY={Realtime:"Realtime",Backfill:"Dữ liệu gửi bù",Unkno
 export const TEST_STATES={Pending:"Chờ Controller",Succeeded:"Thành công (Controller báo)",Failed:"Thất bại",Expired:"Hết hạn",Cancelled:"Đã hủy"};
 export const BUS_TYPES=["I2C","RS485","UART"];
 export const isBus=p=>BUS_TYPES.includes(p?.portType);
+// 2026-12-01 13:56 (+07): loại và đơn vị cảm biến chọn từ danh mục server, không gõ tay; giữ giá trị cũ đang lưu.
+const choices=(values,current)=>[...new Set([...values,current].filter(Boolean))];
+export const sensorTypeOptions=(types,current="")=>choices(types.map(t=>t.sensorType),current);
+export const sensorUnitOptions=(types,current="")=>choices(types.map(t=>t.unit),current);
+export const unitOfType=(types,type)=>types.find(t=>t.sensorType===type&&t.unit)?.unit||"";
 export const statusOf=s=>Object.hasOwn(STATES,s?.status)?s.status:"Unknown";
 export const shown=v=>v==null||v===""?"—":String(v);
 export const numberLabel=v=>v==null||v===""||!Number.isFinite(Number(v))?"—":Number(v).toLocaleString("vi-VN",{maximumFractionDigits:6});

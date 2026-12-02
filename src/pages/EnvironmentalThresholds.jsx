@@ -3,6 +3,7 @@ import PropTypes from "prop-types";
 import { useCallback, useEffect, useState } from "react";
 import { Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
 import alertThresholdService from "../services/alertThresholdService";
+import farmingService from "../services/farmingService";
 import authService from "../services/authService";
 import {FARM_ADMINISTRATOR_ROLE} from "../constants/roles";
 import {useSearchParams} from "react-router-dom";
@@ -12,6 +13,7 @@ const field = "w-full rounded-lg border border-[#304736] bg-[#050806] px-3 py-2 
 const action = "rounded-lg bg-[#77FF00] px-4 py-2 text-sm font-semibold text-[#050806] disabled:opacity-40";
 
 const emptyForm = {
+  farmingAreaId: "",
   sensorType: "",
   minValue: "",
   maxValue: "",
@@ -39,6 +41,18 @@ export default function EnvironmentalThresholds() {
   const [notice, setNotice] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  // 2026-12-01 13:56 (+07): loại cảm biến chọn từ cảm biến của trại (ngưỡng so khớp đúng từng chữ).
+  const [sensors, setSensors] = useState([]);
+  const [sensorError, setSensorError] = useState("");
+  // 2026-12-01 14:00 (+07): máy chủ bắt buộc ngưỡng gắn khu, nên chọn khu rồi mới chọn loại.
+  const [areas, setAreas] = useState([]);
+  useEffect(() => {
+    alertThresholdService.getSensors().then(setSensors).catch((e) => setSensorError(e.message));
+    farmingService.getAreas().then(setAreas).catch((e) => setSensorError(e.message));
+  }, []);
+  const typeCounts = sensors
+    .filter((s) => s.sensorType && s.farmingAreaId === form.farmingAreaId)
+    .reduce((map, s) => map.set(s.sensorType, (map.get(s.sensorType) || 0) + 1), new Map());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -67,7 +81,7 @@ export default function EnvironmentalThresholds() {
 
   const startCreate = () => {
     setEditingId("new");
-    setForm({ ...emptyForm });
+    setForm({ ...emptyForm, farmingAreaId: areas.length === 1 ? areas[0].id : "" });
     setError("");
     setNotice("");
   };
@@ -75,6 +89,7 @@ export default function EnvironmentalThresholds() {
   const startEdit = (item) => {
     setEditingId(item.id);
     setForm({
+      farmingAreaId: item.farmingAreaId || "",
       sensorType: item.sensorType,
       minValue: String(item.minValue),
       maxValue: String(item.maxValue),
@@ -90,6 +105,11 @@ export default function EnvironmentalThresholds() {
 
     const minValue = Number(form.minValue);
     const maxValue = Number(form.maxValue);
+
+    if (editingId === "new" && !form.farmingAreaId) {
+      setError("Chọn khu nuôi.");
+      return;
+    }
 
     if (
       !form.sensorType.trim() ||
@@ -110,6 +130,7 @@ export default function EnvironmentalThresholds() {
     try {
       if (editingId === "new") {
         await alertThresholdService.create({
+          farmingAreaId: form.farmingAreaId,
           sensorType: form.sensorType.trim(),
           minValue,
           maxValue,
@@ -222,17 +243,47 @@ export default function EnvironmentalThresholds() {
             </button>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-4">
+          <div className="grid gap-4 md:grid-cols-5">
+            <label className="space-y-2 text-sm">
+              <span>Khu nuôi</span>
+              <select
+                className={field}
+                required={editingId === "new"}
+                disabled={editingId !== "new"}
+                value={form.farmingAreaId}
+                onChange={(e) => setForm((old) => ({ ...old, farmingAreaId: e.target.value, sensorType: "" }))}
+              >
+                <option value="">{areas.length ? "Chọn khu" : "Chưa có khu nuôi"}</option>
+                {areas.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name || a.code}
+                  </option>
+                ))}
+              </select>
+            </label>
+
             <label className="space-y-2 text-sm">
               <span>Sensor Type</span>
-              <input
+              <select
                 className={field}
                 required
                 disabled={editingId !== "new"}
                 value={form.sensorType}
                 onChange={(e) => change("sensorType", e.target.value)}
-                placeholder="SensorType từ BE"
-              />
+              >
+                <option value="">
+                  {typeCounts.size || !form.farmingAreaId ? "Chọn loại cảm biến" : "Khu chưa có cảm biến"}
+                </option>
+                {editingId !== "new" && form.sensorType && !typeCounts.has(form.sensorType) && (
+                  <option value={form.sensorType}>{form.sensorType}</option>
+                )}
+                {[...typeCounts].map(([type, count]) => (
+                  <option key={type} value={type}>
+                    {type} · {count} cảm biến
+                  </option>
+                ))}
+              </select>
+              {sensorError && <span role="alert" className="block text-red-400">{sensorError}</span>}
             </label>
 
             <label className="space-y-2 text-sm">

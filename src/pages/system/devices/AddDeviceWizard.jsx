@@ -4,7 +4,6 @@ import PropTypes from "prop-types";
 import systemAdminService from "../../../services/systemAdminService";
 
 const TYPES = [
-  ["camera", "Camera IP"],
   ["sensor", "Sensor"],
   ["controller", "Controller / ESP32"],
 ];

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import PropTypes from "prop-types";
-import { Activity, ArrowRight, Bell, Brain, Cctv, CheckCircle2, Clock, Cpu, Database, HardDrive, MapPin, RefreshCw, Server, Shield, TriangleAlert, Wifi, WifiOff, Wrench } from "lucide-react";
+import { Activity, ArrowRight, Bell, Brain, Cctv, CheckCircle2, Clock, Cpu, Database, HardDrive, MapPin, MoveHorizontal, RefreshCw, Server, Shield, TriangleAlert, Wifi, WifiOff, Wrench } from "lucide-react";
 import systemAdminService from "../../services/systemAdminService";
 import { useSettings } from "../../context/SettingsContext";
 import { deviceKind, formatWhen, formatBytes } from "./deviceModel";
@@ -14,7 +14,6 @@ const jobs = {
   metrics: () => systemAdminService.getMetrics(),
   services: () => systemAdminService.getServices(),
   capacity: () => systemAdminService.getStorageCapacity(),
-  schedules: () => systemAdminService.getRecordingSchedules(),
   alerts: () => systemAdminService.getAlerts(false),
   logs: () => systemAdminService.getLogs(),
   backups: () => systemAdminService.getBackups(),
@@ -23,7 +22,7 @@ const jobs = {
   versions: () => systemAdminService.getVersions(),
   security: () => systemAdminService.getSecurityOverview(),
 };
-const labels = {devices:"Thiết bị",sensors:"Cảm biến",ai:"Dịch vụ AI",health:"Tình trạng hệ thống",metrics:"Tài nguyên",services:"Dịch vụ nền",capacity:"Lưu trữ",schedules:"Lịch ghi hình",alerts:"Cảnh báo",logs:"Nhật ký",backups:"Sao lưu",backupSchedule:"Lịch sao lưu",deployments:"Triển khai",versions:"Phiên bản",security:"Bảo mật"};
+const labels = {devices:"Thiết bị",sensors:"Cảm biến",ai:"Dịch vụ AI",health:"Tình trạng hệ thống",metrics:"Tài nguyên",services:"Dịch vụ nền",capacity:"Lưu trữ",alerts:"Cảnh báo",logs:"Nhật ký",backups:"Sao lưu",backupSchedule:"Lịch sao lưu",deployments:"Triển khai",versions:"Phiên bản",security:"Bảo mật"};
 const tones = { green:"bg-[#e4f7ed] text-[#176b47]", gray:"bg-[#edf1f4] text-[#506579]", red:"bg-[#fdeceb] text-[#b83b35]", amber:"bg-[#fff4dc] text-[#94600c]", blue:"bg-[#e7f3fa] text-[#216d9d]" };
 const list = (value) => Array.isArray(value) ? value : [];
 const lower = (value) => String(value || "").toLowerCase();
@@ -94,7 +93,7 @@ export default function SystemOverview() {
   },[]);
   const refreshSeconds=Math.max(10,Math.min(3600,Number(settings.refreshInterval)||30));
   useEffect(()=>{mounted.current=true;load();const timer=window.setInterval(load,refreshSeconds*1000);return()=>{mounted.current=false;window.clearInterval(timer);};},[load,refreshSeconds]);
-  const devices=list(data.devices), sensors=list(data.sensors), ai=list(data.ai), schedules=list(data.schedules);
+  const devices=list(data.devices), sensors=list(data.sensors), ai=list(data.ai);
   const cameras=devices.filter(d=>deviceKind(d)==="camera"), controllers=devices.filter(d=>deviceKind(d)==="controller");
   const counts={online:0,offline:0,error:0,maintenance:0,unknown:0,disabled:0};
   devices.forEach(d=>counts[status(d.status)]++);sensors.forEach(s=>counts[sensorStatus(s)]++);
@@ -116,10 +115,6 @@ export default function SystemOverview() {
   const version=list(data.versions).find(v=>v.component==="Backend API");
   const onlineAi=ai.filter(s=>lower(s.runtimeStatus)==="running").length;
   const verifiedAi=ai.filter(s=>["running","stopped","error","offline"].includes(lower(s.runtimeStatus))).length;
-  const scheduleEnabled=schedules.filter(s=>s.mode&&lower(s.mode)!=="disabled").length;
-  const scheduleTimed=schedules.filter(s=>lower(s.mode)==="scheduled").length;
-  const runtimeRecording=schedules.filter(s=>lower(s.runtimeStatus)==="recording").length;
-  const unverifiedRecording=schedules.some(s=>lower(s.mode)!=="disabled"&&["","notintegrated","unknown"].includes(lower(s.runtimeStatus)));
   const health=data.health;
   const core=list(data.services);
   const healthText=health?.databaseConnected===false||core.some(s=>/error|critical|failed/i.test(s.status||""))?"Lỗi hệ thống":health?.status||"Chưa có dữ liệu";
@@ -128,7 +123,7 @@ export default function SystemOverview() {
     <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-semibold text-[#187f75]">Giám sát hạ tầng CrabSense</p><p className="mt-1 text-xs text-[#64818b]">Cập nhật: {updated?updated.toLocaleString():missing} · Tự làm mới {refreshSeconds}s</p></div><button type="button" onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-[#cce5dc] bg-white px-4 py-2 text-sm font-semibold text-[#187f75] hover:bg-[#e8f6ee] disabled:opacity-60"><RefreshCw size={16} className={loading?"animate-spin motion-reduce:animate-none":""}/>{loading?"Đang tải...":"Làm mới"}</button></div>
     {failures.length>0&&<div role="alert" className="rounded-xl border border-[#f1dca7] bg-[#fff7e4] p-3 text-xs leading-relaxed text-[#855b14]">Không tải được: {failures.map(k=>labels[k]).join(", ")}. Dữ liệu chưa có hiển thị dấu —. Bạn có thể thử làm mới.</div>}
     <section aria-label="Thống kê thiết bị" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <Kpi label="Camera" value={value("devices",cameras.length)} hint={Array.isArray(data.devices)?cameras.filter(d=>status(d.status)==="online").length+" online":"Chưa có dữ liệu"} icon={Cctv} to="/system/devices/cameras" tone="green"/>
+      <Kpi label="Khung ray" value={value("devices",cameras.length)} hint={Array.isArray(data.devices)?"Cam trên thanh ray, chụp từng hộp":"Chưa có dữ liệu"} icon={Cctv} to="/system/rails" tone="green"/>
       <Kpi label="Cảm biến" value={value("sensors",sensors.length)} hint={Array.isArray(data.sensors)?sensors.filter(s=>sensorStatus(s)==="online").length+" online":"Chưa có dữ liệu"} icon={Wifi} to="/system/devices/sensors" tone="blue"/>
       <Kpi label="Controller" value={value("devices",controllers.length)} hint={Array.isArray(data.devices)?controllers.filter(d=>status(d.status)==="online").length+" online":"Chưa có dữ liệu"} icon={Cpu} to="/system/devices/controllers" tone="green"/>
       <Kpi label="Dịch vụ AI" value={value("ai",ai.length)} hint={Array.isArray(data.ai)?ai.length===0?"Chưa đăng ký":verifiedAi===ai.length?onlineAi+" đang chạy":verifiedAi+" / "+ai.length+" đã xác minh runtime":"Chưa có dữ liệu"} icon={Brain} to="/system/ai" tone="blue"/>
@@ -145,7 +140,7 @@ export default function SystemOverview() {
     </div>
     <div className="grid gap-4 lg:grid-cols-3">
       <Panel title="Lưu trữ ổ đĩa API" icon={Database} to="/system/storage"><div className="flex flex-wrap items-center gap-4"><div className="relative grid h-[104px] w-[104px] shrink-0 place-items-center rounded-full" style={{background:`conic-gradient(#20a68d ${storagePct??0}%, #e3ebee 0)`}}><div className="grid h-[78px] w-[78px] place-items-center rounded-full bg-white text-center"><div><strong className="block text-lg">{storagePct==null?missing:storagePct+"%"}</strong><span className="text-[10px] text-[#64818b]">đã sử dụng</span></div></div></div><div className="min-w-0 flex-1 text-xs"><p className="text-[#64818b]">Đã sử dụng</p><strong>{bytes(used)}</strong><p className="mt-2 text-[#64818b]">Còn trống</p><strong>{bytes(remaining)}</strong><p className="mt-2 text-[#64818b]">Tổng: {bytes(capacity)}</p></div></div></Panel>
-      <Panel title="Ghi hình" icon={Cctv} to="/system/cameras"><Row label="Camera đã bật chế độ ghi" value={value("schedules",scheduleEnabled)}/><Row label="Camera ghi theo lịch" value={value("schedules",scheduleTimed)}/><Row label="Camera đang ghi thực tế" value={!Array.isArray(data.schedules)||unverifiedRecording?"Chưa xác minh":runtimeRecording}/><p className="mt-2 text-xs text-[#64818b]">Trạng thái thực tế cần worker ghi hình báo cáo.</p></Panel>
+      <Panel title="Khung ray" icon={MoveHorizontal} to="/system/rails"><p className="text-sm">Theo dõi hộp bằng ảnh khung ray. AI nhận diện cua đã lột trên ảnh đó. Cam hộp không ghi video.</p></Panel>
       <Panel title="Khu nuôi" icon={MapPin} to="/system/devices"><Row label="Khu đã gán thiết bị" value={complete?areas.length:missing}/><div className="mt-2 flex flex-wrap gap-2">{areas.slice(0,5).map(([id,a])=><span key={id} className="rounded-lg bg-[#e8f5ef] px-2 py-1 text-xs text-[#187f75]">{a}</span>)}</div><p className="mt-2 text-xs text-[#64818b]">Đếm theo ID khu của thiết bị, không phải tổng số khu toàn hệ thống.</p></Panel>
     </div>
     <div className="grid gap-4 xl:grid-cols-2">
