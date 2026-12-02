@@ -1,14 +1,14 @@
 // 2026-11-30 00:24 (+07): M01 danh sách khung ray của Quản trị hệ thống.
 // 2026-12-01 10:27 (+07): bộ mạch gõ bằng mã; báo khi đăng ký xong mà chưa nối được AI.
 // 2026-11-30 23:52 (+07): chỉ còn thêm, nối thiết bị, cho trại dùng hoặc khóa, gỡ. Việc của trại nằm ở trang quản trị viên trại.
-// 2026-12-01 13:45 (+07): chỉ còn xem danh sách và cho trại dùng hoặc khóa; thêm, đổi controller, gỡ khung do quản trị viên trại làm.
 import { useCallback, useMemo, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import { DataTable, KpiGrid, Panel, SystemPage, SystemState } from "../../components/system/SystemChrome";
 import railService from "../../services/railService";
 import useRailData, { useRailAction } from "../../components/rails/useRailData";
 import { ActionMessage, ConfirmModal, Field, Pill } from "../../components/rails/RailUi";
 import { formatWhen } from "../../components/rails/railModel";
+import RailForm from "./rails/RailForm";
 
 const FILTERS = [
   ["", "Tất cả", () => true],
@@ -18,12 +18,16 @@ const FILTERS = [
 ];
 
 export default function RailList() {
-  const load = useCallback(async signal => ({ rails: await railService.platformList(signal) }), []);
+  const load = useCallback(async signal => {
+    const [rails, areas] = await Promise.all([railService.platformList(signal), railService.systemAreas(signal)]);
+    return { rails, areas };
+  }, []);
   const { data, loading, error, reload } = useRailData(load, 10000);
   const action = useRailAction(reload);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
   const [dialog, setDialog] = useState(null);
+  const [warning, setWarning] = useState("");
 
   const rails = useMemo(() => data?.rails || [], [data]);
   const rows = useMemo(() => {
@@ -32,14 +36,14 @@ export default function RailList() {
     return rails.filter(rail => match(rail) &&
       (!text || (rail.code + " " + rail.farmingAreaName + " " + rail.controllerCode).toLocaleLowerCase("vi").includes(text)));
   }, [rails, search, filter]);
-  const open = rail => { action.clear(); setDialog(rail); };
+  const open = (kind, rail) => { action.clear(); setWarning(""); setDialog({ kind, rail }); };
   const close = () => setDialog(null);
   const confirm = async (task, notice) => { if (await action.run(task, notice)) close(); };
 
   const columns = [
     { key: "code", label: "Mã khung", render: rail => <strong>{rail.code}</strong> },
     { key: "area", label: "Khu", render: rail => rail.farmingAreaName || "—" },
-    { key: "device", label: "Controller", render: rail => rail.controllerCode || "—" },
+    { key: "device", label: "Bộ mạch", render: rail => rail.controllerCode || "—" },
     { key: "kiosk", label: "Kiosk", render: rail => (rail.kioskId ? "Đã ghép" : <Pill tone="warn">Chưa ghép</Pill>) },
     { key: "online", label: "Kết nối", render: rail => (
       <span className="rail-actions">
@@ -50,18 +54,23 @@ export default function RailList() {
     { key: "enabled", label: "Trại dùng", render: rail => <Pill tone={rail.enabled ? "ok" : "bad"}>{rail.enabled ? "Đang cho dùng" : "Đang khóa"}</Pill> },
     { key: "actions", label: "Thao tác", render: rail => (
       <span className="rail-actions">
+        <button type="button" className="rail-button" aria-label={"Sửa khung " + rail.code} onClick={() => open("edit", rail)}>Sửa</button>
         <button type="button" className="rail-button" aria-label={(rail.enabled ? "Khóa khung " : "Cho dùng khung ") + rail.code}
-          onClick={() => open(rail)}>{rail.enabled ? "Khóa" : "Cho dùng"}</button>
+          onClick={() => open("toggle", rail)}>{rail.enabled ? "Khóa" : "Cho dùng"}</button>
+        <button type="button" className="rail-button rail-button-danger" aria-label={"Gỡ khung " + rail.code} onClick={() => open("delete", rail)}>Gỡ</button>
       </span>
     ) },
   ];
-  const target = dialog;
+  const target = dialog?.rail;
 
   return (
     <SystemPage
       title="Khung ray camera"
-      description="Cho trại dùng khung hoặc tạm khóa. Quản trị viên trại tự thêm khung, chọn controller, thiết lập và vận hành."
-      actions={<button type="button" className="rail-button" onClick={reload}><RefreshCw size={16} aria-hidden="true" />Làm mới</button>}
+      description="Thêm khung vào trại bằng mã bộ mạch, ghép Kiosk, cho trại dùng hoặc tạm khóa. Trại tự thiết lập và vận hành khung."
+      actions={<>
+        <button type="button" className="rail-button" onClick={reload}><RefreshCw size={16} aria-hidden="true" />Làm mới</button>
+        <button type="button" className="rail-button rail-button-primary" onClick={() => open("add")} disabled={!data}><Plus size={16} aria-hidden="true" />Đăng ký khung</button>
+      </>}
     >
       <SystemState loading={loading} error={data ? "" : error} onRetry={reload}>
         <div className="rail-stack">
@@ -83,12 +92,16 @@ export default function RailList() {
                 </Field>
               </div>
               <ActionMessage error={dialog ? "" : action.error} notice={action.notice} />
-              <DataTable columns={columns} rows={rows} empty={rails.length ? "Không có khung phù hợp." : "Chưa có khung ray. Quản trị viên trại thêm khung ở trang Khung ray camera."} />
+              {warning && <p role="alert" className="rail-warning">{warning}</p>}
+              <DataTable columns={columns} rows={rows} empty={rails.length ? "Không có khung phù hợp." : "Chưa có khung ray. Bấm Đăng ký khung để thêm."} />
             </div>
           </Panel>
         </div>
       </SystemState>
-      {target && (
+      {(dialog?.kind === "add" || dialog?.kind === "edit") && data && (
+        <RailForm rail={target} rails={rails} areas={data.areas} onClose={close} onSaved={message => { close(); setWarning(message || ""); reload(); }} />
+      )}
+      {dialog?.kind === "toggle" && (
         <ConfirmModal title={(target.enabled ? "Khóa khung ray " : "Cho dùng khung ray ") + target.code + "?"}
           confirmLabel={target.enabled ? "Khóa khung" : "Cho dùng"} danger={target.enabled} busy={action.busy} error={action.error} onClose={close}
           onConfirm={() => confirm(() => railService.setEnabled(target.id, !target.enabled),
@@ -96,6 +109,12 @@ export default function RailList() {
           {target.enabled
             ? "Việc đang chạy và yêu cầu chụp đang chờ bị hủy. Trại không điều khiển, không chụp được cho tới khi bạn cho dùng lại. Lịch sử vẫn giữ. Cần dừng động cơ ngay thì vẫn phải ngắt nguồn."
             : "Trại thiết lập và vận hành được khung này trở lại."}
+        </ConfirmModal>
+      )}
+      {dialog?.kind === "delete" && (
+        <ConfirmModal title={"Gỡ khung ray " + target.code + "?"} confirmLabel="Gỡ khung" danger busy={action.busy} error={action.error} onClose={close}
+          onConfirm={() => confirm(() => railService.remove(target.id), "Đã gỡ khung " + target.code + ".")}>
+          Chỉ gỡ được khung chưa có lịch sử chụp và đang không chạy việc. Các ô, lịch của khung sẽ bị xóa theo. Khung đã có lịch sử thì dùng nút Khóa.
         </ConfirmModal>
       )}
     </SystemPage>
