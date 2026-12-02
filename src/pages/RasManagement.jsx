@@ -8,13 +8,15 @@ import {
   ArrowUp,
   ArrowDown,
   Cable,
+  Unplug,
+  Save,
+  X,
+  Power,
+  AlertTriangle,
 } from "lucide-react";
 
 import rasService from "../services/rasService";
-import systemAdminService from "../services/systemAdminService";
 import useSelectedArea from "../hooks/useSelectedArea";
-// 2026-12-01 14:22 (+07): cài relay chuyển sang hộp thoại chọn controller, đầu ra và cảm biến.
-import RelaySetup from "../components/ras/RelaySetup";
 
 const panel =
   "rounded-xl border border-[#24382A] bg-[#0D1510] p-5";
@@ -33,6 +35,13 @@ const primaryButton =
   "inline-flex items-center justify-center gap-2 rounded-lg " +
   "bg-[#77FF00] px-4 py-2 text-sm font-semibold text-[#050806] " +
   "hover:bg-[#63E600] disabled:cursor-not-allowed disabled:opacity-40";
+
+const emptyRelay = {
+  relayDeviceId: "",
+  relayDeviceCode: "",
+  relayChannel: "",
+  paramDefaultsJson: "",
+};
 
 const emptyNode = {
   nodeCode: "",
@@ -62,8 +71,8 @@ const RAS_COMPONENT_TYPES = [
   ["HEATER", "Máy sưởi"],
 ];
 
-// 2026-12-01 14:22 (+07): nhãn trạng thái nghiệm thu đầu ra.
-const COMMISSION_TEXT = { Verified: "đạt", Pending: "chờ kiểm tra", Disabled: "đã khóa" };
+const GUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function nodeName(node) {
   return node?.name || node?.displayLabel || node?.code || "Unknown node";
@@ -91,7 +100,7 @@ export default function RasManagement() {
   const [flowForm, setFlowForm] = useState({ ...emptyFlow });
 
   const [editingRelayNode, setEditingRelayNode] = useState(null);
-  const [controllerCodes, setControllerCodes] = useState({});
+  const [relayForm, setRelayForm] = useState({ ...emptyRelay });
 
   // Prevent an old request from overwriting a newer area's diagram.
   const requestIdRef = useRef(0);
@@ -101,21 +110,6 @@ export default function RasManagement() {
   useEffect(() => {
     setAreaId(selectedAreaId || "");
   }, [selectedAreaId]);
-
-  // Tên controller để hiển thị thay cho mã định danh dài.
-  useEffect(() => {
-    setControllerCodes({});
-    if (!areaId) return undefined;
-    const abort = new AbortController();
-    systemAdminService
-      .getEdgeControllers(areaId, abort.signal)
-      .then((rows) => {
-        if (!abort.signal.aborted)
-          setControllerCodes(Object.fromEntries(rows.map((row) => [row.id, row.deviceCode])));
-      })
-      .catch(() => {});
-    return () => abort.abort();
-  }, [areaId]);
 
   const load = useCallback(async () => {
     const requestedAreaId = areaId;
@@ -316,6 +310,131 @@ export default function RasManagement() {
   };
 
   // --------------------------------------
+  // RELAY ASSIGNMENT
+  // --------------------------------------
+
+  const openRelayEditor = (node) => {
+    setEditingRelayNode(node);
+
+    setRelayForm({
+      relayDeviceId: node.relayDeviceId || "",
+      relayDeviceCode: "",
+      relayChannel: node.relayChannel || "",
+      paramDefaultsJson: node.paramDefaultsJson || "",
+    });
+
+    setError("");
+    setNotice("");
+  };
+
+  const changeRelay = (name, value) => {
+    setRelayForm((current) => ({
+      ...current,
+      [name]: value,
+    }));
+  };
+
+  const saveRelayAssignment = async (event) => {
+    event.preventDefault();
+
+    if (!editingRelayNode || busy || loading) return;
+
+    const relayDeviceId = relayForm.relayDeviceId.trim();
+    const relayDeviceCode = relayForm.relayDeviceCode.trim();
+    const relayChannel = relayForm.relayChannel.trim();
+    const paramDefaultsJson = relayForm.paramDefaultsJson.trim();
+
+    if (!relayDeviceId && !relayDeviceCode) {
+      setError("Vui lòng nhập Controller Device ID hoặc Device Code.");
+      return;
+    }
+
+    if (relayDeviceId && !GUID_REGEX.test(relayDeviceId)) {
+      setError("Controller Device ID phải là GUID hợp lệ.");
+      return;
+    }
+
+    if (!/^[1-9]\d*$/.test(relayChannel)) {
+      setError("SSR Relay Channel phải là số nguyên dương.");
+      return;
+    }
+
+    if (paramDefaultsJson) {
+      try {
+        const parsed = JSON.parse(paramDefaultsJson);
+
+        if (
+          parsed === null ||
+          Array.isArray(parsed) ||
+          typeof parsed !== "object"
+        ) {
+          throw new Error("Expected JSON object");
+        }
+      } catch {
+        setError("Param Defaults JSON phải là JSON object hợp lệ.");
+        return;
+      }
+    }
+
+    const confirmed = window.confirm(
+      `Cập nhật Relay Assignment cho "${nodeName(editingRelayNode)}"?\n\n` +
+      "Backend sẽ cập nhật cấu hình và đặt lại trạng thái IsOn. " +
+      "Điều này không xác nhận trạng thái phần cứng thực tế."
+    );
+
+    if (!confirmed) return;
+
+    const nodeId = editingRelayNode.id;
+
+    const payload = {
+      relayDeviceId: relayDeviceId || null,
+      relayDeviceCode: relayDeviceId
+        ? null
+        : relayDeviceCode || null,
+      relayChannel,
+      paramDefaultsJson: paramDefaultsJson || null,
+    };
+
+    const success = await execute(
+      (id) => rasService.updateRelay(id, nodeId, payload),
+      "Đã cập nhật Relay Assignment trên Backend."
+    );
+
+    if (success) {
+      setEditingRelayNode(null);
+      setRelayForm({ ...emptyRelay });
+    }
+  };
+
+  const removeRelayAssignment = async (node) => {
+    if (busy || loading) return;
+
+    const confirmed = window.confirm(
+      `Bỏ gán relay của "${nodeName(node)}"?\n\n` +
+      "Cấu hình sẽ bị hủy trên Backend. " +
+      "Thiết bị vật lý không nhất thiết đã tắt."
+    );
+
+    if (!confirmed) return;
+
+    const success = await execute(
+      (id) =>
+        rasService.updateRelay(id, node.id, {
+          relayDeviceId: null,
+          relayDeviceCode: null,
+          relayChannel: null,
+          paramDefaultsJson: null,
+        }),
+      "Đã bỏ gán relay trên Backend."
+    );
+
+    if (success) {
+      setEditingRelayNode(null);
+      setRelayForm({ ...emptyRelay });
+    }
+  };
+
+  // --------------------------------------
   // NODE REORDER
   // --------------------------------------
 
@@ -349,6 +468,27 @@ export default function RasManagement() {
     await execute(
       (id) => rasService.reorder(id, nodeIds),
       "Đã cập nhật thứ tự hiển thị node."
+    );
+  };
+
+  // --------------------------------------
+  // SEND CONTROL COMMAND
+  // --------------------------------------
+
+  const sendCommand = async (node, command) => {
+    if (busy || loading || !node.hasRelay) return;
+
+    const confirmed = window.confirm(
+      `Gửi lệnh ${command.toUpperCase()} đến "${nodeName(node)}"?\n\n` +
+      "Lệnh này có thể điều khiển thiết bị vật lý. " +
+      "Chỉ tiếp tục khi hệ thống đã được kiểm tra an toàn."
+    );
+
+    if (!confirmed) return;
+
+    await execute(
+      (id) => rasService.command(id, node.id, command),
+      "Backend đã tiếp nhận lệnh. Kiểm tra trạng thái thiết bị thực tế."
     );
   };
 
@@ -525,22 +665,29 @@ export default function RasManagement() {
                       <div className="space-y-1 text-xs text-[#91A394]">
                         <p>
                           Controller:{" "}
-                          {node.relayDeviceId ? controllerCodes[node.relayDeviceId] || "đã gán" : "—"}
+                          {displayValue(node.relayDeviceId)}
                         </p>
                         <p>
-                          Đầu ra relay: {displayValue(node.relayChannel)}
-                          {node.portCode ? " · " + node.portCode : ""}
-                          {node.portPresent === false && node.hasRelay ? " · controller không còn báo cổng này" : ""}
+                          Channel:{" "}
+                          {displayValue(node.relayChannel)}
                         </p>
                         <p>
-                          Nghiệm thu: {COMMISSION_TEXT[node.commissioningStatus] || displayValue(node.commissioningStatus)}
+                          Assignment:{" "}
+                          {node.hasRelay ? "Assigned" : "Not assigned"}
+                        </p>
+                        <p>Port: {displayValue(node.portCode)} · {node.portPresent === true ? "Hiện diện" : node.portPresent === false ? "Không có port hiện hành" : "Chưa có dữ liệu"}</p>
+                        <p>Commissioning: {displayValue(node.commissioningStatus)}</p>
+                        <p>
+                          Mode:{" "}
+                          {displayValue(node.controlMode)}
                         </p>
                         <p>
-                          Chế độ: {displayValue(node.controlMode)}
-                        </p>
-                        <p>
-                          Trạng thái báo về:{" "}
-                          {node.isOn == null ? "chưa rõ" : node.isOn ? "đang bật" : "đang tắt"}
+                          Reported IsOn:{" "}
+                          {node.isOn == null
+                            ? "Unknown"
+                            : node.isOn
+                              ? "ON"
+                              : "OFF"}
                         </p>
                       </div>
 
@@ -548,27 +695,65 @@ export default function RasManagement() {
                         <button
                           type="button"
                           className={button}
-                          disabled={busy || loading}
-                          onClick={() => setEditingRelayNode(node)}
+                          disabled={busy}
+                          onClick={() => openRelayEditor(node)}
                         >
                           <Cable size={15} />
-                          {node.relayDeviceId ? "Sửa relay / nghiệm thu" : "Cài relay"}
+                          Configure
                         </button>
-                      </div>
 
-                      {node.relayDeviceId && (
-                        <p className="mt-2 text-xs text-[#91A394]">
-                          Bật, tắt hoặc chạy tự động do Quản lý hoặc Nhân viên thực hiện.
-                        </p>
-                      )}
+                        {node.hasRelay && (
+                          <button
+                            type="button"
+                            className={`${button} text-red-400`}
+                            disabled={busy}
+                            onClick={() =>
+                              removeRelayAssignment(node)
+                            }
+                          >
+                            <Unplug size={15} />
+                            Unassign
+                          </button>
+                        )}
+                      </div>
                     </div>
+
+                    {/* DEVICE COMMANDS */}
+                    {node.hasRelay && (
+                      <div className="mt-4 border-t border-[#24382A] pt-4">
+                        <h4 className="mb-3 flex items-center gap-2 text-sm font-medium">
+                          <Power size={15} />
+                          Device Control
+                        </h4>
+
+                        <div className="flex flex-wrap gap-2">
+                          {["on", "off", "auto"].map((command) => (
+                            <button
+                              key={command}
+                              type="button"
+                              className={button}
+                              disabled={busy || diagram?.hardwareControlDisabled !== false || node.portPresent !== true || (command !== "off" && node.commissioningStatus !== "Verified")}
+                              onClick={() =>
+                                sendCommand(node, command)
+                              }
+                            >
+                              {command.toUpperCase()}
+                            </button>
+                          ))}
+                        </div>
+
+                        <p className="mt-2 text-xs text-amber-300">
+                          {diagram?.hardwareControlDisabled !== false ? "Điều khiển phần cứng đang khóa. Chỉ xem trạng thái." : "Lệnh có thể tác động đến phần cứng thật. ON/AUTO yêu cầu port hiện diện và đã nghiệm thu."}
+                        </p>
+                      </div>
+                    )}
 
                     <div className="mt-4 border-t border-[#24382A] pt-4">
                       <button
                         type="button"
                         className="inline-flex items-center gap-2 text-xs text-red-400 disabled:opacity-40"
                         disabled={busy || node.hasRelay}
-                        title={!node.hasRelay ? undefined : node.relayDeviceId ? "Bỏ gán relay trước khi xóa." : "Mở Cài relay và bấm Không dùng relay trước khi xóa."}
+                        title={node.hasRelay ? "Yêu cầu System Admin gỡ liên kết relay an toàn trước khi xóa." : undefined}
                         onClick={() => deleteNode(node)}
                       >
                         <Trash2 size={14} />
@@ -580,6 +765,142 @@ export default function RasManagement() {
               </div>
             )}
           </section>
+
+          {/* RELAY EDITOR */}
+          {editingRelayNode && (
+            <section className={`${panel} space-y-5`}>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="flex items-center gap-2 text-lg font-semibold text-[#77FF00]">
+                    <Cable size={20} />
+                    Relay Assignment
+                  </h2>
+
+                  <p className="mt-1 text-sm text-[#91A394]">
+                    {nodeName(editingRelayNode)}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  className={button}
+                  disabled={busy}
+                  onClick={() => setEditingRelayNode(null)}
+                >
+                  <X size={17} />
+                </button>
+              </div>
+
+              <form
+                onSubmit={saveRelayAssignment}
+                className="space-y-4"
+              >
+                <div className="grid gap-4 md:grid-cols-2">
+                  <label className="block space-y-2 text-sm">
+                    <span>Controller Device ID (GUID)</span>
+                    <input
+                      className={field}
+                      value={relayForm.relayDeviceId}
+                      placeholder="Device GUID"
+                      onChange={(event) =>
+                        changeRelay(
+                          "relayDeviceId",
+                          event.target.value
+                        )
+                      }
+                    />
+                  </label>
+
+                  <label className="block space-y-2 text-sm">
+                    <span>Controller Device Code</span>
+                    <input
+                      className={field}
+                      value={relayForm.relayDeviceCode}
+                      placeholder="Device Code from Backend"
+                      disabled={Boolean(
+                        relayForm.relayDeviceId.trim()
+                      )}
+                      onChange={(event) =>
+                        changeRelay(
+                          "relayDeviceCode",
+                          event.target.value
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+
+                <p className="text-xs text-[#91A394]">
+                  Nhập Device ID hoặc Device Code.
+                  Backend ưu tiên Device ID nếu có.
+                </p>
+
+                <label className="block space-y-2 text-sm">
+                  <span>SSR Relay Channel</span>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    required
+                    className={field}
+                    value={relayForm.relayChannel}
+                    onChange={(event) =>
+                      changeRelay(
+                        "relayChannel",
+                        event.target.value
+                      )
+                    }
+                  />
+                </label>
+
+                <label className="block space-y-2 text-sm">
+                  <span>Param Defaults JSON (Optional)</span>
+
+                  <textarea
+                    rows={5}
+                    className={`${field} font-mono`}
+                    value={relayForm.paramDefaultsJson}
+                    placeholder="JSON object from backend configuration"
+                    onChange={(event) =>
+                      changeRelay(
+                        "paramDefaultsJson",
+                        event.target.value
+                      )
+                    }
+                  />
+                </label>
+
+                <div className="flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs text-amber-200">
+                  <AlertTriangle size={17} className="shrink-0" />
+                  <span>
+                    Cập nhật relay có thể thay đổi trạng thái
+                    lưu trong Backend. Không được xem đây là
+                    xác nhận thiết bị vật lý đã bật hoặc tắt.
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="submit"
+                    className={primaryButton}
+                    disabled={busy}
+                  >
+                    <Save size={16} />
+                    Save Assignment
+                  </button>
+
+                  <button
+                    type="button"
+                    className={button}
+                    disabled={busy}
+                    onClick={() => setEditingRelayNode(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
 
           {/* NODE REORDER */}
           <section className={panel}>
@@ -862,17 +1183,6 @@ export default function RasManagement() {
             </form>
           </div>
         </>
-      )}
-
-      {editingRelayNode && (
-        <RelaySetup
-          key={editingRelayNode.id}
-          areaId={areaId}
-          node={nodes.find((item) => item.id === editingRelayNode.id) || editingRelayNode}
-          name={nodeName(editingRelayNode)}
-          onClose={() => setEditingRelayNode(null)}
-          onChanged={load}
-        />
       )}
     </main>
   );

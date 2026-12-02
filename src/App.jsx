@@ -30,8 +30,6 @@ import FarmUsersPage from "./pages/FarmUsersPage";
 import EnvironmentalThresholds from "./pages/EnvironmentalThresholds";
 import AlertManagement from "./pages/AlertManagement";
 import RasManagement from "./pages/RasManagement";
-// 2026-12-01 14:22 (+07): trang Kiosk và controller của quản trị viên trại.
-import FarmKiosks from "./pages/FarmKiosks";
 import WaterBenchWorkspace from "./pages/WaterBenchWorkspace";
 import OperationalReports from "./pages/OperationalReports";
 import {
@@ -86,7 +84,6 @@ function App() {
           <Route path="/rail-setup" element={<ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}><RailSetup /></ProtectedRoute>} />
 
           <Route path="/farm-management" element={<FarmManagement />} />
-          <Route path="/kiosks" element={<ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}><FarmKiosks /></ProtectedRoute>} />
 
           <Route path="/settings" element={<Settings />} />
 
