@@ -52,7 +52,9 @@ export function guideSteps(kiosks = [], controllers = [], kind = "rail") {
 }
 
 // 2026-12-02 22:10 (+07): script PowerShell dán một lần: lấy code, đăng ký và chạy Kiosk, quét cổng COM để nối mạch, rồi kiểm tra.
-export const DEFAULT_KIOSK_DIR = "E:\\RAS_IOT_BE\\CrabSense_Repos\\CrabSenseKiosk";
+// 2026-12-02 23:10 (+07): thư mục Kiosk mỗi máy một khác nên mặc định để trống: lệnh tự tìm, không thấy thì tự tải từ GitHub.
+export const DEFAULT_KIOSK_DIR = "";
+export const KIOSK_REPO = "https://github.com/CrabSense/crabsensekiosk.git";
 
 /** Chuỗi trong dấu nháy đơn của PowerShell: nháy đơn nhân đôi, bỏ xuống dòng. */
 export const psQuote = value => "'" + String(value ?? "").replace(/[\r\n]+/g, " ").replace(/'/g, "''") + "'";
@@ -148,7 +150,7 @@ export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "
   const ssid = isWifiName(wifiName) && isWifiPassword(wifiPassword) ? String(wifiName) : "";
   const wpass = ssid ? String(wifiPassword) : "";
   const be = String(backendUrl || "").trim().replace(/\/+$/, "");
-  const dir = String(kioskDir || "").trim() || DEFAULT_KIOSK_DIR;
+  const dir = String(kioskDir || "").trim();
   const pass = isProvisionCode(code) ? String(code).trim() : "";
   return [
     "# CrabSense: cài đặt Kiosk và nối controller khung ray (dán vào PowerShell, bấm Enter)",
@@ -159,7 +161,19 @@ export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "
     "$ssid = " + psQuote(ssid),
     "$wpass = " + psQuote(masked && wpass ? MASK : wpass),
     "function Say($mark, $text) { Write-Host ('[{0}] {1}' -f $mark, $text) }",
-    "if (-not (Test-Path (Join-Path $dir 'setup-kiosk.ps1'))) { Say 'LOI' ('Không thấy CrabSenseKiosk ở ' + $dir + '. Sửa đường dẫn trên web rồi sao chép lại.'); return }",
+    "$repo = " + psQuote(KIOSK_REPO),
+    "# 0. Tìm thư mục Kiosk trên máy này; không thấy thì tải từ GitHub",
+    "foreach ($tool in 'git', 'dotnet') { if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { Say 'LOI' ('Máy này chưa cài ' + $tool + '. Cài git và .NET SDK 8 rồi chạy lại.'); return } }",
+    "$home2 = Join-Path $HOME 'CrabSense\\CrabSenseKiosk'",
+    "$kioskAt = @($dir, (Get-Location).Path, $home2) | Where-Object { $_ -and (Test-Path (Join-Path $_ 'setup-kiosk.ps1')) } | Select-Object -First 1",
+    "if ($kioskAt) { $dir = $kioskAt; Say 'OK' ('Thư mục Kiosk: ' + $dir) }",
+    "else {",
+    "  $target = if ($dir) { $dir } else { $home2 }",
+    "  Say 'OK' ('Chưa có Kiosk trên máy này, tải về ' + $target)",
+    "  git clone $repo $target 2>&1 | Out-Null",
+    "  if (-not (Test-Path (Join-Path $target 'setup-kiosk.ps1'))) { Say 'LOI' 'Không tải được Kiosk. Kho có thể là kho riêng: đăng nhập GitHub (git credential) rồi chạy lại.'; return }",
+    "  $dir = $target",
+    "}",
     "Set-Location $dir",
     "# 1. Lấy code mới của Kiosk",
     "git fetch origin 2>&1 | Out-Null",

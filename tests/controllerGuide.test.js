@@ -128,3 +128,12 @@ test("non-RailCam controllers complete the steps of the device and sensor kinds"
   assert.equal(done(guideSteps(kiosks, controllers, "device")).serial, true);
   assert.equal(done(guideSteps(kiosks, controllers, "rail")).serial, false);
 });
+
+test("the script finds the Kiosk folder or clones it instead of assuming a path", () => {
+  const empty = setupScript({ backendUrl: "http://x" });
+  assert.match(empty, /\$dir = ''/);
+  assert.match(empty, /git clone \$repo \$target/);
+  assert.match(empty, /Get-Command \$tool/);
+  assert.doesNotMatch(empty, /E:\\RAS_IOT_BE/);
+  assert.match(setupScript({ backendUrl: "http://x", kioskDir: "D:\\Kho Kiosk" }), /\$dir = 'D:\\Kho Kiosk'/);
+});

@@ -106,7 +106,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
   };
   const auto = (
     <Panel title="Cài đặt tự động Kiosk và controller khung ray">
-      <p className="text-sm text-[#526f79]">Sao chép một lệnh, dán vào PowerShell trên máy chạy Kiosk (máy đang cắm cáp USB vào mạch). Lệnh tự lấy code mới, đăng ký Kiosk, chạy Kiosk, quét cổng COM để nối mạch và kiểm tra từng bước.</p>
+      <p className="text-sm text-[#526f79]">Sao chép một lệnh, dán vào PowerShell trên máy chạy Kiosk (máy tính của bạn, không phải máy chủ VPS; với khung ray thì cắm cáp USB vào mạch). Lệnh tự lấy code mới, đăng ký Kiosk, chạy Kiosk, quét cổng COM để nối mạch và kiểm tra từng bước.</p>
       <div className="mt-3 grid gap-3 md:grid-cols-3">
         <label className="text-sm">Loại controller
           <select className={field + " mt-1 w-full"} value={kind} onChange={event => setKind(event.target.value)}>
@@ -126,8 +126,8 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
         <label className="text-sm">Địa chỉ máy chủ
           <input className={field + " mt-1 w-full"} value={backend} onChange={event => setBackend(event.target.value)} placeholder="http://103.69.96.143:5080" />
         </label>
-        <label className="text-sm">Thư mục CrabSenseKiosk trên máy
-          <input className={field + " mt-1 w-full"} value={dir} onChange={event => setDir(event.target.value)} />
+        <label className="text-sm">Thư mục CrabSenseKiosk trên máy chạy Kiosk (để trống: tự tìm hoặc tải về)
+          <input className={field + " mt-1 w-full"} value={dir} placeholder="Để trống" onChange={event => setDir(event.target.value)} />
         </label>
         </div>
       </details>
