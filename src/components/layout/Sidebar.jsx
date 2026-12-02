@@ -1,9 +1,10 @@
+// 2026-12-03 00:50 (+07): icon menu: Quản lý trang trại = Warehouse, Khung ray = MoveHorizontal (cùng icon với System Admin).
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import PropTypes from "prop-types";
 import { SYSTEM_ADMIN_GROUPS } from "./systemAdminNav";
 import {
   BarChart3,
-  Boxes,
+  Warehouse,
   Gauge,
   MonitorDot,
   Settings,
@@ -18,7 +19,7 @@ import {
   SlidersHorizontal,
   ClipboardList,
   FlaskConical,
-  Grid3x3,
+  MoveHorizontal,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -48,14 +49,14 @@ const MAIN_NAV_ITEMS = [
   {
     to: "/farm-management",
     labelKey: "nav.farmManagement",
-    icon: Boxes,
+    icon: Warehouse,
   },
   // 2026-11-30 00:25 (+07): Quản trị viên trại xếp hộp vào ô khung ray.
   // 2026-11-30 23:52 (+07): cũng là nơi thiết lập và điều khiển khung.
   {
     to: "/rail-setup",
     labelKey: "nav.railSetup",
-    icon: Grid3x3,
+    icon: MoveHorizontal,
     adminOnly: true,
   },
   {

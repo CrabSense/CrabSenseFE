@@ -1,17 +1,18 @@
+// 2026-12-03 00:50 (+07): icon tính năng: Activity, SlidersHorizontal, Thermometer, TrendingUp.
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PropTypes from "prop-types";
 
 import {
+  Activity,
   ArrowRight,
-  BarChart3,
-  Droplets,
   Eye,
   EyeOff,
   LoaderCircle,
   LockKeyhole,
-  Settings,
-  Shell,
+  SlidersHorizontal,
+  Thermometer,
+  TrendingUp,
   UserRound,
   X,
   CircleAlert,
@@ -37,10 +38,10 @@ const textGlow = {
 
 function FeatureRow({ t }) {
   const items = [
-    { icon: BarChart3, label: t("login.featureMonitor") },
-    { icon: Settings, label: t("login.featureManage") },
-    { icon: Droplets, label: t("login.featureEnvironment") },
-    { icon: Shell, label: t("login.featureYield") },
+    { icon: Activity, label: t("login.featureMonitor") },
+    { icon: SlidersHorizontal, label: t("login.featureManage") },
+    { icon: Thermometer, label: t("login.featureEnvironment") },
+    { icon: TrendingUp, label: t("login.featureYield") },
   ];
 
   // 2026-12-03 00:45 (+07): tính năng thành 4 thẻ trắng có ô icon xanh nhạt thay vì 4 vòng tròn.
