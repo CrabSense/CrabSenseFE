@@ -1,3 +1,4 @@
+// 2026-12-03 01:46 (+07): nội dung trang cùng khung System Admin (mx-auto max-w-[1800px], px-4/sm:px-6, pt-5).
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
@@ -90,19 +91,14 @@ function AdminLayout() {
         {/* PAGE CONTENT */}
         <main
           className={[
-            "min-h-[calc(100vh-74px)]",
+            "min-h-[calc(100vh-64px)]",
             "min-w-0",
 
             // Dashboard background
             "bg-[#edf6f5]",
 
-            // Desktop spacing
-            "px-[30px] pb-10 pt-7",
-
-            // Mobile spacing
-            "max-[900px]:px-[18px]",
-            "max-[900px]:pb-9",
-            "max-[900px]:pt-6",
+            // Khung nội dung giống System Admin
+            "mx-auto max-w-[1800px] px-4 pb-8 pt-5 sm:px-6",
           ].join(" ")}
         >
           <Outlet />

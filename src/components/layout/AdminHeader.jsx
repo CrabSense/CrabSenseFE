@@ -1,15 +1,10 @@
+// 2026-12-03 01:45 (+07): header giống System Admin: tiêu đề lớn bên trái, chuông, avatar tròn + tên + vai trò, nút đăng xuất dạng icon; giữ bộ chọn khu nuôi.
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useState } from "react";
 
-import {
-  LogOut,
-  Menu,
-  UserRound,
-  ShieldCheck,
-  ChevronRight,
-} from "lucide-react";
+import { Bell, LogOut, Menu, UserRound } from "lucide-react";
 
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 
@@ -88,24 +83,19 @@ function AdminHeader({ onOpenSidebar }) {
         "overflow-visible",
 
         // Layout
-        "flex min-h-[74px]",
-        "items-center justify-between",
-        "gap-4",
+        "flex flex-wrap items-center gap-3",
 
-        // Dark header styling
-        "border-b border-[#e2eeeb]",
-        "bg-[#edf6f5]/95",
-        "backdrop-blur-xl",
+        // Giống header System Admin
+        "border-b border-[#dcebe9]",
+        "bg-[#f8fcfb]/95",
+        "backdrop-blur-lg",
 
         // Header transition
         "transition-[background-color,border-color]",
         "duration-[240ms]",
 
         // Responsive
-        "px-7",
-        "max-[900px]:px-[18px]",
-        "max-[760px]:flex-wrap",
-        "max-[760px]:py-3",
+        "px-4 py-3 sm:px-6",
       ].join(" ")}
     >
       {/* ======================================
@@ -150,33 +140,15 @@ function AdminHeader({ onOpenSidebar }) {
 
         {/* TITLE GROUP */}
         <div className="min-w-0">
-          <div className="mb-1 flex items-center gap-1.5">
-            <ShieldCheck
-              size={12}
-              aria-hidden="true"
-              className="text-[#147e75]"
-            />
-
-            <span className="truncate text-[9px] font-bold uppercase tracking-[0.13em] text-[#147e75]">
-              {t("nav.adminPortal")}
-            </span>
-
-            <ChevronRight
-              size={12}
-              aria-hidden="true"
-              className="text-[#64818b]"
-            />
-          </div>
-
           {/* ANIMATED PAGE TITLE */}
           <h2
             key={location.pathname}
             className={[
               "admin-header-title-reveal",
 
-              "truncate text-[19px]",
-              "font-semibold",
-              "tracking-[-0.5px]",
+              "truncate text-lg sm:text-[24px]",
+              "font-extrabold",
+              "tracking-tight",
               "text-[#153b56]",
             ].join(" ")}
           >
@@ -228,28 +200,19 @@ function AdminHeader({ onOpenSidebar }) {
           "items-center gap-3",
         ].join(" ")}
       >
+        <Link
+          to="/alerts"
+          aria-label={t("nav.alertManagement")}
+          title={t("nav.alertManagement")}
+          className="rounded-xl p-2 text-[#167d83] hover:bg-[#e5f3ef]"
+        >
+          <Bell size={21} aria-hidden="true" />
+        </Link>
+
         {/* ACCOUNT */}
-        <div className="group flex items-center gap-2.5">
+        <div className="group flex items-center gap-2 border-l border-[#dcebe9] pl-3">
           {/* AVATAR */}
-          <div
-            className={[
-              "flex h-10 w-10",
-              "shrink-0 items-center justify-center",
-
-              "rounded-xl",
-
-              "border border-[#147e75]/20",
-              "bg-[#147e75]/[0.06]",
-              "text-[#147e75]",
-
-              "transition-[background-color,border-color,box-shadow]",
-              "duration-[220ms]",
-
-              "group-hover:border-[#147e75]/30",
-              "group-hover:bg-[#147e75]/[0.09]",
-              "group-hover:shadow-[0_0_16px_rgba(20,126,117,0.05)]",
-            ].join(" ")}
-          >
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#168b7e] text-white">
             <UserRound size={19} aria-hidden="true" />
           </div>
 
@@ -262,56 +225,27 @@ function AdminHeader({ onOpenSidebar }) {
               "max-[1100px]:hidden",
             ].join(" ")}
           >
-            <strong className="truncate text-xs font-semibold text-[#244b60]">
+            <strong className="truncate text-xs font-bold text-[#153b56]">
               {user?.fullName || user?.username || t("common.administrator")}
             </strong>
 
-            <span className="mt-1 truncate text-[10px] text-[#64818b]">
-              {isSystemAdmin ? "System Administrator" : user?.role || "FarmAdministrator"}
+            <span className="truncate text-[10px] text-[#66858d]">
+              {isSystemAdmin ? "System Administrator" : "Farm Administrator"}
             </span>
           </div>
         </div>
 
         {/* LOGOUT */}
-        <Button
+        <button
           type="button"
-          variant="outline"
           onClick={handleLogout}
           disabled={loggingOut}
           aria-label={loggingOut ? t("common.loggingOut") : t("common.logout")}
           title={t("common.logout")}
-          className={[
-            "h-10 gap-2 rounded-xl",
-
-            "border-[#edf6f3]",
-            "bg-[#f7fbfa]",
-
-            "px-3.5",
-
-            "text-[#244b60]",
-
-            "transition-[background-color,border-color,color,box-shadow]",
-            "duration-[220ms]",
-
-            "hover:border-red-500/25",
-            "hover:bg-red-500/[0.08]",
-            "hover:text-red-400",
-            "hover:shadow-[0_0_16px_rgba(239,68,68,0.04)]",
-
-            "focus-visible:ring-2",
-            "focus-visible:ring-red-500/20",
-
-            "disabled:opacity-50",
-
-            "max-[520px]:px-3",
-          ].join(" ")}
+          className="rounded-xl p-2 text-[#54737d] hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
         >
-          <LogOut size={16} aria-hidden="true" />
-
-          <span className="max-[520px]:hidden">
-            {loggingOut ? t("common.loggingOut") : t("common.logout")}
-          </span>
-        </Button>
+          <LogOut size={19} aria-hidden="true" />
+        </button>
       </div>
     </header>
   );

@@ -1,3 +1,4 @@
+// 2026-12-03 01:35 (+07): mục menu giống System Admin: chữ 12px đậm, mục đang chọn là gradient teal-xanh lá chữ trắng.
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { NavLink } from "react-router-dom";
 
@@ -11,9 +12,9 @@ function SidebarNavItem({ to, icon: Icon, label, collapsed = false, onClick, mul
       aria-label={label}
       className={({ isActive }) =>
         [
-          "group relative flex h-[46px] w-full",
+          "group relative flex min-h-10 w-full",
           "items-center overflow-hidden rounded-xl",
-          "border text-[13px] font-medium",
+          "border text-[12px] font-semibold",
           "no-underline",
 
           // Background and border animations
@@ -21,25 +22,12 @@ function SidebarNavItem({ to, icon: Icon, label, collapsed = false, onClick, mul
           "duration-200 ease-out",
 
           isActive
-            ? [
-                "border-[#147e75]/20",
-                "bg-[#147e75]/10",
-                "text-[#147e75]",
-                "before:absolute before:inset-y-3",
-                "before:left-0 before:w-[3px]",
-                "before:rounded-r-full",
-                "before:bg-[#147e75]",
-              ].join(" ")
-            : [
-                "border-transparent",
-                "text-[#244b60]",
-                "hover:bg-[#e8f5ef]",
-                "hover:text-[#153b56]",
-              ].join(" "),
+            ? "border-transparent bg-gradient-to-r from-[#147a8f] to-[#2e9b5f] text-white shadow-sm"
+            : "border-transparent text-[#244b60] hover:bg-[#e6f4ee]",
         ].join(" ")
       }
     >
-      {({ isActive }) => (
+      {() => (
         <>
           {/* ICON - MOVES SMOOTHLY */}
           <span
@@ -67,17 +55,17 @@ function SidebarNavItem({ to, icon: Icon, label, collapsed = false, onClick, mul
             ].join(" ")}
           >
             <Icon
-              size={19}
-              strokeWidth={1.9}
+              size={17}
+              strokeWidth={2}
               aria-hidden="true"
-              className={isActive ? "text-[#147e75]" : ""}
+              className=""
             />
           </span>
 
           {/* LABEL - DELAYED FADE IN */}
           <span
             className={[
-              "absolute left-12 right-5",
+              "absolute left-11 right-3",
               multiline ? "whitespace-normal break-words text-[12px] leading-tight" : "truncate whitespace-nowrap",
 
               "transition-opacity",
@@ -104,28 +92,6 @@ function SidebarNavItem({ to, icon: Icon, label, collapsed = false, onClick, mul
             {label}
           </span>
 
-          {/* ACTIVE INDICATOR */}
-          {isActive && (
-            <span
-              aria-hidden="true"
-              className={[
-                "absolute right-3 top-1/2",
-                "h-1.5 w-1.5",
-                "-translate-y-1/2",
-                "rounded-full bg-[#147e75]",
-
-                "transition-opacity",
-                "duration-[180ms]",
-                "ease-out",
-
-                collapsed
-                  ? "min-[901px]:opacity-0"
-                  : "min-[901px]:opacity-100 min-[901px]:delay-[270ms]",
-
-                "max-[900px]:opacity-100",
-              ].join(" ")}
-            />
-          )}
         </>
       )}
     </NavLink>
