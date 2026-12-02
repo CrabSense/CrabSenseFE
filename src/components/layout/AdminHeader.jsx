@@ -27,6 +27,13 @@ const PAGE_TITLE_KEYS = {
   // 2026-11-30 00:25 (+07): tiêu đề trang xếp hộp khung ray.
   "/rail-setup": "nav.railSetup",
   "/settings": "nav.settings",
+  // 2026-12-03 02:00 (+07): bổ sung tiêu đề cho các trang còn lại để header không hiện "CrabSense".
+  "/alerts": "nav.alertManagement",
+  "/farm-users": "nav.employeeManagement",
+  "/ras-management": "nav.rasManagement",
+  "/water-bench": "nav.waterBench",
+  "/environmental-thresholds": "nav.environmentalThresholds",
+  "/operational-reports": "nav.operationalReports",
   ...Object.fromEntries(SYSTEM_ADMIN_ITEMS.map(item => [item.to, item.labelKey])),
 };
 
