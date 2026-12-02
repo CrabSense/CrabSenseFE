@@ -46,16 +46,16 @@ function FeatureRow({ t }) {
 
   // 2026-12-03 00:45 (+07): tính năng thành 4 thẻ trắng có ô icon xanh nhạt thay vì 4 vòng tròn.
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-[460px] grid-cols-2 gap-3">
+    <div className="mx-auto grid w-full min-w-0 max-w-[460px] grid-cols-2 gap-3 min-[1500px]:max-w-[580px] min-[1500px]:gap-4">
       {items.map(({ icon: Icon, label }) => (
         <div
           key={label}
-          className="flex min-w-0 items-center gap-3 rounded-full border border-[#dcebe8] bg-white/80 py-2 pl-2 pr-4 text-left"
+          className="flex min-w-0 items-center gap-3 rounded-full border border-[#d3e8e1] bg-white/85 py-2 pl-2 pr-4 text-left shadow-[0_4px_14px_rgba(20,126,117,0.07)] min-[1500px]:py-3 min-[1500px]:pl-3"
         >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#dff3ea] text-[#147e75]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#dff3ea] text-[#147e75] min-[1500px]:h-12 min-[1500px]:w-12">
             <Icon size={20} strokeWidth={2} aria-hidden="true" />
           </div>
-          <p className="min-w-0 whitespace-pre-line text-[11.5px] font-semibold leading-[1.3] text-[#153b56]">
+          <p className="min-w-0 whitespace-pre-line text-[11.5px] font-semibold leading-[1.3] text-[#153b56] min-[1500px]:text-[15px]">
             {label}
           </p>
         </div>
@@ -77,7 +77,7 @@ function BrandColumn({ t }) {
           <img
             src={import.meta.env.BASE_URL + "login/logo.png"}
             alt="CrabSense"
-            className="mx-auto block h-[132px] w-auto max-w-full object-contain drop-shadow-[0_10px_24px_rgba(20,126,117,0.22)] min-[960px]:h-[190px]"
+            className="mx-auto block h-[132px] w-auto max-w-full object-contain drop-shadow-[0_10px_24px_rgba(20,126,117,0.22)] min-[960px]:h-[190px] min-[1500px]:h-[250px]"
           />
         </div>
       </div>
@@ -87,18 +87,18 @@ function BrandColumn({ t }) {
           <span className="hidden min-[960px]:block" />
           <div className="text-center">
             <h1
-              className="bg-gradient-to-r from-[#3fa83f] via-[#147e75] to-[#0f6f86] bg-clip-text text-[40px] font-extrabold leading-[1.05] tracking-[-0.6px] text-transparent min-[960px]:text-[52px]"
+              className="bg-gradient-to-r from-[#3fa83f] via-[#147e75] to-[#0f6f86] bg-clip-text text-[40px] font-extrabold leading-[1.05] tracking-[-0.6px] text-transparent min-[960px]:text-[52px] min-[1500px]:text-[68px]"
             >
               CrabSense
             </h1>
             <p
-              className="mt-2 max-w-full text-[11px] font-extrabold tracking-[0.3px] text-[#163A5C] min-[960px]:text-[16px] min-[960px]:tracking-[0.8px]"
+              className="mt-2 max-w-full text-[11px] font-extrabold tracking-[0.3px] text-[#163A5C] min-[960px]:text-[16px] min-[960px]:tracking-[0.8px] min-[1500px]:text-[22px]"
               style={textGlow}
             >
               {t("login.farmTitle")}
             </p>
             <p
-              className="mt-2 max-w-full text-[12px] font-medium text-[#5A6B75] min-[960px]:text-[14.5px]"
+              className="mt-2 max-w-full text-[12px] font-medium text-[#5A6B75] min-[960px]:text-[14.5px] min-[1500px]:text-[20px]"
               style={textGlow}
             >
               {t("login.tagline")}
@@ -200,8 +200,8 @@ function Login() {
   };
 
   const fieldClass = [
-    "h-[54px] w-full rounded-[13px] border bg-[#F3F6F5] pl-11 pr-4",
-    "text-[14.5px] font-medium text-[#163A5C]",
+    "h-[54px] w-full rounded-2xl border bg-[#F3F6F5] pl-11 pr-4 min-[1500px]:h-[64px] min-[1500px]:pl-14",
+    "text-[14.5px] font-medium text-[#163A5C] min-[1500px]:text-[17px]",
     "placeholder:font-normal placeholder:text-[#8A9BA3]",
     "outline-none transition-colors",
     "disabled:cursor-not-allowed disabled:opacity-60",
@@ -211,19 +211,19 @@ function Login() {
   ].join(" ");
 
   const card = (
-    <div className="relative w-full min-w-0 max-w-[500px]">
+    <div className="relative w-full min-w-0 max-w-[500px] min-[1500px]:max-w-[620px]">
 
       <div className="relative overflow-hidden rounded-[28px] border border-[#e1efeb] bg-white shadow-[0_20px_50px_rgba(22,72,80,0.10)]">
 
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="relative px-6 py-9 min-[640px]:px-11 min-[640px]:py-11"
+          className="relative px-6 py-9 min-[640px]:px-11 min-[640px]:py-11 min-[1500px]:px-14 min-[1500px]:py-14"
         >
-          <h2 className="text-center text-[26px] font-extrabold leading-tight text-[#153b56] min-[640px]:text-[32px]">
+          <h2 className="text-center text-[26px] font-extrabold leading-tight text-[#153b56] min-[640px]:text-[32px] min-[1500px]:text-[42px]">
             {t("login.welcome")}
           </h2>
-          <p className="mt-2 text-center text-[13px] leading-[1.4] text-[#5A6B75]">
+          <p className="mt-2 text-center text-[13px] leading-[1.4] text-[#5A6B75] min-[1500px]:text-[17px]">
             {t("login.description")}
           </p>
           <div className="mx-auto mt-4 flex h-[3px] w-[120px] overflow-hidden rounded-full bg-[#e4eeeb]" aria-hidden="true">
@@ -232,7 +232,7 @@ function Login() {
 
           <label
             htmlFor="login-username"
-            className="mt-6 block text-[12.5px] font-bold text-[#163A5C]"
+            className="mt-6 block text-[12.5px] font-bold text-[#163A5C] min-[1500px]:mt-8 min-[1500px]:text-[16px]"
           >
             {t("login.username")}
           </label>
@@ -266,7 +266,7 @@ function Login() {
 
           <label
             htmlFor="login-password"
-            className="mt-3.5 block text-[12.5px] font-bold text-[#163A5C]"
+            className="mt-3.5 block text-[12.5px] font-bold text-[#163A5C] min-[1500px]:mt-5 min-[1500px]:text-[16px]"
           >
             {t("login.password")}
           </label>
@@ -311,7 +311,7 @@ function Login() {
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <label
               htmlFor="login-remember"
-              className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-[#5A6B75]"
+              className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-[#5A6B75] min-[1500px]:text-[15px]"
             >
               <input
                 id="login-remember"
@@ -324,7 +324,7 @@ function Login() {
             </label>
             <button
               type="button"
-              className="shrink-0 text-[12.5px] font-semibold text-[#2B6F9A]"
+              className="shrink-0 text-[12.5px] font-semibold text-[#147e75] min-[1500px]:text-[15px]"
             >
               {t("login.forgotPassword")}
             </button>
@@ -362,7 +362,7 @@ function Login() {
           <button
             type="submit"
             disabled={loading}
-            className="mt-5 flex h-[56px] w-full items-center justify-center gap-2 rounded-2xl text-[15.5px] font-bold text-white shadow-[0_5px_14px_rgba(20,126,117,0.25)] hover:brightness-95 transition disabled:cursor-not-allowed disabled:opacity-70"
+            className="mt-5 flex h-[56px] w-full items-center justify-center gap-2 rounded-2xl text-[15.5px] min-[1500px]:mt-6 min-[1500px]:h-[66px] min-[1500px]:text-[20px] font-bold text-white shadow-[0_5px_14px_rgba(20,126,117,0.25)] hover:brightness-95 transition disabled:cursor-not-allowed disabled:opacity-70"
             style={{
               background:
                 "linear-gradient(90deg, #147e75 0%, #1c9b78 100%)",
@@ -380,13 +380,13 @@ function Login() {
 
           <div className="mt-4 flex items-center gap-3">
             <span className="h-px flex-1 bg-[#D5DED8]" />
-            <span className="text-[12px] text-[#8A9BA3]">{t("login.or")}</span>
+            <span className="text-[12px] text-[#8A9BA3] min-[1500px]:text-[15px]">{t("login.or")}</span>
             <span className="h-px flex-1 bg-[#D5DED8]" />
           </div>
 
           <button
             type="button"
-            className="mt-3.5 flex min-h-12 w-full items-center justify-center gap-1.5 rounded-[13px] border border-[#C5D2CA] bg-white px-3 py-2 text-center text-[13px] font-semibold text-[#163A5C]"
+            className="mt-3.5 flex min-h-12 w-full items-center justify-center gap-1.5 rounded-2xl border border-[#b9cfc8] bg-white px-3 py-2 text-center text-[13px] font-semibold text-[#153b56] min-[1500px]:mt-4 min-[1500px]:min-h-[60px] min-[1500px]:text-[16px]"
           >
             {t("login.register")}
             <ArrowRight size={18} aria-hidden="true" />
@@ -413,11 +413,26 @@ function Login() {
         preserveAspectRatio="none"
         className="pointer-events-none absolute inset-0 h-full w-full"
       >
-        <path d="M0 0 H520 C380 90 260 70 150 170 C70 240 30 300 0 340 Z" fill="#cfeee4" opacity="0.55" />
-        <path d="M0 0 H330 C240 60 120 60 0 190 Z" fill="#bfe8da" opacity="0.5" />
-        <path d="M0 700 C260 640 520 760 800 800 C1100 840 1280 760 1440 690 V900 H0 Z" fill="#d6f0e7" opacity="0.7" />
-        <path d="M0 790 C300 760 560 850 860 860 C1120 868 1300 820 1440 770 V900 H0 Z" fill="#bfe6d8" opacity="0.65" />
-        <path d="M1440 560 C1380 600 1330 650 1240 690 C1330 700 1400 690 1440 670 Z" fill="#cdeee3" opacity="0.5" />
+        <defs>
+          <linearGradient id="lg-wave-a" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#a9e2d0" />
+            <stop offset="1" stopColor="#d8f1e8" />
+          </linearGradient>
+          <linearGradient id="lg-wave-b" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#9fdcc8" />
+            <stop offset="1" stopColor="#c9ece0" />
+          </linearGradient>
+        </defs>
+        {/* 2026-12-03 01:25 (+07): sóng uốn lượn rõ hơn: biên độ lớn, nhiều lớp, thêm đường mảnh chạy theo sóng. */}
+        <path d="M0 0 H640 C560 120 420 120 320 210 C220 300 260 400 140 470 C80 505 30 500 0 520 Z" fill="url(#lg-wave-a)" opacity="0.7" />
+        <path d="M0 0 H430 C380 90 270 90 190 160 C110 230 120 300 0 360 Z" fill="#8fd6c0" opacity="0.45" />
+        <path d="M0 130 C120 90 210 170 330 120 C450 70 520 10 640 0" fill="none" stroke="#ffffff" strokeWidth="3" opacity="0.7" />
+        <path d="M0 450 C180 360 330 520 560 520 C800 520 960 360 1180 420 C1300 452 1380 520 1440 470 V900 H0 Z" fill="url(#lg-wave-b)" opacity="0.6" />
+        <path d="M0 600 C200 520 380 700 640 690 C900 680 1040 520 1260 580 C1350 605 1400 650 1440 630 V900 H0 Z" fill="#a6dfcc" opacity="0.75" />
+        <path d="M0 720 C240 650 420 800 700 790 C960 780 1120 680 1300 720 C1370 735 1410 760 1440 750 V900 H0 Z" fill="#8fd3bd" opacity="0.8" />
+        <path d="M0 640 C200 560 380 740 640 730 C900 720 1040 560 1260 620 C1350 645 1400 690 1440 670" fill="none" stroke="#ffffff" strokeWidth="3" opacity="0.65" />
+        <path d="M0 770 C240 700 420 850 700 840 C960 830 1120 730 1300 770 C1370 785 1410 810 1440 800" fill="none" stroke="#ffffff" strokeWidth="2.5" opacity="0.55" />
+        <path d="M1440 90 C1340 170 1280 250 1130 270 C1260 300 1380 280 1440 230 Z" fill="#bfe8da" opacity="0.55" />
       </svg>
 
       <div className="relative z-10 flex min-h-dvh w-full min-w-0 flex-col">
@@ -433,7 +448,7 @@ function Login() {
         <footer className="px-9 pt-1 pb-3.5">
           <div className="flex flex-col items-center gap-2 text-center min-[720px]:flex-row min-[720px]:text-left">
             <p
-              className="text-[11.5px] font-semibold text-[#153b56] min-[720px]:flex-1"
+              className="text-[11.5px] font-semibold text-[#153b56] min-[720px]:flex-1 min-[1500px]:text-[14px]"
               style={textGlow}
             >
               {t("login.copyright")}
@@ -442,7 +457,7 @@ function Login() {
               {["policy", "terms", "help", "contact"].map((key, index) => (
                 <span key={key} className="flex items-center gap-4">
                   {index > 0 ? <span className="h-3 w-px bg-[#b7d3cc]" aria-hidden="true" /> : null}
-                  <span className="text-[11.5px] font-semibold text-[#147e75]">{t(`login.${key}`)}</span>
+                  <span className="text-[11.5px] font-semibold text-[#147e75] min-[1500px]:text-[14px]">{t(`login.${key}`)}</span>
                 </span>
               ))}
             </div>
