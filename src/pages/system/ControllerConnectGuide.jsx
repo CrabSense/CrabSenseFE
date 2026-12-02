@@ -4,6 +4,7 @@
 // 2026-12-02 23:00 (+07): chọn loại controller (khung ray, thiết bị, cảm biến, nước); mỗi loại một cách nối theo firmware.
 // 2026-12-02 23:20 (+07): bỏ cụm hướng dẫn từng bước thủ công vì lệnh tự động đã làm đủ; chỉ còn gợi ý bước kế tiếp.
 // 2026-12-02 21:56 (+07): tách hai nút sao chép: bước 1 cài và chạy Kiosk, bước 2 nối controller (Wi-Fi nằm ở bước 2).
+// 2026-12-02 21:58 (+07): ô địa chỉ máy chủ và thư mục Kiosk hiện sẵn để nhập theo từng máy, không gập nữa.
 // 2026-12-02 22:40 (+07): gập ô địa chỉ máy chủ và thư mục vào "Tùy chỉnh nâng cao"; bản xem lệnh che mã và mật khẩu.
 import { useMemo, useState } from "react";
 import PropTypes from "prop-types";
@@ -75,17 +76,15 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
           </select>
         </label>
       </div>
-      <details className="mt-3" open={backendOk ? undefined : true}>
-        <summary className="cursor-pointer text-sm text-[#13796e]">Tùy chỉnh nâng cao (địa chỉ máy chủ, thư mục Kiosk)</summary>
-        <div className="mt-2 grid gap-3 md:grid-cols-2">
-        <label className="text-sm">Địa chỉ máy chủ
-          <input className={field + " mt-1 w-full"} value={backend} onChange={event => setBackend(event.target.value)} placeholder="http://103.69.96.143:5080" />
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <label className="text-sm">Địa chỉ máy chủ (API)
+          <input className={field + " mt-1 w-full"} value={backend} onChange={event => setBackend(event.target.value)} placeholder="https://api.example.com hoặc http://103.69.96.143:5080" />
         </label>
-        <label className="text-sm">Thư mục CrabSenseKiosk trên máy chạy Kiosk (để trống: tự tìm hoặc tải về)
-          <input className={field + " mt-1 w-full"} value={dir} placeholder="Để trống" onChange={event => setDir(event.target.value)} />
+        <label className="text-sm">Thư mục CrabSenseKiosk trên máy này (không bắt buộc)
+          <input className={field + " mt-1 w-full"} value={dir} placeholder="Ví dụ E:\\CrabSense\\CrabSenseKiosk. Để trống: tự tìm hoặc tải về" onChange={event => setDir(event.target.value)} />
         </label>
-        </div>
-      </details>
+      </div>
+      <p className="mt-1 text-xs text-[#526f79]">Nhập theo máy của bạn; trình duyệt nhớ cho lần sau. Máy khác có thư mục hoặc máy chủ khác thì sửa hai ô này rồi sao chép lại lệnh.</p>
       <h3 className="mt-4 text-sm font-semibold text-[#1f3a44]">Bước 1. Cài đặt và chạy Kiosk</h3>
       {!backendOk && <p role="alert" className="mt-2 text-xs text-red-700">Địa chỉ máy chủ phải bắt đầu bằng http:// hoặc https://.</p>}
       {live.length > 0 && !code && <p role="status" className="mt-2 text-xs text-[#8a5a00]">Kiosk này chưa có mã đăng ký còn hạn. Nếu Kiosk đã đăng ký rồi thì không cần; chưa đăng ký thì bấm Cấp mã mới ở bảng trên rồi sao chép lại.</p>}
