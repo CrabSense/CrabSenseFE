@@ -1,0 +1,197 @@
+// 2026-12-02 21:46 (+07): kiểm tra cách tính bước hướng dẫn nối controller khung ray.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { CONTROLLER_KINDS, guideSteps, isBackendUrl, isProvisionCode, isRailController, isWifiName, isWifiPassword, kioskCommand, liveCode, MASK, psQuote, setupScript } from "../src/pages/system/controllerGuide.js";
+
+const done = steps => Object.fromEntries(steps.map(step => [step.key, step.done]));
+
+test("kioskCommand fills the Kiosk port and keeps a placeholder without an IP", () => {
+  assert.equal(kioskCommand("192.168.1.10"), "kiosk http://192.168.1.10:8090");
+  assert.equal(kioskCommand("  "), "kiosk http://<IP máy chạy Kiosk>:8090");
+});
+
+test("only RailCam codes count as rail controllers", () => {
+  assert.equal(isRailController("RailCam-8546"), true);
+  assert.equal(isRailController("railcam-0001"), true);
+  assert.equal(isRailController("ESP32-RAS-1"), false);
+  assert.equal(isRailController(null), false);
+});
+
+test("nothing is done in an empty area", () => {
+  assert.deepEqual(done(guideSteps([], [])), { kiosk: false, run: false, serial: false, approve: false, register: false });
+});
+
+test("a revoked Kiosk does not count", () => {
+  assert.equal(done(guideSteps([{ status: "Revoked", lanIp: "10.0.0.2" }], [])).kiosk, false);
+});
+
+test("steps follow the Kiosk and the controller list", () => {
+  const kiosks = [{ status: "Online", lanIp: "10.0.0.2" }];
+  const waiting = guideSteps(kiosks, [{ deviceCode: "RailCam-8546", edgeState: "Pending" }]);
+  assert.deepEqual(done(waiting), { kiosk: true, run: true, serial: true, approve: false, register: false });
+  assert.match(waiting.find(step => step.key === "approve").hint, /RailCam-8546/);
+  const ready = guideSteps(kiosks, [{ deviceCode: "RailCam-8546", edgeState: "Approved" }]);
+  assert.equal(done(ready).approve, true);
+});
+
+test("other controllers do not complete the rail steps", () => {
+  const steps = guideSteps([{ status: "Online" }], [{ deviceCode: "ESP32-RAS-1", edgeState: "Approved" }]);
+  assert.equal(done(steps).serial, false);
+  assert.equal(done(steps).approve, false);
+});
+
+test("psQuote keeps hostile text inside one single-quoted string", () => {
+  assert.equal(psQuote("it's"), "'it''s'");
+  assert.equal(psQuote("a\r\nb"), "'a b'");
+});
+
+test("backend URL and code are validated", () => {
+  assert.equal(isBackendUrl("http://103.69.96.143:5080"), true);
+  assert.equal(isBackendUrl("https://api.example.com"), true);
+  assert.equal(isBackendUrl("ftp://x"), false);
+  assert.equal(isBackendUrl("http://x; calc"), false);
+  assert.equal(isProvisionCode("Y4F4-3WMA"), true);
+  assert.equal(isProvisionCode("a'; rm"), false);
+});
+
+test("liveCode returns only an unexpired code", () => {
+  const now = Date.parse("2026-12-02T14:00:00Z");
+  assert.equal(liveCode({ provisioningCode: "Y4F4-3WMA", provisioningExpiresAt: "2026-12-02T14:05:00Z" }, now), "Y4F4-3WMA");
+  assert.equal(liveCode({ provisioningCode: "Y4F4-3WMA", provisioningExpiresAt: "2026-12-02T13:55:00Z" }, now), "");
+  assert.equal(liveCode({ provisioningCode: null }, now), "");
+});
+
+test("setupScript embeds the values and skips a bad code", () => {
+  const script = setupScript({ backendUrl: "http://103.69.96.143:5080/", kioskDir: "E:\\Kiosk", code: "Y4F4-3WMA" });
+  assert.match(script, /\$be = 'http:\/\/103\.69\.96\.143:5080'/);
+  assert.match(script, /\$code = 'Y4F4-3WMA'/);
+  assert.match(script, /feat\/rail-device-flow/);
+  assert.match(script, /GetPortNames/);
+  assert.match(setupScript({ backendUrl: "http://x", code: "bad code'" }), /\$code = ''/);
+});
+
+test("Wi-Fi fields are validated and only enter the script when valid", () => {
+  assert.equal(isWifiName("Nha Cua"), true);
+  assert.equal(isWifiName("a|b"), false);
+  assert.equal(isWifiName(""), false);
+  assert.equal(isWifiPassword("12345678"), true);
+  assert.equal(isWifiPassword("short"), false);
+  assert.equal(isWifiPassword(""), true);
+  const withWifi = setupScript({ backendUrl: "http://x", wifiName: "Nha Cua", wifiPassword: "mat khau 123" });
+  assert.match(withWifi, /\$ssid = 'Nha Cua'/);
+  assert.match(withWifi, /\$wpass = 'mat khau 123'/);
+  const bad = setupScript({ backendUrl: "http://x", wifiName: "a|b", wifiPassword: "12345678" });
+  assert.match(bad, /\$ssid = ''/);
+  assert.match(bad, /\$wpass = ''/);
+  assert.match(setupScript({ backendUrl: "http://x", wifiName: "it's", wifiPassword: "pa'ss word" }), /\$ssid = 'it''s'/);
+});
+
+test("the script never reads $Matches after a second -match", () => {
+  const script = setupScript({ backendUrl: "http://x", wifiName: "Nha Cua", wifiPassword: "12345678" });
+  assert.doesNotMatch(script, /\$Matches\[2\] -match/);
+  assert.match(script, /\$nowIp = \$Matches\[2\]/);
+});
+
+test("the preview masks the code and the Wi-Fi password but the real script keeps them", () => {
+  const args = { backendUrl: "http://x", code: "Y4F4-3WMA", wifiName: "Nha Cua", wifiPassword: "mat khau 123" };
+  const shown = setupScript({ ...args, masked: true });
+  assert.doesNotMatch(shown, /Y4F4-3WMA|mat khau 123/);
+  assert.match(shown, new RegExp("\\$code = '" + MASK + "'"));
+  const real = setupScript(args);
+  assert.match(real, /Y4F4-3WMA/);
+  assert.match(real, /mat khau 123/);
+});
+
+test("each controller kind gets the provisioning method of its firmware", () => {
+  const args = { backendUrl: "http://103.69.96.143:5080", wifiName: "Nha Cua", wifiPassword: "12345678" };
+  const rail = setupScript({ ...args, kind: "rail" });
+  assert.match(rail, /GetPortNames/);
+  assert.doesNotMatch(rail, /192\.168\.4\.1\/api\/provision/);
+  assert.match(rail, /\(\?!192\\\.168\\\.4\\\.1\$\)/);
+  const device = setupScript({ ...args, kind: "device" });
+  assert.match(device, /192\.168\.4\.1\/api\/provision/);
+  assert.match(device, /kioskUrl = /);
+  assert.doesNotMatch(device, /edgeKey/);
+  const sensor = setupScript({ ...args, kind: "sensor" });
+  assert.match(sensor, /backendUrl = \$be/);
+  assert.match(sensor, /EdgeGateway\.ApiKey/);
+  assert.doesNotMatch(sensor, /kioskUrl/);
+});
+
+test("controller kinds list the supported and unsupported types", () => {
+  assert.deepEqual(CONTROLLER_KINDS.map(item => item.key), ["rail", "device", "sensor", "water"]);
+  assert.equal(CONTROLLER_KINDS.find(item => item.key === "water").auto, false);
+});
+
+test("non-RailCam controllers complete the steps of the device and sensor kinds", () => {
+  const kiosks = [{ status: "Online", lanIp: "10.0.0.2" }];
+  const controllers = [{ deviceCode: "CrabSense-C115", edgeState: "Pending" }];
+  assert.equal(done(guideSteps(kiosks, controllers, "device")).serial, true);
+  assert.equal(done(guideSteps(kiosks, controllers, "rail")).serial, false);
+});
+
+test("the script finds the Kiosk folder or clones it instead of assuming a path", () => {
+  const empty = setupScript({ backendUrl: "http://x" });
+  assert.match(empty, /\$dir = ''/);
+  assert.match(empty, /git clone \$repo \$target/);
+  assert.match(empty, /Need 'git' 'git' 'Git\.Git'/);
+  assert.match(empty, /Need 'dotnet' '\.NET SDK 8' 'Microsoft\.DotNet\.SDK\.8'/);
+  assert.match(empty, /Tải và cài ngay bằng winget/);
+  assert.doesNotMatch(empty, /E:\\RAS_IOT_BE/);
+  assert.match(setupScript({ backendUrl: "http://x", kioskDir: "D:\\Kho Kiosk" }), /\$dir = 'D:\\Kho Kiosk'/);
+});
+
+// 2026-12-02 21:55 (+07): lệnh tách hai phần Kiosk và controller, bọc trong & { } để dán được trong PowerShell.
+test("the script splits into a Kiosk part and a controller part wrapped in one block", () => {
+  const args = { backendUrl: "http://x", code: "Y4F4-3WMA", wifiName: "Nha Cua", wifiPassword: "12345678" };
+  const kiosk = setupScript({ ...args, part: "kiosk" });
+  const controller = setupScript({ ...args, part: "controller" });
+  const all = setupScript(args);
+  assert.match(kiosk, /clone/);
+  assert.match(kiosk, /dotnet run/);
+  assert.doesNotMatch(kiosk, /SerialPort|\$ssid/);
+  assert.match(controller, /SerialPort/);
+  assert.match(controller, /\$ssid = 'Nha Cua'/);
+  assert.doesNotMatch(controller, /git clone|dotnet run|\$code/);
+  assert.match(controller, /Kiosk chưa chạy ở cổng 8090/);
+  assert.match(all, /clone/);
+  assert.match(all, /SerialPort/);
+  for (const script of [kiosk, controller, all]) {
+    assert.match(script, /^# .*\n& \{\n/);
+    assert.ok(script.endsWith("\n}"));
+    assert.doesNotMatch(script, /^\s*(else|elseif)\b/m);
+  }
+});
+
+// 2026-12-02 22:20 (+07): lệnh nạp firmware theo từng loại mạch.
+import { firmwareScript } from "../src/pages/system/controllerGuide.js";
+test("firmware script builds and flashes per controller kind", () => {
+  const rail = firmwareScript({ kind: "rail" });
+  assert.match(rail, /hardware-rail-camera-controller/);
+  assert.match(rail, /feat\/rail-device-flow/);
+  assert.match(rail, /idf\.py build/);
+  assert.match(rail, /idf\.py -p \$com flash/);
+  assert.doesNotMatch(rail, /pio run/);
+  const device = firmwareScript({ kind: "device", firmwareDir: "D:\\FW" });
+  assert.match(device, /\$dir = 'D:\\FW'/);
+  assert.match(device, /pio run -t upload --upload-port \$com/);
+  assert.match(firmwareScript({ kind: "sensor" }), /hardware-realtime-sensors/);
+  assert.equal(firmwareScript({ kind: "water" }), "");
+  for (const script of [rail, device]) {
+    assert.match(script, /^# .*\n& \{\n/);
+    assert.ok(script.endsWith("\n}"));
+    assert.doesNotMatch(script, /^\s*(else|elseif)\b/m);
+  }
+});
+
+// 2026-12-02 22:25 (+07): thiếu công cụ thì hỏi rồi cài bằng winget; ESP-IDF cài qua eim, PlatformIO qua pip.
+test("scripts offer to install missing tools instead of stopping", () => {
+  const rail = firmwareScript({ kind: "rail" });
+  assert.match(rail, /Espressif\.EIM-CLI/);
+  assert.match(rail, /eim install -i v6\.3/);
+  const device = firmwareScript({ kind: "device" });
+  assert.match(device, /pip install platformio/);
+  assert.match(device, /Python\.Python\.3\.12/);
+  assert.match(device, /platformio run -t upload/);
+  assert.doesNotMatch(setupScript({ backendUrl: "http://x", part: "controller" }), /winget/);
+});
