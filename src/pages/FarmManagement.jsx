@@ -93,6 +93,11 @@ function FarmManagement() {
     await reload();
   }, [reload]);
 
+  // 2026-12-02 23:55 (+07): đã chọn khu thì chỉ hiện khu đó (thẻ khu + số "Khu vực"); bấm "Xem tất cả khu vực" để hiện lại.
+  const visibleAreas = selectedAreaId
+    ? areas.filter((area) => area.id === selectedAreaId)
+    : areas;
+
   if (loading) {
     return (
       <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#F4F7F4]">
@@ -118,13 +123,13 @@ function FarmManagement() {
 
       {/* SUMMARY */}
       <PageReveal delay={80}>
-        <FarmSummaryGrid areas={areas} rows={rows} boxes={boxes} />
+        <FarmSummaryGrid areas={visibleAreas} rows={rows} boxes={boxes} />
       </PageReveal>
 
       {/* ACTIVE FARMING AREAS */}
       <PageReveal delay={0}>
         <AreaList
-          areas={areas}
+          areas={visibleAreas}
           rows={rows}
           onAreasChanged={reload}
           onAreaDeactivated={handleAreaDeactivated}
