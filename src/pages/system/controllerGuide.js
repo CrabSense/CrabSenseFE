@@ -159,7 +159,8 @@ const NEED_HELPER = [
   "  if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { Say 'LOI' ('Máy chưa có ' + $label + ' và không có winget để tự cài. Cài ' + $label + ' thủ công rồi chạy lại.'); return $false }",
   "  $a = Read-Host ('Máy chưa có ' + $label + '. Tải và cài ngay bằng winget? (Y/N)')",
   "  if ($a -notmatch '^[Yy]') { return $false }",
-  "  winget install -e --id $wingetId --accept-package-agreements --accept-source-agreements",
+  "  Say 'OK' ('Đang tải và cài ' + $label + '. Có thể hiện hộp thoại xin quyền ở thanh taskbar: bấm Yes. Chờ vài phút, đừng đóng cửa sổ...')",
+  "  winget install -e --id $wingetId --accept-package-agreements --accept-source-agreements --disable-interactivity",
   "  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')",
   "  return [bool](Get-Command $cmd -ErrorAction SilentlyContinue)",
   "}",
@@ -286,6 +287,10 @@ export function firmwareScript({ kind = "rail", firmwareDir = "" }) {
     ...(fw.tool === "idf"
       ? [
         "if (-not (Get-Command idf.py -ErrorAction SilentlyContinue)) {",
+        "  $roots = @('C:\\Espressif', 'C:\\esp', (Join-Path $HOME '.espressif'), (Join-Path $HOME 'esp'), $env:IDF_TOOLS_PATH) | Where-Object { $_ -and (Test-Path $_) }",
+        "  $menus = @((Join-Path $env:ProgramData 'Microsoft\\Windows\\Start Menu\\Programs'), (Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs'))",
+        "  $lnk = Get-ChildItem $menus -Recurse -Filter '*ESP-IDF*.lnk' -ErrorAction SilentlyContinue | Select-Object -First 1",
+        "  if ($roots -or $lnk) { Say 'CHU Y' 'Máy này đã có ESP-IDF, chỉ là cửa sổ này chưa nạp nó. Không cần cài: mở ESP-IDF PowerShell từ menu Start (gõ ESP-IDF vào ô tìm), rồi dán lại lệnh này.'; return }",
         "  if (-not (Need 'eim' 'ESP-IDF (công cụ cài eim)' 'Espressif.EIM-CLI')) { Say 'LOI' 'Cần ESP-IDF 6.3 để build. Cài ESP-IDF rồi chạy lại.'; return }",
         "  Say 'OK' 'Đang cài ESP-IDF 6.3, vài GB và có thể mất lâu...'",
         "  eim install -i v6.3",
