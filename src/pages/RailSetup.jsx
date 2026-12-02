@@ -3,7 +3,6 @@
 // 2026-11-30 23:04 (+07): hiện cua trong từng hộp và bảng hộp đã xếp.
 // 2026-11-30 23:52 (+07): quản trị viên trại thiết lập và điều khiển khung ngay trên trang này.
 // 2026-12-01 10:42 (+07): một thẻ "Cấu trúc và hộp": khu, số hàng và cột, hộp ở từng ô, bật tắt chụp, mở điểm dừng.
-// 2026-12-01 13:45 (+07): thêm khung, đổi controller và gỡ khung ngay trên trang này.
 // 2026-12-01 17:39 (+07): số hàng và số cột là ô nhập số từ 1 trở lên, bỏ giới hạn trên đã gỡ ở railModel (sửa lỗi biên dịch).
 // 2026-12-01 18:11 (+07): thẻ "Cấu trúc và hộp" bỏ dữ liệu trùng: lưới ô thay cho bảng hộp, chỉ nêu trạng thái khác thường, gập phần controller và khu.
 // 2026-12-01 18:19 (+07): bấm ô thì đưa camera tới hộp, xem camera và lịch sử chụp ngay trong bảng của hộp.
@@ -11,7 +10,7 @@
 import { useCallback, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { useSearchParams } from "react-router-dom";
-import { Activity, CalendarClock, Camera, Grid3x3, History, Plus, RefreshCw, Ruler } from "lucide-react";
+import { Activity, CalendarClock, Camera, Grid3x3, History, RefreshCw, Ruler } from "lucide-react";
 import PageReveal from "../components/ui/PageReveal";
 import useSelectedArea from "../hooks/useSelectedArea";
 import farmManagementService from "../services/farmManagementService";
@@ -30,7 +29,6 @@ import SettingsTab from "./rails/SettingsTab";
 import HistoryTab from "./rails/HistoryTab";
 import { BoxCamera, BoxHistory } from "./rails/BoxDetail";
 import useBoxMove from "./rails/useBoxMove";
-import RailForm from "./rails/RailForm";
 
 const card = "rounded-2xl border border-[#24382a] bg-[#0d1510] p-5";
 
@@ -320,7 +318,7 @@ function PlaceForm({ rail, areas, areaRails, placed, onSaved, onMoved }) {
           onConfirm={async () => {
             if (await move.run(() => railService.setArea(rail.id, areaId))) { setConfirm(false); onMoved(areaId); }
           }}>
-          Khung {rail.code} chuyển sang {areaName}. Dãy đã chọn và gốc bị xóa, phải đặt gốc lại. Controller phải nối được với Kiosk của khu mới.
+          Khung {rail.code} chuyển sang {areaName}. Dãy đã chọn và gốc bị xóa, phải đặt gốc lại. Kiểm tra Kiosk của khu mới có khai địa chỉ mạch.
         </ConfirmModal>
       )}
     </Card>
@@ -329,39 +327,6 @@ function PlaceForm({ rail, areas, areaRails, placed, onSaved, onMoved }) {
 PlaceForm.propTypes = {
   rail: PropTypes.object.isRequired, areas: PropTypes.array.isRequired, areaRails: PropTypes.array.isRequired,
   placed: PropTypes.number.isRequired, onSaved: PropTypes.func.isRequired, onMoved: PropTypes.func.isRequired,
-};
-
-// 2026-12-01 13:45 (+07): controller của khung, đổi controller hoặc gỡ khung.
-function ControllerCard({ rail, status, areas, onSaved, onRemoved }) {
-  const [dialog, setDialog] = useState("");
-  const [notice, setNotice] = useState("");
-  const { busy, run, error, clear } = useRailAction();
-  const open = kind => { clear(); setNotice(""); setDialog(kind); };
-  return (
-    <Card title="Controller của khung">
-      <div className="rail-actions">
-        <Pill tone="ok">{rail.controllerCode || "Chưa rõ mã"}</Pill>
-        <button type="button" className="rail-button" disabled={!status} onClick={() => open("edit")}>Đổi controller hoặc mã khung</button>
-        <button type="button" className="rail-button rail-button-danger" onClick={() => open("delete")}>Gỡ khung</button>
-      </div>
-      <ActionMessage notice={notice} />
-      {dialog === "edit" && (
-        <RailForm rail={{ ...rail, kioskId: status?.kioskId, cameraDeviceId: status?.cameraDeviceId }} areas={areas}
-          onClose={() => setDialog("")} onSaved={result => { setDialog(""); setNotice(result.notice); onSaved(); }} />
-      )}
-      {dialog === "delete" && (
-        <ConfirmModal title={"Gỡ khung " + rail.code + "?"} confirmLabel="Gỡ khung" danger busy={busy} error={error}
-          onClose={() => setDialog("")}
-          onConfirm={async () => { if (await run(() => railService.remove(rail.id))) { setDialog(""); onRemoved(rail.code); } }}>
-          Các ô và lịch chụp của khung bị xóa theo; controller trở lại danh sách đang trống. Khung đã có lịch sử chụp thì không gỡ được.
-        </ConfirmModal>
-      )}
-    </Card>
-  );
-}
-ControllerCard.propTypes = {
-  rail: PropTypes.object.isRequired, status: PropTypes.object, areas: PropTypes.array.isRequired,
-  onSaved: PropTypes.func.isRequired, onRemoved: PropTypes.func.isRequired,
 };
 
 const TABS = [
@@ -375,7 +340,7 @@ const TABS = [
 // Thẻ chỉ để xem vẫn mở được khi khung bị khóa.
 const VIEW_ONLY = ["status", "history"];
 
-function RailWorkspace({ rail, tab, onTab, areas, areaRails, reloadRails, onMoved, onRemoved, focusBox, onStop }) {
+function RailWorkspace({ rail, tab, onTab, areas, areaRails, reloadRails, onMoved, focusBox, onStop }) {
   const load = useCallback(async signal => {
     const [status, slots] = await Promise.all([railService.status(rail.id, signal), railService.slots(rail.id, signal)]);
     return { status, slots };
@@ -395,10 +360,8 @@ function RailWorkspace({ rail, tab, onTab, areas, areaRails, reloadRails, onMove
           reloadRails={reloadRails} onChanged={reload} onStop={onStop} />
         <LayoutForm key={"size-" + rail.id} rail={rail} onSaved={reloadRails} />
         <details className="rail-more">
-          <summary>Controller, khu nuôi và gỡ khung</summary>
+          <summary>Khu nuôi của khung</summary>
           <div className="rail-stack">
-            <ControllerCard rail={rail} status={status} areas={areas} onRemoved={onRemoved}
-              onSaved={() => { reloadRails(); reload(); }} />
             <PlaceForm key={"place-" + rail.id + rail.farmingAreaId} rail={rail} areas={areas} areaRails={areaRails}
               placed={data?.slots.length ?? 0} onSaved={reloadRails} onMoved={onMoved} />
           </div>
@@ -437,8 +400,7 @@ function RailWorkspace({ rail, tab, onTab, areas, areaRails, reloadRails, onMove
 RailWorkspace.propTypes = {
   rail: PropTypes.object.isRequired, tab: PropTypes.array.isRequired, onTab: PropTypes.func.isRequired,
   areas: PropTypes.array.isRequired, areaRails: PropTypes.array.isRequired, reloadRails: PropTypes.func.isRequired,
-  onMoved: PropTypes.func.isRequired, onRemoved: PropTypes.func.isRequired,
-  focusBox: PropTypes.string, onStop: PropTypes.func.isRequired,
+  onMoved: PropTypes.func.isRequired, focusBox: PropTypes.string, onStop: PropTypes.func.isRequired,
 };
 
 const NO_RAILS = [];
@@ -465,9 +427,6 @@ export default function RailSetup() {
   const areaId = rail?.farmingAreaId || "";
   const areaRails = useMemo(() => rails.filter(item => item.farmingAreaId === areaId), [rails, areaId]);
   const areaName = id => areas.find(area => area.id === id)?.name || "Khu chưa rõ";
-  const [adding, setAdding] = useState(false);
-  const [notice, setNotice] = useState("");
-  const ready = layouts.data && !areasLoading;
 
   return (
     <RailTheme.Provider value="dark">
@@ -475,11 +434,11 @@ export default function RailSetup() {
       <PageReveal>
         <header>
           <h1 className="text-[30px] font-bold tracking-tight text-[#f4f7f4]">Khung ray camera</h1>
-          <p className="mt-1 text-sm text-[#8c9a90]">Thêm khung và chọn controller, xếp hộp vào ô, đặt gốc và điểm dừng, điều khiển khung, đặt tốc độ và lịch chụp.</p>
+          <p className="mt-1 text-sm text-[#8c9a90]">Xếp hộp vào ô, đặt gốc và điểm dừng, điều khiển khung, đặt tốc độ và lịch chụp.</p>
         </header>
       </PageReveal>
       <Card>
-        {ready ? (
+        {layouts.data && !areasLoading ? (
           <div className="rail-form">
             <Field label="Khung ray" hint="Chọn khu nuôi ở thanh trên cùng.">
               <select value={rail?.id || ""} onChange={e => choose("rail", e.target.value)} disabled={!choices.length}>
@@ -487,33 +446,19 @@ export default function RailSetup() {
                 {choices.map(item => <option key={item.id} value={item.id}>{item.code} · {areaName(item.farmingAreaId)}</option>)}
               </select>
             </Field>
-            <button type="button" className="rail-button rail-button-primary" disabled={!areas.length}
-              onClick={() => { setNotice(""); setAdding(true); }}><Plus size={16} aria-hidden="true" />Thêm khung</button>
           </div>
         ) : <Waiting state={layouts} />}
-        <ActionMessage error={areasError} notice={notice} />
-        {ready && !rail && <p className="rail-note">Chưa có khung ray ở khu đang chọn. Bấm Thêm khung rồi chọn controller.</p>}
+        <ActionMessage error={areasError} />
+        {layouts.data && !areasLoading && !rail && <p className="rail-note">Chưa có khung ray ở khu đang chọn. Quản trị hệ thống đăng ký khung trước, sau đó quay lại đây để thiết lập.</p>}
       </Card>
       {rail && (
         <RailWorkspace key={rail.id} rail={rail} tab={tab} onTab={id => choose("tab", id)}
           areas={areas} areaRails={areaRails} reloadRails={layouts.reload}
           focusBox={params.get("box") || undefined} onStop={boxId => choose("tab", "calibration", boxId)}
-          onRemoved={code => { setNotice("Đã gỡ khung " + code + "."); layouts.reload(); }}
           onMoved={areaId => {
             // Đang lọc theo khu thì đổi bộ lọc theo, để khung vừa chuyển vẫn hiện.
             if (selectedAreaId) setSelectedAreaId(areaId);
             choose("rail", rail.id);
-            layouts.reload();
-          }} />
-      )}
-      {adding && (
-        <RailForm areas={areas} defaultAreaId={selectedAreaId || ""} onClose={() => setAdding(false)}
-          onSaved={result => {
-            setAdding(false);
-            setNotice(result.notice);
-            // Đang lọc khu khác thì đổi theo khu của khung vừa thêm.
-            if (selectedAreaId && selectedAreaId !== result.areaId) setSelectedAreaId(result.areaId);
-            choose("rail", result.railId);
             layouts.reload();
           }} />
       )}
