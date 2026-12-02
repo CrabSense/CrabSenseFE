@@ -2,6 +2,7 @@
 // 2026-11-30 23:52 (+07): bỏ ô chọn dãy, dãy do quản trị viên trại chọn.
 // 2026-12-01 10:27 (+07): một bộ mạch gồm cả camera và TMC2209: chỉ gõ mã mạch, không phải tạo thiết bị hay gắn camera riêng.
 // 2026-12-01 10:24 (+07): bỏ ô Kiosk — controller đã nối Kiosk; job ray theo mã thiết bị.
+// 2026-12-02 23:45 (+07): Mã bộ mạch là danh sách các RailCam đang nối vào Kiosk của khu (làm mới 10 giây), vẫn nhập tay được mã khác.
 // 2026-12-02 23:35 (+07): thêm lại ô chọn Kiosk: quản trị hệ thống ghép khung với Kiosk của khu (khu có đúng một Kiosk thì tự chọn khi đăng ký).
 import { useCallback, useState } from "react";
 import PropTypes from "prop-types";
@@ -10,6 +11,7 @@ import systemAdminService from "../../../services/systemAdminService";
 import useRailData, { useRailAction } from "../../../components/rails/useRailData";
 import { ActionMessage, Field, RailModal } from "../../../components/rails/RailUi";
 import { kioskLabel, pickedKiosk, usableKiosks } from "./railKiosk";
+import { boardChoices } from "./railBoards";
 
 export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
   const [form, setForm] = useState({
@@ -22,16 +24,14 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
   const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
   const changeArea = areaId => setForm(current => ({ ...current, areaId, controllerCode: "", kioskId: undefined }));
 
-  const load = useCallback(async signal => {
-    if (!form.areaId) return { devices: [] };
-    const devices = await railService.devices(signal);
-    return { devices: devices.filter(device => !device.farmingAreaId || device.farmingAreaId === form.areaId) };
-  }, [form.areaId]);
-  const options = useRailData(load);
   // Kiosk của khu đang chọn; đọc không được thì vẫn lưu khung, chỉ chưa ghép Kiosk.
   const loadKiosks = useCallback(async signal => (form.areaId ? railService.kiosks(form.areaId, signal) : []), [form.areaId]);
   const kioskData = useRailData(loadKiosks);
   const kiosks = usableKiosks(kioskData.data);
+  // Bộ mạch RailCam đang nối vào Kiosk của khu, tự làm mới để thấy mạch vừa lên.
+  const loadBoards = useCallback(async signal => (form.areaId ? systemAdminService.getEdgeControllers(form.areaId, signal) : []), [form.areaId]);
+  const boardData = useRailData(loadBoards, 10000);
+  const [manual, setManual] = useState(false);
   // Chỉ lúc đăng ký mới hỏi dịch vụ AI; đọc không được thì vẫn đăng ký được khung.
   const adding = !rail;
   const loadServices = useCallback(async signal => {
@@ -48,6 +48,7 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
   // Mạch đã gắn khung khác thì không gợi ý.
   const others = rails.filter(item => item.id !== rail?.id);
   const usedDevices = new Set(others.map(item => item.controllerDeviceId));
+  const choices = boardChoices(boardData.data, usedDevices, rail?.controllerCode);
   const boardCode = form.controllerCode.trim();
   const ready = form.areaId && boardCode && form.code.trim();
   const boardChanged = rail && boardCode.toLowerCase() !== String(rail.controllerCode || "").toLowerCase();
@@ -98,9 +99,18 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
           <Field label="Mã khung ray" hint="Tối đa 40 ký tự.">
             <input value={form.code} maxLength={40} onChange={e => set("code", e.target.value)} placeholder="Ví dụ RAY-A01" required />
           </Field>
-          <Field label="Mã bộ mạch (camera và động cơ)" hint="Dạng RailCam-XXXX, hiện khi gõ status qua cáp. Mạch chưa có trong hệ thống thì được thêm khi lưu.">
-            <input value={form.controllerCode} maxLength={100} list="rail-boards" onChange={e => set("controllerCode", e.target.value)}
-              placeholder="Ví dụ RailCam-1A2B" disabled={!form.areaId} required autoComplete="off" />
+          <Field label="Mã bộ mạch (camera và động cơ)" hint={boardData.error ? "Chưa đọc được danh sách mạch, nhập mã tay." : form.areaId && !boardData.loading && !choices.length ? "Chưa thấy RailCam nào nối vào Kiosk của khu này. Chạy lệnh nối controller, hoặc nhập mã tay." : "Các RailCam đang nối vào Kiosk của khu, tự làm mới 10 giây. Mạch chưa có trong hệ thống thì được thêm khi lưu."}>
+            {manual || boardData.error || (form.areaId && !boardData.loading && !choices.length) ? (
+              <input value={form.controllerCode} maxLength={100} onChange={e => set("controllerCode", e.target.value)}
+                placeholder="Ví dụ RailCam-1A2B" disabled={!form.areaId} required autoComplete="off" />
+            ) : (
+              <select value={form.controllerCode} onChange={e => e.target.value === "__manual" ? (setManual(true), set("controllerCode", "")) : set("controllerCode", e.target.value)} disabled={!form.areaId} required>
+                <option value="">Chọn mạch</option>
+                {choices.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
+                {form.controllerCode && !choices.some(item => item.code === form.controllerCode) && <option value={form.controllerCode}>{form.controllerCode}</option>}
+                <option value="__manual">Nhập mã khác...</option>
+              </select>
+            )}
           </Field>
           <Field label="Kiosk của khung" hint={kioskData.error ? "Chưa đọc được danh sách Kiosk, ghép sau bằng cách Sửa khung." : form.areaId && !kioskData.loading && !kiosks.length ? "Khu này chưa có Kiosk. Tạo Kiosk ở Quản lý Controller, rồi ghép lại." : "Kiosk điều phối khung này. Kiosk phải thuộc cùng khu."}>
             <select value={kioskId} onChange={e => set("kioskId", e.target.value)} disabled={!form.areaId || !kiosks.length}>
@@ -108,9 +118,6 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
               {kiosks.map(kiosk => <option key={kiosk.id} value={kiosk.id}>{kioskLabel(kiosk)}</option>)}
             </select>
           </Field>
-          <datalist id="rail-boards">
-            {(options.data?.devices || []).filter(device => !usedDevices.has(device.id)).map(device => <option key={device.id} value={device.deviceCode} />)}
-          </datalist>
           {adding && (
             <Field label="Dịch vụ AI nhận ảnh của khung" hint={ai.error ? "Chưa đọc được dịch vụ AI, nối sau ở Quản lý dịch vụ AI." : !ai.loading && !services.length ? "Chưa có dịch vụ AI đang bật." : "Chọn dịch vụ nhận diện cua lột. Ảnh vẫn được lưu khi chưa nối."}>
               <select value={aiServiceId} onChange={e => set("aiServiceId", e.target.value)} disabled={!services.length}>
@@ -123,7 +130,7 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
         {boardChanged && (
           <p className="rail-warning">Đổi bộ mạch thì trại phải đặt gốc lại, và mạch mới cần nối lại dịch vụ AI.</p>
         )}
-        <ActionMessage error={error || options.error} />
+        <ActionMessage error={error} />
         <div className="rail-actions rail-actions-end">
           <button type="button" className="rail-button" onClick={onClose} disabled={busy}>Đóng</button>
           <button type="submit" className="rail-button rail-button-primary" disabled={busy || !ready}>
