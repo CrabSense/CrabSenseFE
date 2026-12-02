@@ -81,7 +81,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
           <input className={field + " mt-1 w-full"} value={backend} onChange={event => setBackend(event.target.value)} placeholder="https://api.example.com hoặc http://103.69.96.143:5080" />
         </label>
         <label className="text-sm">Thư mục CrabSenseKiosk trên máy này (không bắt buộc)
-          <input className={field + " mt-1 w-full"} value={dir} placeholder="Ví dụ E:\\CrabSense\\CrabSenseKiosk. Để trống: tự tìm hoặc tải về" onChange={event => setDir(event.target.value)} />
+          <input className={field + " mt-1 w-full"} value={dir} placeholder="Ví dụ E:\CrabSense\CrabSenseKiosk. Để trống: tự tìm hoặc tải về" onChange={event => setDir(event.target.value)} />
         </label>
       </div>
       <p className="mt-1 text-xs text-[#526f79]">Nhập theo máy của bạn; trình duyệt nhớ cho lần sau. Máy khác có thư mục hoặc máy chủ khác thì sửa hai ô này rồi sao chép lại lệnh.</p>
