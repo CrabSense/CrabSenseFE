@@ -1,7 +1,7 @@
 // 2026-12-02 21:46 (+07): kiểm tra cách tính bước hướng dẫn nối controller khung ray.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { guideSteps, isBackendUrl, isProvisionCode, isRailController, isWifiName, isWifiPassword, kioskCommand, liveCode, psQuote, setupScript } from "../src/pages/system/controllerGuide.js";
+import { guideSteps, isBackendUrl, isProvisionCode, isRailController, isWifiName, isWifiPassword, kioskCommand, liveCode, MASK, psQuote, setupScript } from "../src/pages/system/controllerGuide.js";
 
 const done = steps => Object.fromEntries(steps.map(step => [step.key, step.done]));
 
@@ -90,4 +90,14 @@ test("the script never reads $Matches after a second -match", () => {
   const script = setupScript({ backendUrl: "http://x", wifiName: "Nha Cua", wifiPassword: "12345678" });
   assert.doesNotMatch(script, /\$Matches\[2\] -match/);
   assert.match(script, /\$nowIp = \$Matches\[2\]/);
+});
+
+test("the preview masks the code and the Wi-Fi password but the real script keeps them", () => {
+  const args = { backendUrl: "http://x", code: "Y4F4-3WMA", wifiName: "Nha Cua", wifiPassword: "mat khau 123" };
+  const shown = setupScript({ ...args, masked: true });
+  assert.doesNotMatch(shown, /Y4F4-3WMA|mat khau 123/);
+  assert.match(shown, new RegExp("\\$code = '" + MASK + "'"));
+  const real = setupScript(args);
+  assert.match(real, /Y4F4-3WMA/);
+  assert.match(real, /mat khau 123/);
 });

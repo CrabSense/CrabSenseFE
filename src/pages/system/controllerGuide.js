@@ -63,7 +63,10 @@ export function liveCode(kiosk, now = Date.now()) {
 export const isWifiName = value => { const text = String(value ?? ""); return text.length > 0 && !/[|\r\n]/.test(text) && new TextEncoder().encode(text).length <= 32; };
 export const isWifiPassword = value => { const text = String(value ?? ""); return !/[\r\n]/.test(text) && text.length <= 63 && (text.length === 0 || text.length >= 8); };
 
-export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "", wifiName = "", wifiPassword = "" }) {
+// 2026-12-02 22:40 (+07): bản xem trên web che mã đăng ký và mật khẩu Wi-Fi; chỉ bản sao chép vào clipboard mới đủ giá trị.
+export const MASK = "••••••••";
+
+export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "", wifiName = "", wifiPassword = "", masked = false }) {
   const ssid = isWifiName(wifiName) && isWifiPassword(wifiPassword) ? String(wifiName) : "";
   const wpass = ssid ? String(wifiPassword) : "";
   const be = String(backendUrl || "").trim().replace(/\/+$/, "");
@@ -74,9 +77,9 @@ export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "
     "$ErrorActionPreference = 'Continue'",
     "$be = " + psQuote(be),
     "$dir = " + psQuote(dir),
-    "$code = " + psQuote(pass),
+    "$code = " + psQuote(masked && pass ? MASK : pass),
     "$ssid = " + psQuote(ssid),
-    "$wpass = " + psQuote(wpass),
+    "$wpass = " + psQuote(masked && wpass ? MASK : wpass),
     "function Say($mark, $text) { Write-Host ('[{0}] {1}' -f $mark, $text) }",
     "if (-not (Test-Path (Join-Path $dir 'setup-kiosk.ps1'))) { Say 'LOI' ('Không thấy CrabSenseKiosk ở ' + $dir + '. Sửa đường dẫn trên web rồi sao chép lại.'); return }",
     "Set-Location $dir",

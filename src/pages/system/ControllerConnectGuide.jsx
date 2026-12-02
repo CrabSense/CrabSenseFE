@@ -1,6 +1,7 @@
 // 2026-12-02 21:42 (+07): thẻ hướng dẫn nối controller khung ray, có lệnh để sao chép và tự đánh dấu bước đã xong.
 // 2026-12-02 22:15 (+07): thêm nút sao chép một lệnh cài đặt tự động; các bước thủ công gập lại.
 // 2026-12-02 22:30 (+07): thêm ô tên và mật khẩu Wi-Fi để lệnh nạp thẳng vào mạch.
+// 2026-12-02 22:40 (+07): gập ô địa chỉ máy chủ và thư mục vào "Tùy chỉnh nâng cao"; bản xem lệnh che mã và mật khẩu.
 import { useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
@@ -54,6 +55,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
   const code = liveCode(chosen);
   const backendOk = isBackendUrl(backend);
   const script = useMemo(() => setupScript({ backendUrl: backend, kioskDir: dir, code, wifiName: wifi.name, wifiPassword: wifi.password }), [backend, dir, code, wifi]);
+  const preview = useMemo(() => setupScript({ backendUrl: backend, kioskDir: dir, code, wifiName: wifi.name, wifiPassword: wifi.password, masked: true }), [backend, dir, code, wifi]);
   async function copyScript() {
     remember("crabsense.kiosk.backend", backend.trim());
     remember("crabsense.kiosk.dir", dir.trim());
@@ -101,12 +103,6 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
     <Panel title="Cài đặt tự động Kiosk và controller khung ray">
       <p className="text-sm text-[#526f79]">Sao chép một lệnh, dán vào PowerShell trên máy chạy Kiosk (máy đang cắm cáp USB vào mạch). Lệnh tự lấy code mới, đăng ký Kiosk, chạy Kiosk, quét cổng COM để nối mạch và kiểm tra từng bước.</p>
       <div className="mt-3 grid gap-3 md:grid-cols-3">
-        <label className="text-sm">Địa chỉ máy chủ
-          <input className={field + " mt-1 w-full"} value={backend} onChange={event => setBackend(event.target.value)} placeholder="http://103.69.96.143:5080" />
-        </label>
-        <label className="text-sm">Thư mục CrabSenseKiosk trên máy
-          <input className={field + " mt-1 w-full"} value={dir} onChange={event => setDir(event.target.value)} />
-        </label>
         <label className="text-sm">Kiosk sẽ đăng ký
           <select className={field + " mt-1 w-full"} value={chosen?.id || ""} onChange={event => setKioskId(event.target.value)} disabled={!live.length}>
             {live.length === 0 && <option value="">Chưa có Kiosk</option>}
@@ -114,6 +110,17 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
           </select>
         </label>
       </div>
+      <details className="mt-3" open={backendOk ? undefined : true}>
+        <summary className="cursor-pointer text-sm text-[#13796e]">Tùy chỉnh nâng cao (địa chỉ máy chủ, thư mục Kiosk)</summary>
+        <div className="mt-2 grid gap-3 md:grid-cols-2">
+        <label className="text-sm">Địa chỉ máy chủ
+          <input className={field + " mt-1 w-full"} value={backend} onChange={event => setBackend(event.target.value)} placeholder="http://103.69.96.143:5080" />
+        </label>
+        <label className="text-sm">Thư mục CrabSenseKiosk trên máy
+          <input className={field + " mt-1 w-full"} value={dir} onChange={event => setDir(event.target.value)} />
+        </label>
+        </div>
+      </details>
       <div className="mt-3 grid gap-3 md:grid-cols-3">
         <label className="text-sm">Tên Wi-Fi 2,4 GHz (không bắt buộc)
           <input className={field + " mt-1 w-full"} value={wifi.name} autoComplete="off" onChange={event => setWifi({ ...wifi, name: event.target.value })} />
@@ -132,8 +139,8 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
         <span className="text-xs text-[#526f79]">Mã đăng ký chỉ dùng được 10 phút: sao chép xong thì chạy ngay.</span>
       </div>
       <details className="mt-3">
-        <summary className="cursor-pointer text-sm text-[#13796e]">Xem nội dung lệnh</summary>
-        <pre className="mt-2 max-h-72 overflow-auto rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] p-3 text-xs">{script}</pre>
+        <summary className="cursor-pointer text-sm text-[#13796e]">Xem nội dung lệnh (mã đăng ký và mật khẩu được che)</summary>
+        <pre className="mt-2 max-h-72 overflow-auto rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] p-3 text-xs">{preview}</pre>
       </details>
       <ul className="mt-3 flex flex-wrap gap-2 text-xs" aria-label="Tiến độ">
         {steps.filter(step => step.key !== "register").map(step => (
