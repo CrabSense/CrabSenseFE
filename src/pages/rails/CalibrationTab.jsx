@@ -80,18 +80,31 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
       await railService.saveStop(rail.id, id, pose.x, pose.z);
     }, "Đã xếp " + (box?.code || "hộp") + " và ghi điểm.");
   };
+  // 2026-12-02 (+07): "Điền mặc định" xếp luôn hộp trống (theo mã) vào ô còn trống rồi ghi điểm mặc định cho cả 6 ô.
   const fillDefaults = () => {
     save.run(async () => {
       if (hasCorners) await writeCorners(DEFAULT_ZONE_MARKS);
+      const spare = [...free].sort((a, b) => String(a.code).localeCompare(String(b.code), "vi", { numeric: true }));
+      let placed = 0;
       for (const cell of cells) {
-        if (!cell.slot) continue;
         const stop = defaultStop(cell.tier, cell.column);
         if (!stop) continue;
         const problem = checkStop(stop.x, stop.z, rail.maxX, rail.maxZ);
         if (problem) throw new Error(problem);
-        await railService.saveStop(rail.id, cell.slot.boxId, stop.x, stop.z);
+        let boxIdForCell = cell.slot?.boxId;
+        if (!boxIdForCell) {
+          const next = spare.shift();
+          if (!next) continue;
+          await railService.assignSlot(rail.id, next.id, cell.tier, cell.column);
+          boxIdForCell = next.id;
+          placed += 1;
+        }
+        await railService.saveStop(rail.id, boxIdForCell, stop.x, stop.z);
       }
-    }, "Đã điền điểm mặc định.");
+      if (placed === 0 && cells.some(cell => !cell.slot)) {
+        throw new Error("Khu nuôi chưa đủ hộp trống. Tạo thêm hộp ở Quản lý khu nuôi rồi bấm lại.");
+      }
+    }, "Đã điền điểm mặc định và xếp hộp vào ô.");
   };
 
   return (
