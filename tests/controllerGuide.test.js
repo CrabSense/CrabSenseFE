@@ -1,7 +1,7 @@
 // 2026-12-02 21:46 (+07): kiểm tra cách tính bước hướng dẫn nối controller khung ray.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { guideSteps, isBackendUrl, isProvisionCode, isRailController, isWifiName, isWifiPassword, kioskCommand, liveCode, MASK, psQuote, setupScript } from "../src/pages/system/controllerGuide.js";
+import { CONTROLLER_KINDS, guideSteps, isBackendUrl, isProvisionCode, isRailController, isWifiName, isWifiPassword, kioskCommand, liveCode, MASK, psQuote, setupScript } from "../src/pages/system/controllerGuide.js";
 
 const done = steps => Object.fromEntries(steps.map(step => [step.key, step.done]));
 
@@ -100,4 +100,31 @@ test("the preview masks the code and the Wi-Fi password but the real script keep
   const real = setupScript(args);
   assert.match(real, /Y4F4-3WMA/);
   assert.match(real, /mat khau 123/);
+});
+
+test("each controller kind gets the provisioning method of its firmware", () => {
+  const args = { backendUrl: "http://103.69.96.143:5080", wifiName: "Nha Cua", wifiPassword: "12345678" };
+  const rail = setupScript({ ...args, kind: "rail" });
+  assert.match(rail, /GetPortNames/);
+  assert.doesNotMatch(rail, /192\.168\.4\.1/);
+  const device = setupScript({ ...args, kind: "device" });
+  assert.match(device, /192\.168\.4\.1\/api\/provision/);
+  assert.match(device, /kioskUrl = /);
+  assert.doesNotMatch(device, /edgeKey/);
+  const sensor = setupScript({ ...args, kind: "sensor" });
+  assert.match(sensor, /backendUrl = \$be/);
+  assert.match(sensor, /EdgeGateway\.ApiKey/);
+  assert.doesNotMatch(sensor, /kioskUrl/);
+});
+
+test("controller kinds list the supported and unsupported types", () => {
+  assert.deepEqual(CONTROLLER_KINDS.map(item => item.key), ["rail", "device", "sensor", "water"]);
+  assert.equal(CONTROLLER_KINDS.find(item => item.key === "water").auto, false);
+});
+
+test("non-RailCam controllers complete the steps of the device and sensor kinds", () => {
+  const kiosks = [{ status: "Online", lanIp: "10.0.0.2" }];
+  const controllers = [{ deviceCode: "CrabSense-C115", edgeState: "Pending" }];
+  assert.equal(done(guideSteps(kiosks, controllers, "device")).serial, true);
+  assert.equal(done(guideSteps(kiosks, controllers, "rail")).serial, false);
 });

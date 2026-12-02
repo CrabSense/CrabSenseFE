@@ -1,13 +1,14 @@
 // 2026-12-02 21:42 (+07): thẻ hướng dẫn nối controller khung ray, có lệnh để sao chép và tự đánh dấu bước đã xong.
 // 2026-12-02 22:15 (+07): thêm nút sao chép một lệnh cài đặt tự động; các bước thủ công gập lại.
 // 2026-12-02 22:30 (+07): thêm ô tên và mật khẩu Wi-Fi để lệnh nạp thẳng vào mạch.
+// 2026-12-02 23:00 (+07): chọn loại controller (khung ray, thiết bị, cảm biến, nước); mỗi loại một cách nối theo firmware.
 // 2026-12-02 22:40 (+07): gập ô địa chỉ máy chủ và thư mục vào "Tùy chỉnh nâng cao"; bản xem lệnh che mã và mật khẩu.
 import { useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import { Check, Circle, Copy } from "lucide-react";
 import { Panel } from "../../components/system/SystemChrome";
-import { DEFAULT_KIOSK_DIR, guideSteps, isBackendUrl, kioskCommand, isWifiName, isWifiPassword, liveCode, setupScript } from "./controllerGuide";
+import { CONTROLLER_KINDS, DEFAULT_KIOSK_DIR, guideSteps, isBackendUrl, kioskCommand, isWifiName, isWifiPassword, liveCode, setupScript } from "./controllerGuide";
 
 // 2026-12-02 22:15 (+07): nhớ đường dẫn Kiosk và địa chỉ máy chủ trên trình duyệt này.
 const remembered = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
@@ -38,7 +39,9 @@ function CopyLine({ text }) {
 CopyLine.propTypes = { text: PropTypes.string.isRequired };
 
 export default function ControllerConnectGuide({ kiosks = [], controllers = [] }) {
-  const steps = useMemo(() => guideSteps(kiosks, controllers), [kiosks, controllers]);
+  const [kind, setKind] = useState("rail");
+  const kindInfo = CONTROLLER_KINDS.find(item => item.key === kind) || CONTROLLER_KINDS[0];
+  const steps = useMemo(() => guideSteps(kiosks, controllers, kind), [kiosks, controllers, kind]);
   const state = Object.fromEntries(steps.map(step => [step.key, step]));
   const knownIp = (kiosks || []).find(kiosk => kiosk.status !== "Revoked" && kiosk.lanIp)?.lanIp || "";
   const [ip, setIp] = useState("");
@@ -49,13 +52,15 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
   const [wifi, setWifi] = useState({ name: "", password: "" });
   const wifiGiven = wifi.name !== "" || wifi.password !== "";
   const wifiOk = !wifiGiven || (isWifiName(wifi.name) && isWifiPassword(wifi.password));
+  const needsWifi = kind === "device" || kind === "sensor";
   const [copiedAll, setCopiedAll] = useState(false);
   const live = (kiosks || []).filter(kiosk => kiosk.status !== "Revoked");
   const chosen = live.find(kiosk => kiosk.id === kioskId) || live[0];
   const code = liveCode(chosen);
   const backendOk = isBackendUrl(backend);
-  const script = useMemo(() => setupScript({ backendUrl: backend, kioskDir: dir, code, wifiName: wifi.name, wifiPassword: wifi.password }), [backend, dir, code, wifi]);
-  const preview = useMemo(() => setupScript({ backendUrl: backend, kioskDir: dir, code, wifiName: wifi.name, wifiPassword: wifi.password, masked: true }), [backend, dir, code, wifi]);
+  const ready = kindInfo.auto && backendOk && wifiOk && (!needsWifi || wifiGiven);
+  const script = useMemo(() => setupScript({ backendUrl: backend, kioskDir: dir, code, wifiName: wifi.name, wifiPassword: wifi.password, kind }), [backend, dir, code, wifi, kind]);
+  const preview = useMemo(() => setupScript({ backendUrl: backend, kioskDir: dir, code, wifiName: wifi.name, wifiPassword: wifi.password, masked: true, kind }), [backend, dir, code, wifi, kind]);
   async function copyScript() {
     remember("crabsense.kiosk.backend", backend.trim());
     remember("crabsense.kiosk.dir", dir.trim());
@@ -103,6 +108,11 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
     <Panel title="Cài đặt tự động Kiosk và controller khung ray">
       <p className="text-sm text-[#526f79]">Sao chép một lệnh, dán vào PowerShell trên máy chạy Kiosk (máy đang cắm cáp USB vào mạch). Lệnh tự lấy code mới, đăng ký Kiosk, chạy Kiosk, quét cổng COM để nối mạch và kiểm tra từng bước.</p>
       <div className="mt-3 grid gap-3 md:grid-cols-3">
+        <label className="text-sm">Loại controller
+          <select className={field + " mt-1 w-full"} value={kind} onChange={event => setKind(event.target.value)}>
+            {CONTROLLER_KINDS.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+          </select>
+        </label>
         <label className="text-sm">Kiosk sẽ đăng ký
           <select className={field + " mt-1 w-full"} value={chosen?.id || ""} onChange={event => setKioskId(event.target.value)} disabled={!live.length}>
             {live.length === 0 && <option value="">Chưa có Kiosk</option>}
@@ -122,7 +132,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
         </div>
       </details>
       <div className="mt-3 grid gap-3 md:grid-cols-3">
-        <label className="text-sm">Tên Wi-Fi 2,4 GHz (không bắt buộc)
+        <label className="text-sm">Tên Wi-Fi 2,4 GHz{needsWifi ? " (bắt buộc)" : " (không bắt buộc)"}
           <input className={field + " mt-1 w-full"} value={wifi.name} autoComplete="off" onChange={event => setWifi({ ...wifi, name: event.target.value })} />
         </label>
         <label className="text-sm">Mật khẩu Wi-Fi
@@ -130,12 +140,15 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
         </label>
         <p className="text-xs text-[#526f79] md:pt-6">Điền để lệnh tự nạp Wi-Fi vào mạch. Mật khẩu nằm trong lệnh được sao chép và lịch sử PowerShell của máy này, không lưu trên web.</p>
       </div>
+      {kind === "device" && <p role="status" className="mt-2 text-xs text-[#526f79]">Mạch chưa có Wi-Fi sẽ phát mạng riêng tên trùng mã thiết bị. Lệnh sẽ dừng để bạn nối Wi-Fi máy tính vào mạng đó, rồi gửi Wi-Fi và địa chỉ Kiosk cho mạch. Khóa điều khiển relay (edgekey) cấp riêng, không nằm trong lệnh này.</p>}
+      {kind === "sensor" && <p role="status" className="mt-2 text-xs text-[#526f79]">Cảm biến gửi dữ liệu thẳng lên máy chủ, không qua Kiosk. Lệnh dừng để bạn nối Wi-Fi máy tính vào mạng riêng của mạch, rồi gửi Wi-Fi, địa chỉ máy chủ và khóa trại (đọc từ cấu hình Kiosk trên máy này, web không giữ khóa).</p>}
+      {kind === "water" && <p role="status" className="mt-2 text-xs text-[#8a5a00]">Mạch phân tích nước nối qua cổng UART và khai báo thiết bị khi khởi động, không có bước nhập Wi-Fi. Chưa có lệnh tự động cho loại này.</p>}
       {!wifiOk && <p role="alert" className="mt-2 text-xs text-red-700">Tên Wi-Fi không được có ký tự | và tối đa 32 byte; mật khẩu 8 đến 63 ký tự.</p>}
       {!backendOk && <p role="alert" className="mt-2 text-xs text-red-700">Địa chỉ máy chủ phải bắt đầu bằng http:// hoặc https://.</p>}
       {live.length > 0 && !code && <p role="status" className="mt-2 text-xs text-[#8a5a00]">Kiosk này chưa có mã đăng ký còn hạn. Nếu Kiosk đã đăng ký rồi thì không cần; chưa đăng ký thì bấm Cấp mã mới ở bảng trên rồi sao chép lại.</p>}
       {live.length === 0 && <p role="status" className="mt-2 text-xs text-[#8a5a00]">Chưa có Kiosk: tạo Kiosk ở thẻ phía trên trước.</p>}
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button type="button" className="system-primary-button" disabled={!backendOk || !wifiOk} onClick={copyScript}><Copy size={14} aria-hidden="true" /> {copiedAll ? "Đã sao chép" : "Sao chép lệnh cài đặt"}</button>
+        <button type="button" className="system-primary-button" disabled={!ready} onClick={copyScript}><Copy size={14} aria-hidden="true" /> {copiedAll ? "Đã sao chép" : "Sao chép lệnh cài đặt"}</button>
         <span className="text-xs text-[#526f79]">Mã đăng ký chỉ dùng được 10 phút: sao chép xong thì chạy ngay.</span>
       </div>
       <details className="mt-3">
@@ -155,7 +168,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
   return (
     <>
     {auto}
-    <Panel title="Hoặc làm từng bước thủ công">
+    {kind === "rail" && <Panel title="Hoặc làm từng bước thủ công">
       <details>
       <summary className="mb-3 cursor-pointer text-sm text-[#13796e]">Mở hướng dẫn từng bước</summary>
       <ol className="space-y-4" aria-label="Các bước nối controller khung ray">
@@ -173,7 +186,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
         ))}
       </ol>
       </details>
-    </Panel>
+    </Panel>}
     </>
   );
 }

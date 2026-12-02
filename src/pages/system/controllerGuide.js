@@ -3,6 +3,15 @@ export const KIOSK_PORT = 8090;
 
 export const isRailController = code => /^railcam-/i.test(code || "");
 
+// 2026-12-02 22:55 (+07): chọn loại controller; mỗi loại có cách nối Wi-Fi riêng theo firmware.
+export const CONTROLLER_KINDS = [
+  { key: "rail", label: "Khung ray camera (RailCam)", auto: true },
+  { key: "device", label: "Controller thiết bị (relay, bơm)", auto: true },
+  { key: "sensor", label: "Cảm biến thời gian thực", auto: true },
+  { key: "water", label: "Phân tích chất lượng nước", auto: false },
+];
+export const isControllerOfKind = (kind, code) => (kind === "rail" ? isRailController(code) : Boolean(code) && !isRailController(code));
+
 /** Địa chỉ Kiosk để gõ vào controller; chưa biết IP thì để chỗ trống cho người dùng điền. */
 export function kioskCommand(ip) {
   const host = String(ip || "").trim();
@@ -16,9 +25,9 @@ const online = state => state === "Approved" || state === "Online";
  * kiosks: danh sách Kiosk của khu; controllers: Controller tự đăng ký của khu.
  * done: đã xong; hint: dòng nhắc khi chưa xong (rỗng nếu không cần).
  */
-export function guideSteps(kiosks = [], controllers = []) {
+export function guideSteps(kiosks = [], controllers = [], kind = "rail") {
   const live = kiosks.filter(kiosk => kiosk.status !== "Revoked");
-  const rails = controllers.filter(item => isRailController(item.deviceCode));
+  const rails = controllers.filter(item => isControllerOfKind(kind, item.deviceCode));
   const approved = rails.filter(item => online(item.edgeState));
   const pending = rails.filter(item => item.edgeState === "Pending" || item.edgeState === "Rejected");
   return [
@@ -66,7 +75,76 @@ export const isWifiPassword = value => { const text = String(value ?? ""); retur
 // 2026-12-02 22:40 (+07): bản xem trên web che mã đăng ký và mật khẩu Wi-Fi; chỉ bản sao chép vào clipboard mới đủ giá trị.
 export const MASK = "••••••••";
 
-export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "", wifiName = "", wifiPassword = "", masked = false }) {
+const RAIL_SERIAL = [
+    "# 6. Quét cổng COM tìm mạch, nạp Wi-Fi nếu có, rồi gõ lệnh kiosk",
+    "$found = $null",
+    "$pattern = '(RailCam-[0-9A-Fa-f]{4}) ip (.+?) kiosk (\\S+)'",
+    "$isIp = '^\\d+\\.\\d+\\.\\d+\\.\\d+$'",
+    "foreach ($name in [IO.Ports.SerialPort]::GetPortNames()) {",
+    "  $p = New-Object IO.Ports.SerialPort $name, 115200, 'None', 8, 'One'",
+    "  $p.ReadTimeout = 500; $p.DtrEnable = $false; $p.RtsEnable = $false; $p.Encoding = [Text.Encoding]::UTF8",
+    "  try {",
+    "    $p.Open(); Start-Sleep -Milliseconds 300; $p.DiscardInBuffer()",
+    "    $p.Write(\"status`r`n\"); Start-Sleep -Milliseconds 1500; $text = $p.ReadExisting()",
+    "    if ($text -match $pattern) {",
+    "      $found = @{ Port = $name; Code = $Matches[1]; Ip = $Matches[2]; Kiosk = $Matches[3] }",
+    "      if ($ssid) {",
+    "        $p.Write('wifi ' + $ssid + '|' + $wpass + \"`r`n\"); Start-Sleep -Seconds 1; $null = $p.ReadExisting()",
+    "        Say 'OK' ('Đã gõ Wi-Fi ' + $ssid + ' vào mạch, chờ mạch vào mạng (tối đa 70 giây)...')",
+    "        for ($i = 0; $i -lt 14; $i++) {",
+    "          Start-Sleep -Seconds 5; $p.Write(\"status`r`n\"); Start-Sleep -Seconds 1; $text = $p.ReadExisting()",
+    "          if ($text -match $pattern) { $nowIp = $Matches[2]; $nowKiosk = $Matches[3]; if ($nowIp -match $isIp) { $found.Ip = $nowIp; $found.Kiosk = $nowKiosk; break } }",
+    "        }",
+    "      }",
+    "      $want = 'http://' + $ip + ':8090'",
+    "      if ($found.Ip -match $isIp -and $found.Kiosk -ne $want) { $p.Write(\"kiosk $want`r`n\"); Start-Sleep -Milliseconds 800; $null = $p.ReadExisting() }",
+    "    }",
+    "  } catch { } finally { if ($p.IsOpen) { $p.Close() } }",
+    "  if ($found) { break }",
+    "}",
+    "if ($found) { Say 'OK' ('Mạch ' + $found.Code + ' ở ' + $found.Port + ', IP ' + $found.Ip + ', Kiosk http://' + $ip + ':8090') }",
+    "else { Say 'CHU Y' 'Không thấy mạch qua cổng COM nào. Cắm cáp USB, đóng cửa sổ monitor đang giữ cổng, mạch phải chạy firmware feat/rail-device-flow.' }",
+    "# 7. Kiểm tra mạch",
+    "if ($found -and $found.Ip -match $isIp) {",
+    "  try { $s = Invoke-WebRequest ('http://' + $found.Ip + '/api/status') -UseBasicParsing -TimeoutSec 8; Say 'OK' 'Mạch trả lời qua Wi-Fi.' } catch { Say 'CHU Y' 'Máy này chưa gọi được mạch qua Wi-Fi. Kiểm tra cùng mạng Wi-Fi 2,4 GHz.' }",
+    "} elseif ($found) { Say 'CHU Y' 'Mạch chưa vào Wi-Fi. Nhập tên và mật khẩu Wi-Fi 2,4 GHz trên web rồi sao chép lại lệnh.' }",
+];
+
+// Hai loại này không có cổng COM: mạch phát mạng riêng, máy tính nối vào rồi gửi cấu hình qua HTTP.
+const AP_WAIT = [
+    "# 6. Nối Wi-Fi máy tính vào mạng của mạch rồi gửi cấu hình",
+    "if (-not $ssid) { Say 'LOI' 'Nhập tên và mật khẩu Wi-Fi 2,4 GHz trên web: mạch cần chúng để vào mạng.'; return }",
+    "Write-Host ''",
+    "Write-Host 'Bật mạch. Mạch chưa có Wi-Fi sẽ phát một mạng riêng, tên trùng mã thiết bị (ví dụ CrabSense-C115).'",
+    "Write-Host 'Nối Wi-Fi của máy tính vào mạng đó, đợi nối xong rồi bấm Enter ở đây.'",
+    "$null = Read-Host 'Bấm Enter khi máy tính đã nối vào mạng của mạch'",
+];
+
+const AP_SEND = [
+    "try { $r = Invoke-RestMethod -Uri 'http://192.168.4.1/api/provision' -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 15; Say 'OK' 'Đã gửi cấu hình cho mạch, mạch đang khởi động lại.' }",
+    "catch { Say 'LOI' 'Không gọi được mạch ở 192.168.4.1. Máy tính phải đang nối vào mạng riêng của mạch, và mạch chưa được cấu hình Wi-Fi.'; return }",
+    "Write-Host 'Nối lại Wi-Fi thường của máy tính. Mạch tự vào mạng sau ít giây.'",
+];
+
+const DEVICE_SERIAL = [
+    ...AP_WAIT,
+    "$body = @{ ssid = $ssid; password = $wpass; kioskUrl = ('http://' + $ip + ':8090') } | ConvertTo-Json",
+    ...AP_SEND,
+];
+
+// Cảm biến gửi thẳng lên máy chủ và cần khóa trại; script đọc khóa từ cấu hình Kiosk trên chính máy này, web không giữ khóa.
+const SENSOR_SERIAL = [
+    ...AP_WAIT,
+    "$edgeKey = ''",
+    "$keyFile = Join-Path $dir 'appsettings.Production.json'",
+    "if (Test-Path $keyFile) { try { $edgeKey = (Get-Content -Raw $keyFile | ConvertFrom-Json).EdgeGateway.ApiKey } catch { } }",
+    "if (-not $edgeKey) { Say 'CHU Y' 'Không đọc được khóa trại trong appsettings.Production.json: cảm biến sẽ chưa gửi được dữ liệu cho tới khi có khóa.' }",
+    "if ($be -like 'https://*') { Say 'CHU Y' 'Cảm biến gửi thẳng lên máy chủ. Nếu mạch không gọi được HTTPS, đổi địa chỉ máy chủ thành http://...:5080 ở Tùy chỉnh nâng cao.' }",
+    "$body = @{ ssid = $ssid; password = $wpass; backendUrl = $be; edgeKey = $edgeKey } | ConvertTo-Json",
+    ...AP_SEND,
+];
+
+export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "", wifiName = "", wifiPassword = "", masked = false, kind = "rail" }) {
   const ssid = isWifiName(wifiName) && isWifiPassword(wifiPassword) ? String(wifiName) : "";
   const wpass = ssid ? String(wifiPassword) : "";
   const be = String(backendUrl || "").trim().replace(/\/+$/, "");
@@ -105,39 +183,10 @@ export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "
     "  for ($i = 0; $i -lt 60 -and -not (Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 2 }",
     "}",
     "if (Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue) { Say 'OK' 'Kiosk đang chạy ở cổng 8090 (cửa sổ mới, đừng đóng).' } else { Say 'LOI' 'Kiosk chưa chạy được. Xem cửa sổ Kiosk để biết lỗi.'; return }",
-    "# 6. Quét cổng COM tìm mạch, nạp Wi-Fi nếu có, rồi gõ lệnh kiosk",
-    "$found = $null",
-    "$pattern = '(RailCam-[0-9A-Fa-f]{4}) ip (.+?) kiosk (\\S+)'",
-    "$isIp = '^\\d+\\.\\d+\\.\\d+\\.\\d+$'",
-    "foreach ($name in [IO.Ports.SerialPort]::GetPortNames()) {",
-    "  $p = New-Object IO.Ports.SerialPort $name, 115200, 'None', 8, 'One'",
-    "  $p.ReadTimeout = 500; $p.DtrEnable = $false; $p.RtsEnable = $false; $p.Encoding = [Text.Encoding]::UTF8",
-    "  try {",
-    "    $p.Open(); Start-Sleep -Milliseconds 300; $p.DiscardInBuffer()",
-    "    $p.Write(\"status`r`n\"); Start-Sleep -Milliseconds 1500; $text = $p.ReadExisting()",
-    "    if ($text -match $pattern) {",
-    "      $found = @{ Port = $name; Code = $Matches[1]; Ip = $Matches[2]; Kiosk = $Matches[3] }",
-    "      if ($ssid) {",
-    "        $p.Write('wifi ' + $ssid + '|' + $wpass + \"`r`n\"); Start-Sleep -Seconds 1; $null = $p.ReadExisting()",
-    "        Say 'OK' ('Đã gõ Wi-Fi ' + $ssid + ' vào mạch, chờ mạch vào mạng (tối đa 70 giây)...')",
-    "        for ($i = 0; $i -lt 14; $i++) {",
-    "          Start-Sleep -Seconds 5; $p.Write(\"status`r`n\"); Start-Sleep -Seconds 1; $text = $p.ReadExisting()",
-    "          if ($text -match $pattern) { $nowIp = $Matches[2]; $nowKiosk = $Matches[3]; if ($nowIp -match $isIp) { $found.Ip = $nowIp; $found.Kiosk = $nowKiosk; break } }",
-    "        }",
-    "      }",
-    "      $want = 'http://' + $ip + ':8090'",
-    "      if ($found.Ip -match $isIp -and $found.Kiosk -ne $want) { $p.Write(\"kiosk $want`r`n\"); Start-Sleep -Milliseconds 800; $null = $p.ReadExisting() }",
-    "    }",
-    "  } catch { } finally { if ($p.IsOpen) { $p.Close() } }",
-    "  if ($found) { break }",
-    "}",
-    "if ($found) { Say 'OK' ('Mạch ' + $found.Code + ' ở ' + $found.Port + ', IP ' + $found.Ip + ', Kiosk http://' + $ip + ':8090') }",
-    "else { Say 'CHU Y' 'Không thấy mạch qua cổng COM nào. Cắm cáp USB, đóng cửa sổ monitor đang giữ cổng, mạch phải chạy firmware feat/rail-device-flow.' }",
-    "# 7. Kiểm tra mạch",
-    "if ($found -and $found.Ip -match $isIp) {",
-    "  try { $s = Invoke-WebRequest ('http://' + $found.Ip + '/api/status') -UseBasicParsing -TimeoutSec 8; Say 'OK' 'Mạch trả lời qua Wi-Fi.' } catch { Say 'CHU Y' 'Máy này chưa gọi được mạch qua Wi-Fi. Kiểm tra cùng mạng Wi-Fi 2,4 GHz.' }",
-    "} elseif ($found) { Say 'CHU Y' 'Mạch chưa vào Wi-Fi. Nhập tên và mật khẩu Wi-Fi 2,4 GHz trên web rồi sao chép lại lệnh.' }",
+    ...(kind === "device" ? DEVICE_SERIAL : kind === "sensor" ? SENSOR_SERIAL : RAIL_SERIAL),
     "Write-Host ''",
-    "Write-Host 'Xong. Quay lại web, bấm Làm mới, duyệt RailCam vừa hiện rồi vào Khung ray camera > Đăng ký khung.'",
+    kind === "device" || kind === "sensor"
+      ? "Write-Host 'Xong. Quay lại web, bấm Làm mới, duyệt controller vừa hiện trong thẻ Controller tự đăng ký.'"
+      : "Write-Host 'Xong. Quay lại web, bấm Làm mới, duyệt RailCam vừa hiện rồi vào Khung ray camera > Đăng ký khung.'",
   ].join("\n");
 }
