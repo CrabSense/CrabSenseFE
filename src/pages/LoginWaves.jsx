@@ -1,5 +1,5 @@
-// 2026-12-03 01:30 (+07): bỏ sóng góc phải/mép phải, nâng cao và làm nhạt các lớp sóng đáy cho giống mockup.
-export const LOGIN_WAVE_BASE = "#f7fbfb";
+// 2026-12-03 01:40 (+07): tăng độ đậm sóng thêm ~22% để thẻ đăng nhập và các khối nổi bật hơn.
+export const LOGIN_WAVE_BASE = "#f4faf9";
 
 export default function LoginWaves() {
   return (
@@ -11,33 +11,33 @@ export default function LoginWaves() {
     >
       <defs>
         <linearGradient id="lw-tl" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0" stopColor="#d3efe6" />
-          <stop offset="1" stopColor="#ecf8f5" />
+          <stop offset="0" stopColor="#b6e4d7" />
+          <stop offset="1" stopColor="#c9ebe3" />
         </linearGradient>
         <linearGradient id="lw-tl2" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0" stopColor="#c4eadf" />
-          <stop offset="1" stopColor="#e3f5f0" />
+          <stop offset="0" stopColor="#aae1d2" />
+          <stop offset="1" stopColor="#c2e9df" />
         </linearGradient>
         <linearGradient id="lw-tr" x1="1" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#d3efe8" />
-          <stop offset="1" stopColor="#f3fbf9" />
+          <stop offset="0" stopColor="#b6e4d9" />
+          <stop offset="1" stopColor="#cfeee6" />
         </linearGradient>
         <linearGradient id="lw-b1" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#eef9f6" />
-          <stop offset="1" stopColor="#d4f0e8" />
+          <stop offset="0" stopColor="#cbece4" />
+          <stop offset="1" stopColor="#b7e5d9" />
         </linearGradient>
         <linearGradient id="lw-b2" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#dcf3ec" />
-          <stop offset="1" stopColor="#a8e1d1" />
+          <stop offset="0" stopColor="#bde8dc" />
+          <stop offset="1" stopColor="#94dac7" />
         </linearGradient>
         <linearGradient id="lw-b3" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#cdeee3" />
-          <stop offset="0.6" stopColor="#a6e1cf" />
-          <stop offset="1" stopColor="#7fd3bc" />
+          <stop offset="0" stopColor="#b1e4d5" />
+          <stop offset="0.6" stopColor="#93dac5" />
+          <stop offset="1" stopColor="#74cfb6" />
         </linearGradient>
         <linearGradient id="lw-r" x1="1" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#a6e0cf" />
-          <stop offset="1" stopColor="#d8f2ea" />
+          <stop offset="0" stopColor="#93d9c5" />
+          <stop offset="1" stopColor="#bae7da" />
         </linearGradient>
       </defs>
       <rect width="1672" height="941" fill={LOGIN_WAVE_BASE} />
