@@ -1,7 +1,8 @@
+// 2026-12-02 15:25 (+07): icon camera thay icon video (khung ray chỉ chụp ảnh).
 // 2026-11-30 23:04 (+07): xem camera của khung đang thấy gì. Hình đi từ mạch qua Kiosk, không được lưu lại.
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { Video, VideoOff } from "lucide-react";
+import { Camera, CameraOff } from "lucide-react";
 import railService from "../../services/railService";
 import { formatWhen } from "./railModel";
 
@@ -64,7 +65,7 @@ export default function CameraPreview({ rail }) {
     <div className="rail-motor" data-testid="camera-preview">
       <div className="rail-actions">
         <button type="button" className={"rail-button" + (on ? "" : " rail-button-primary")} aria-pressed={on} onClick={() => setOn(value => !value)}>
-          {on ? <VideoOff size={16} aria-hidden="true" /> : <Video size={16} aria-hidden="true" />}{on ? "Tắt camera" : "Xem camera"}
+          {on ? <CameraOff size={16} aria-hidden="true" /> : <Camera size={16} aria-hidden="true" />}{on ? "Tắt camera" : "Xem camera"}
         </button>
       </div>
       {on && <Viewer key={rail.id} rail={rail} />}
