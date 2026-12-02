@@ -1,7 +1,7 @@
 // 2026-12-02 21:46 (+07): kiểm tra cách tính bước hướng dẫn nối controller khung ray.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { guideSteps, isRailController, kioskCommand } from "../src/pages/system/controllerGuide.js";
+import { guideSteps, isBackendUrl, isProvisionCode, isRailController, isWifiName, isWifiPassword, kioskCommand, liveCode, psQuote, setupScript } from "../src/pages/system/controllerGuide.js";
 
 const done = steps => Object.fromEntries(steps.map(step => [step.key, step.done]));
 
@@ -38,4 +38,56 @@ test("other controllers do not complete the rail steps", () => {
   const steps = guideSteps([{ status: "Online" }], [{ deviceCode: "ESP32-RAS-1", edgeState: "Approved" }]);
   assert.equal(done(steps).serial, false);
   assert.equal(done(steps).approve, false);
+});
+
+test("psQuote keeps hostile text inside one single-quoted string", () => {
+  assert.equal(psQuote("it's"), "'it''s'");
+  assert.equal(psQuote("a\r\nb"), "'a b'");
+});
+
+test("backend URL and code are validated", () => {
+  assert.equal(isBackendUrl("http://103.69.96.143:5080"), true);
+  assert.equal(isBackendUrl("https://api.example.com"), true);
+  assert.equal(isBackendUrl("ftp://x"), false);
+  assert.equal(isBackendUrl("http://x; calc"), false);
+  assert.equal(isProvisionCode("Y4F4-3WMA"), true);
+  assert.equal(isProvisionCode("a'; rm"), false);
+});
+
+test("liveCode returns only an unexpired code", () => {
+  const now = Date.parse("2026-12-02T14:00:00Z");
+  assert.equal(liveCode({ provisioningCode: "Y4F4-3WMA", provisioningExpiresAt: "2026-12-02T14:05:00Z" }, now), "Y4F4-3WMA");
+  assert.equal(liveCode({ provisioningCode: "Y4F4-3WMA", provisioningExpiresAt: "2026-12-02T13:55:00Z" }, now), "");
+  assert.equal(liveCode({ provisioningCode: null }, now), "");
+});
+
+test("setupScript embeds the values and skips a bad code", () => {
+  const script = setupScript({ backendUrl: "http://103.69.96.143:5080/", kioskDir: "E:\\Kiosk", code: "Y4F4-3WMA" });
+  assert.match(script, /\$be = 'http:\/\/103\.69\.96\.143:5080'/);
+  assert.match(script, /\$code = 'Y4F4-3WMA'/);
+  assert.match(script, /feat\/rail-device-flow/);
+  assert.match(script, /GetPortNames/);
+  assert.match(setupScript({ backendUrl: "http://x", code: "bad code'" }), /\$code = ''/);
+});
+
+test("Wi-Fi fields are validated and only enter the script when valid", () => {
+  assert.equal(isWifiName("Nha Cua"), true);
+  assert.equal(isWifiName("a|b"), false);
+  assert.equal(isWifiName(""), false);
+  assert.equal(isWifiPassword("12345678"), true);
+  assert.equal(isWifiPassword("short"), false);
+  assert.equal(isWifiPassword(""), true);
+  const withWifi = setupScript({ backendUrl: "http://x", wifiName: "Nha Cua", wifiPassword: "mat khau 123" });
+  assert.match(withWifi, /\$ssid = 'Nha Cua'/);
+  assert.match(withWifi, /\$wpass = 'mat khau 123'/);
+  const bad = setupScript({ backendUrl: "http://x", wifiName: "a|b", wifiPassword: "12345678" });
+  assert.match(bad, /\$ssid = ''/);
+  assert.match(bad, /\$wpass = ''/);
+  assert.match(setupScript({ backendUrl: "http://x", wifiName: "it's", wifiPassword: "pa'ss word" }), /\$ssid = 'it''s'/);
+});
+
+test("the script never reads $Matches after a second -match", () => {
+  const script = setupScript({ backendUrl: "http://x", wifiName: "Nha Cua", wifiPassword: "12345678" });
+  assert.doesNotMatch(script, /\$Matches\[2\] -match/);
+  assert.match(script, /\$nowIp = \$Matches\[2\]/);
 });

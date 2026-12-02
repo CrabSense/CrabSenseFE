@@ -41,3 +41,100 @@ export function guideSteps(kiosks = [], controllers = []) {
     { key: "register", done: false, hint: "" },
   ];
 }
+
+// 2026-12-02 22:10 (+07): script PowerShell dán một lần: lấy code, đăng ký và chạy Kiosk, quét cổng COM để nối mạch, rồi kiểm tra.
+export const DEFAULT_KIOSK_DIR = "E:\\RAS_IOT_BE\\CrabSense_Repos\\CrabSenseKiosk";
+
+/** Chuỗi trong dấu nháy đơn của PowerShell: nháy đơn nhân đôi, bỏ xuống dòng. */
+export const psQuote = value => "'" + String(value ?? "").replace(/[\r\n]+/g, " ").replace(/'/g, "''") + "'";
+
+export const isBackendUrl = value => /^https?:\/\/[^\s'"`$;|&<>]+$/i.test(String(value || "").trim());
+
+export const isProvisionCode = value => /^[A-Z0-9-]{4,20}$/i.test(String(value || "").trim());
+
+/** Mã đăng ký còn hạn của Kiosk, chuỗi rỗng nếu không có hoặc đã hết hạn. */
+export function liveCode(kiosk, now = Date.now()) {
+  if (!kiosk || !isProvisionCode(kiosk.provisioningCode)) return "";
+  const expires = Date.parse(kiosk.provisioningExpiresAt || "");
+  return Number.isFinite(expires) && expires > now ? String(kiosk.provisioningCode).trim() : "";
+}
+
+// 2026-12-02 22:30 (+07): có thể kèm tên và mật khẩu Wi-Fi để script gõ lệnh wifi vào mạch.
+export const isWifiName = value => { const text = String(value ?? ""); return text.length > 0 && !/[|\r\n]/.test(text) && new TextEncoder().encode(text).length <= 32; };
+export const isWifiPassword = value => { const text = String(value ?? ""); return !/[\r\n]/.test(text) && text.length <= 63 && (text.length === 0 || text.length >= 8); };
+
+export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "", wifiName = "", wifiPassword = "" }) {
+  const ssid = isWifiName(wifiName) && isWifiPassword(wifiPassword) ? String(wifiName) : "";
+  const wpass = ssid ? String(wifiPassword) : "";
+  const be = String(backendUrl || "").trim().replace(/\/+$/, "");
+  const dir = String(kioskDir || "").trim() || DEFAULT_KIOSK_DIR;
+  const pass = isProvisionCode(code) ? String(code).trim() : "";
+  return [
+    "# CrabSense: cài đặt Kiosk và nối controller khung ray (dán vào PowerShell, bấm Enter)",
+    "$ErrorActionPreference = 'Continue'",
+    "$be = " + psQuote(be),
+    "$dir = " + psQuote(dir),
+    "$code = " + psQuote(pass),
+    "$ssid = " + psQuote(ssid),
+    "$wpass = " + psQuote(wpass),
+    "function Say($mark, $text) { Write-Host ('[{0}] {1}' -f $mark, $text) }",
+    "if (-not (Test-Path (Join-Path $dir 'setup-kiosk.ps1'))) { Say 'LOI' ('Không thấy CrabSenseKiosk ở ' + $dir + '. Sửa đường dẫn trên web rồi sao chép lại.'); return }",
+    "Set-Location $dir",
+    "# 1. Lấy code mới của Kiosk",
+    "git fetch origin 2>&1 | Out-Null",
+    "if (git status --porcelain --untracked-files=no) { Say 'CHU Y' 'Thư mục Kiosk có thay đổi chưa lưu, bỏ qua bước lấy code.' }",
+    "else { git switch feat/rail-device-flow 2>&1 | Out-Null; git pull --ff-only 2>&1 | Out-Null; Say 'OK' ('Code Kiosk: ' + (git log --oneline -1)) }",
+    "# 2. Địa chỉ máy này trong mạng LAN (bỏ qua card mạng ảo)",
+    "$cfg = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | Select-Object -First 1",
+    "$ip = if ($cfg) { $cfg.IPv4Address.IPAddress } else { '' }",
+    "if ($ip) { Say 'OK' ('IP máy này: ' + $ip) } else { Say 'LOI' 'Không tìm thấy IP LAN. Kiểm tra máy đã nối Wi-Fi.'; return }",
+    "# 3. Máy chủ",
+    "try { $r = Invoke-WebRequest ($be + '/health') -UseBasicParsing -TimeoutSec 15; Say 'OK' ('Máy chủ trả lời: ' + $be) } catch { Say 'LOI' ('Không gọi được máy chủ ' + $be); return }",
+    "# 4. Đăng ký Kiosk",
+    "[IO.File]::WriteAllText((Join-Path $dir 'be-url.txt'), $be + [Environment]::NewLine)",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File .\\setup-kiosk.ps1 -Status | Out-Null",
+    "if ($LASTEXITCODE -eq 0) { Say 'OK' 'Kiosk đã đăng ký, giữ nguyên.' }",
+    "elseif ($code) { powershell -NoProfile -ExecutionPolicy Bypass -File .\\setup-kiosk.ps1 -BeUrl $be -Code $code; if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Mã đăng ký bị từ chối (sai, đã dùng hoặc hết hạn). Bấm Cấp mã mới trên web rồi sao chép lại.'; return } else { Say 'OK' 'Đã đăng ký Kiosk bằng mã.' } }",
+    "else { Say 'LOI' 'Kiosk chưa đăng ký và chưa có mã. Bấm Cấp mã mới trên web rồi sao chép lại.'; return }",
+    "# 5. Chạy Kiosk ở cổng 8090",
+    "if (-not (Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue)) {",
+    "  Start-Process cmd.exe -ArgumentList '/k', ('set EdgeGateway__BackendUrl=' + $be + '&& dotnet run --urls http://0.0.0.0:8090 --no-launch-profile') -WorkingDirectory $dir",
+    "  for ($i = 0; $i -lt 60 -and -not (Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 2 }",
+    "}",
+    "if (Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue) { Say 'OK' 'Kiosk đang chạy ở cổng 8090 (cửa sổ mới, đừng đóng).' } else { Say 'LOI' 'Kiosk chưa chạy được. Xem cửa sổ Kiosk để biết lỗi.'; return }",
+    "# 6. Quét cổng COM tìm mạch, nạp Wi-Fi nếu có, rồi gõ lệnh kiosk",
+    "$found = $null",
+    "$pattern = '(RailCam-[0-9A-Fa-f]{4}) ip (.+?) kiosk (\\S+)'",
+    "$isIp = '^\\d+\\.\\d+\\.\\d+\\.\\d+$'",
+    "foreach ($name in [IO.Ports.SerialPort]::GetPortNames()) {",
+    "  $p = New-Object IO.Ports.SerialPort $name, 115200, 'None', 8, 'One'",
+    "  $p.ReadTimeout = 500; $p.DtrEnable = $false; $p.RtsEnable = $false; $p.Encoding = [Text.Encoding]::UTF8",
+    "  try {",
+    "    $p.Open(); Start-Sleep -Milliseconds 300; $p.DiscardInBuffer()",
+    "    $p.Write(\"status`r`n\"); Start-Sleep -Milliseconds 1500; $text = $p.ReadExisting()",
+    "    if ($text -match $pattern) {",
+    "      $found = @{ Port = $name; Code = $Matches[1]; Ip = $Matches[2]; Kiosk = $Matches[3] }",
+    "      if ($ssid) {",
+    "        $p.Write('wifi ' + $ssid + '|' + $wpass + \"`r`n\"); Start-Sleep -Seconds 1; $null = $p.ReadExisting()",
+    "        Say 'OK' ('Đã gõ Wi-Fi ' + $ssid + ' vào mạch, chờ mạch vào mạng (tối đa 70 giây)...')",
+    "        for ($i = 0; $i -lt 14; $i++) {",
+    "          Start-Sleep -Seconds 5; $p.Write(\"status`r`n\"); Start-Sleep -Seconds 1; $text = $p.ReadExisting()",
+    "          if ($text -match $pattern) { $nowIp = $Matches[2]; $nowKiosk = $Matches[3]; if ($nowIp -match $isIp) { $found.Ip = $nowIp; $found.Kiosk = $nowKiosk; break } }",
+    "        }",
+    "      }",
+    "      $want = 'http://' + $ip + ':8090'",
+    "      if ($found.Ip -match $isIp -and $found.Kiosk -ne $want) { $p.Write(\"kiosk $want`r`n\"); Start-Sleep -Milliseconds 800; $null = $p.ReadExisting() }",
+    "    }",
+    "  } catch { } finally { if ($p.IsOpen) { $p.Close() } }",
+    "  if ($found) { break }",
+    "}",
+    "if ($found) { Say 'OK' ('Mạch ' + $found.Code + ' ở ' + $found.Port + ', IP ' + $found.Ip + ', Kiosk http://' + $ip + ':8090') }",
+    "else { Say 'CHU Y' 'Không thấy mạch qua cổng COM nào. Cắm cáp USB, đóng cửa sổ monitor đang giữ cổng, mạch phải chạy firmware feat/rail-device-flow.' }",
+    "# 7. Kiểm tra mạch",
+    "if ($found -and $found.Ip -match $isIp) {",
+    "  try { $s = Invoke-WebRequest ('http://' + $found.Ip + '/api/status') -UseBasicParsing -TimeoutSec 8; Say 'OK' 'Mạch trả lời qua Wi-Fi.' } catch { Say 'CHU Y' 'Máy này chưa gọi được mạch qua Wi-Fi. Kiểm tra cùng mạng Wi-Fi 2,4 GHz.' }",
+    "} elseif ($found) { Say 'CHU Y' 'Mạch chưa vào Wi-Fi. Nhập tên và mật khẩu Wi-Fi 2,4 GHz trên web rồi sao chép lại lệnh.' }",
+    "Write-Host ''",
+    "Write-Host 'Xong. Quay lại web, bấm Làm mới, duyệt RailCam vừa hiện rồi vào Khung ray camera > Đăng ký khung.'",
+  ].join("\n");
+}
