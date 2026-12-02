@@ -1,3 +1,4 @@
+/* 2026-12-02 15:30 (+07): thêm img cho khung xem ảnh camera. */
 /* Recording library scoped to the existing system admin page. */
 .recording-workspace{--rec-ink:#153b56;--rec-muted:#597580;--rec-border:#dcebe8;--rec-accent:#147e75;display:grid;gap:16px;color:var(--rec-ink)}
 .rec-tabs{display:flex;gap:22px;border-bottom:1px solid var(--rec-border);flex-wrap:wrap}.rec-tabs button{display:flex;gap:8px;align-items:center;border:0;border-bottom:3px solid transparent;background:none;padding:12px 4px;color:var(--rec-muted);font-size:14px;font-weight:650;cursor:pointer}.rec-tabs button[aria-pressed=true]{color:var(--rec-accent);border-color:var(--rec-accent)}
