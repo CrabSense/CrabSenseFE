@@ -46,13 +46,13 @@ function FeatureRow({ t }) {
 
   // 2026-12-03 00:45 (+07): tính năng thành 4 thẻ trắng có ô icon xanh nhạt thay vì 4 vòng tròn.
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-[420px] grid-cols-2 gap-3">
+    <div className="mx-auto grid w-full min-w-0 max-w-[460px] grid-cols-2 gap-3">
       {items.map(({ icon: Icon, label }) => (
         <div
           key={label}
-          className="flex min-w-0 items-center gap-3 rounded-2xl border border-[#dcebe8] bg-white/90 p-3 text-left shadow-[0_3px_12px_rgba(29,80,84,.06)]"
+          className="flex min-w-0 items-center gap-3 rounded-full border border-[#dcebe8] bg-white/80 py-2 pl-2 pr-4 text-left"
         >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#cce8dd] bg-[#e4f5ed] text-[#147e75]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#dff3ea] text-[#147e75]">
             <Icon size={20} strokeWidth={2} aria-hidden="true" />
           </div>
           <p className="min-w-0 whitespace-pre-line text-[11.5px] font-semibold leading-[1.3] text-[#153b56]">
@@ -211,21 +211,24 @@ function Login() {
   ].join(" ");
 
   const card = (
-    <div className="relative w-full min-w-0 max-w-[440px]">
+    <div className="relative w-full min-w-0 max-w-[500px]">
 
-      <div className="relative overflow-hidden rounded-[28px] border border-[#dcebe8] bg-white shadow-[0_8px_30px_rgba(22,72,80,0.1)]">
+      <div className="relative overflow-hidden rounded-[28px] border border-[#e1efeb] bg-white shadow-[0_20px_50px_rgba(22,72,80,0.10)]">
 
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="relative px-5 py-7 min-[640px]:px-8 min-[640px]:pr-[76px]"
+          className="relative px-6 py-9 min-[640px]:px-11 min-[640px]:py-11"
         >
-          <h2 className="text-center text-[23px] font-extrabold leading-tight text-[#163A5C] min-[640px]:text-[25px]">
+          <h2 className="text-center text-[26px] font-extrabold leading-tight text-[#153b56] min-[640px]:text-[32px]">
             {t("login.welcome")}
           </h2>
           <p className="mt-2 text-center text-[13px] leading-[1.4] text-[#5A6B75]">
             {t("login.description")}
           </p>
+          <div className="mx-auto mt-4 flex h-[3px] w-[120px] overflow-hidden rounded-full bg-[#e4eeeb]" aria-hidden="true">
+            <span className="mx-auto block w-1/2 rounded-full bg-[#147e75]" />
+          </div>
 
           <label
             htmlFor="login-username"
@@ -359,10 +362,10 @@ function Login() {
           <button
             type="submit"
             disabled={loading}
-            className="mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-[13px] text-[15.5px] font-bold text-white shadow-[0_5px_14px_rgba(20,126,117,0.25)] hover:bg-[#106a62] transition-opacity disabled:cursor-not-allowed disabled:opacity-70"
+            className="mt-5 flex h-[56px] w-full items-center justify-center gap-2 rounded-2xl text-[15.5px] font-bold text-white shadow-[0_5px_14px_rgba(20,126,117,0.25)] hover:brightness-95 transition disabled:cursor-not-allowed disabled:opacity-70"
             style={{
               background:
-                "#147e75",
+                "linear-gradient(90deg, #147e75 0%, #1c9b78 100%)",
             }}
           >
             {loading ? (
@@ -399,13 +402,24 @@ function Login() {
       style={{
         ...fontStyle,
         colorScheme: "light",
-        // 2026-12-03 00:45 (+07): nền có hai quầng sáng xanh ngọc và lưới chấm, vẽ bằng CSS (không dùng ảnh).
-        backgroundImage:
-          "radial-gradient(60% 55% at 18% 25%, rgba(63,168,63,0.14), transparent 70%), radial-gradient(55% 60% at 85% 80%, rgba(20,126,117,0.16), transparent 70%), radial-gradient(rgba(20,126,117,0.14) 1px, transparent 1.2px)",
-        backgroundSize: "auto, auto, 22px 22px",
+        // 2026-12-03 01:10 (+07): nền mint chuyển sắc, dải cong vẽ bằng SVG (không dùng ảnh, không chấm).
+        backgroundImage: "linear-gradient(180deg, #f4fbf9 0%, #eaf6f3 55%, #e3f3ee 100%)",
       }}
     >
       {/* 2026-12-03 01:05 (+07): bỏ ảnh nền và ảnh slogan do AI tạo; nền sáng phẳng giống System Admin. */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute inset-0 h-full w-full"
+      >
+        <path d="M0 0 H520 C380 90 260 70 150 170 C70 240 30 300 0 340 Z" fill="#cfeee4" opacity="0.55" />
+        <path d="M0 0 H330 C240 60 120 60 0 190 Z" fill="#bfe8da" opacity="0.5" />
+        <path d="M0 700 C260 640 520 760 800 800 C1100 840 1280 760 1440 690 V900 H0 Z" fill="#d6f0e7" opacity="0.7" />
+        <path d="M0 790 C300 760 560 850 860 860 C1120 868 1300 820 1440 770 V900 H0 Z" fill="#bfe6d8" opacity="0.65" />
+        <path d="M1440 560 C1380 600 1330 650 1240 690 C1330 700 1400 690 1440 670 Z" fill="#cdeee3" opacity="0.5" />
+      </svg>
+
       <div className="relative z-10 flex min-h-dvh w-full min-w-0 flex-col">
         <div className="box-border w-full min-w-0 flex-1 overflow-x-hidden px-5 py-4 min-[960px]:flex min-[960px]:items-center min-[960px]:px-7 min-[960px]:pr-10">
           <div className="mx-auto box-border flex w-full min-w-0 max-w-full flex-col items-center justify-center gap-5 min-[960px]:grid min-[960px]:h-full min-[960px]:max-w-[1280px] min-[960px]:grid-cols-[12fr_10fr] min-[960px]:items-stretch min-[960px]:gap-3">
@@ -424,14 +438,11 @@ function Login() {
             >
               {t("login.copyright")}
             </p>
-            <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 min-[960px]:mr-36">
-              {["policy", "terms", "help", "contact"].map((key) => (
-                <span
-                  key={key}
-                  className="text-[11.5px] font-semibold text-[#153b56] underline decoration-[#147e75]"
-                  style={textGlow}
-                >
-                  {t(`login.${key}`)}
+            <div className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+              {["policy", "terms", "help", "contact"].map((key, index) => (
+                <span key={key} className="flex items-center gap-4">
+                  {index > 0 ? <span className="h-3 w-px bg-[#b7d3cc]" aria-hidden="true" /> : null}
+                  <span className="text-[11.5px] font-semibold text-[#147e75]">{t(`login.${key}`)}</span>
                 </span>
               ))}
             </div>
