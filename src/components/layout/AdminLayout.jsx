@@ -79,7 +79,7 @@ function AdminLayout() {
           "ease-[cubic-bezier(0.22,1,0.36,1)]",
           "motion-reduce:transition-none",
 
-          sidebarCollapsed ? "min-[901px]:ml-[80px]" : "min-[901px]:ml-[272px]",
+          sidebarCollapsed ? "min-[901px]:ml-[104px]" : "min-[901px]:ml-[282px]",
 
           "max-[900px]:ml-0",
         ].join(" ")}
@@ -94,7 +94,7 @@ function AdminLayout() {
             "min-w-0",
 
             // Dashboard background
-            "bg-[radial-gradient(circle_at_80%_0%,rgba(20,126,117,0.025),transparent_25%),#f7fbfa]",
+            "bg-[#edf6f5]",
 
             // Desktop spacing
             "px-[30px] pb-10 pt-7",

@@ -149,8 +149,7 @@ function Sidebar({
           onClick={onCloseMobile}
           className={[
             "fixed inset-0 z-[90]",
-            "bg-[#f7fbfa]/80",
-            "backdrop-blur-sm",
+            "bg-[#153b56]/40",
             "min-[901px]:hidden",
           ].join(" ")}
         />
@@ -160,26 +159,27 @@ function Sidebar({
         id="crabsense-sidebar"
         aria-label={t("nav.mainNavigation")}
         className={[
-          "fixed inset-y-0 left-0 z-[100]",
-          "flex h-dvh flex-col",
+          // 2026-12-03 00:58 (+07): sidebar nổi dạng thẻ bo tròn, giống System Admin.
+          "fixed inset-y-3 left-3 z-[100]",
+          "flex h-[calc(100dvh-24px)] flex-col",
           "overflow-visible",
 
-          "border-r border-[#147e75]/10",
-          "bg-[#f7fbfa]",
-          "shadow-[12px_0_40px_rgba(0,0,0,0.25)]",
+          "rounded-[24px] border border-white",
+          "bg-[#fffffa]",
+          "shadow-[0_8px_30px_rgba(22,72,80,0.1)]",
 
           "transition-[width,transform]",
           "duration-[320ms]",
           "ease-[cubic-bezier(0.22,1,0.36,1)]",
           "motion-reduce:transition-none",
 
-          collapsed ? "min-[901px]:w-[80px]" : "min-[901px]:w-[272px]",
+          collapsed ? "min-[901px]:w-[80px]" : "min-[901px]:w-[258px]",
 
-          "max-[900px]:w-[272px]",
+          "max-[900px]:w-[258px]",
 
           mobileOpen
             ? "max-[900px]:translate-x-0"
-            : "max-[900px]:-translate-x-full",
+            : "max-[900px]:-translate-x-[110%]",
         ].join(" ")}
       >
         {/* FLOATING TOGGLE */}
@@ -201,7 +201,7 @@ function Sidebar({
 
             "border border-[#edf6f3]",
             "bg-[#f7fbfa] text-[#244b60]",
-            "shadow-[3px_4px_14px_rgba(0,0,0,0.4)]",
+            "shadow-[0_4px_14px_rgba(22,72,80,0.12)]",
 
             "transition-[background-color,border-color,box-shadow,transform]",
             "duration-200 ease-out",

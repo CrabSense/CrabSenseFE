@@ -93,8 +93,8 @@ function AdminHeader({ onOpenSidebar }) {
         "gap-4",
 
         // Dark header styling
-        "border-b border-[#147e75]/10",
-        "bg-[#f7fbfa]/95",
+        "border-b border-[#e2eeeb]",
+        "bg-[#edf6f5]/95",
         "backdrop-blur-xl",
 
         // Header transition
