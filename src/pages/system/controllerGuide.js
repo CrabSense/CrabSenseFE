@@ -152,6 +152,19 @@ const SENSOR_SERIAL = [
     ...AP_SEND,
 ];
 
+// 2026-12-02 22:25 (+07): thiếu công cụ (git, .NET, PlatformIO, ESP-IDF) thì hỏi có tải không; đồng ý thì cài bằng winget.
+const NEED_HELPER = [
+  "function Need($cmd, $label, $wingetId) {",
+  "  if (Get-Command $cmd -ErrorAction SilentlyContinue) { return $true }",
+  "  if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { Say 'LOI' ('Máy chưa có ' + $label + ' và không có winget để tự cài. Cài ' + $label + ' thủ công rồi chạy lại.'); return $false }",
+  "  $a = Read-Host ('Máy chưa có ' + $label + '. Tải và cài ngay bằng winget? (Y/N)')",
+  "  if ($a -notmatch '^[Yy]') { return $false }",
+  "  winget install -e --id $wingetId --accept-package-agreements --accept-source-agreements",
+  "  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')",
+  "  return [bool](Get-Command $cmd -ErrorAction SilentlyContinue)",
+  "}",
+];
+
 // 2026-12-02 21:55 (+07): tách lệnh thành hai phần (part "kiosk": tải, đăng ký, chạy Kiosk; part "controller": nối mạch); "all" giữ cả hai.
 // 2026-12-02 21:55 (+07): bọc toàn bộ lệnh trong & { ... } và đặt else/elseif cùng dòng với } để dán từng dòng vào PowerShell không bị cắt đứt.
 export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "", wifiName = "", wifiPassword = "", masked = false, kind = "rail", part = "all" }) {
@@ -175,7 +188,9 @@ export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "
     body.push(
       "$repo = " + psQuote(KIOSK_REPO),
       "# 0. Tìm thư mục Kiosk trên máy này; không thấy thì tải từ GitHub",
-      "foreach ($tool in 'git', 'dotnet') { if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { Say 'LOI' ('Máy này chưa cài ' + $tool + '. Cài git và .NET SDK 8 rồi chạy lại.'); return } }",
+      ...NEED_HELPER,
+      "if (-not (Need 'git' 'git' 'Git.Git')) { Say 'LOI' 'Cần git để tải Kiosk. Cài git rồi chạy lại.'; return }",
+      "if (-not (Need 'dotnet' '.NET SDK 8' 'Microsoft.DotNet.SDK.8')) { Say 'LOI' 'Cần .NET SDK 8 để chạy Kiosk. Cài xong, mở PowerShell mới và chạy lại.'; return }",
       "$kioskAt = @($dir, (Get-Location).Path, $home2) | Where-Object { $_ -and (Test-Path (Join-Path $_ 'setup-kiosk.ps1')) } | Select-Object -First 1",
       "if ($kioskAt) { $dir = $kioskAt; Say 'OK' ('Thư mục Kiosk: ' + $dir) } else {",
       "  $target = if ($dir) { $dir } else { $home2 }",
@@ -257,7 +272,7 @@ export function firmwareScript({ kind = "rail", firmwareDir = "" }) {
       "if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Build lỗi. Dán thông báo lỗi cuối cho người phụ trách firmware.'; return }",
       "idf.py -p $com flash",
     ]
-    : ["pio run -t upload --upload-port $com"];
+    : ["if ($pio -eq 'pio') { pio run -t upload --upload-port $com } else { & $pyCmd -m platformio run -t upload --upload-port $com }"];
   const body = [
     "$ErrorActionPreference = 'Continue'",
     "$dir = " + psQuote(dir),
@@ -266,10 +281,32 @@ export function firmwareScript({ kind = "rail", firmwareDir = "" }) {
     "$name = " + psQuote(fw.name),
     "$branch = " + psQuote(fw.branch),
     "$marker = " + psQuote(fw.marker),
-    "if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Say 'LOI' 'Máy này chưa cài git.'; return }",
-    fw.tool === "idf"
-      ? "if (-not (Get-Command idf.py -ErrorAction SilentlyContinue)) { Say 'LOI' 'Không thấy idf.py. Mở ESP-IDF 6.3 PowerShell từ menu Start rồi dán lại (chưa cài thì cài ESP-IDF 6.3 trước).'; return }"
-      : "if (-not (Get-Command pio -ErrorAction SilentlyContinue)) { Say 'LOI' 'Không thấy lệnh pio. Cài PlatformIO (pip install platformio) rồi chạy lại.'; return }",
+    ...NEED_HELPER,
+    "if (-not (Need 'git' 'git' 'Git.Git')) { Say 'LOI' 'Cần git để tải firmware. Cài git rồi chạy lại.'; return }",
+    ...(fw.tool === "idf"
+      ? [
+        "if (-not (Get-Command idf.py -ErrorAction SilentlyContinue)) {",
+        "  if (-not (Need 'eim' 'ESP-IDF (công cụ cài eim)' 'Espressif.EIM-CLI')) { Say 'LOI' 'Cần ESP-IDF 6.3 để build. Cài ESP-IDF rồi chạy lại.'; return }",
+        "  Say 'OK' 'Đang cài ESP-IDF 6.3, vài GB và có thể mất lâu...'",
+        "  eim install -i v6.3",
+        "  Say 'CHU Y' 'Cài xong ESP-IDF: mở ESP-IDF PowerShell từ menu Start, rồi dán lại lệnh này. Nếu eim báo không có v6.3, chạy eim wizard để chọn phiên bản.'",
+        "  return",
+        "}",
+      ]
+      : [
+        "$pio = $null",
+        "if (Get-Command pio -ErrorAction SilentlyContinue) { $pio = 'pio' } else {",
+        "  & python --version 2>$null | Out-Null",
+        "  if ($LASTEXITCODE -ne 0) { [void](Need 'py' 'Python' 'Python.Python.3.12') }",
+        "  $pyCmd = if (Get-Command python -ErrorAction SilentlyContinue) { 'python' } elseif (Get-Command py -ErrorAction SilentlyContinue) { 'py' } else { '' }",
+        "  if (-not $pyCmd) { Say 'LOI' 'Cần Python để cài PlatformIO. Mở PowerShell mới sau khi cài Python rồi chạy lại.'; return }",
+        "  $a = Read-Host 'Máy chưa có PlatformIO. Tải và cài ngay bằng pip? (Y/N)'",
+        "  if ($a -notmatch '^[Yy]') { return }",
+        "  & $pyCmd -m pip install platformio",
+        "  if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Cài PlatformIO thất bại.'; return }",
+        "  $pio = $pyCmd + ' -m platformio'",
+        "}",
+      ]),
     "$home2 = Join-Path $HOME ('CrabSense\\' + $name)",
     "$at = @($dir, (Get-Location).Path, $home2) | Where-Object { $_ -and (Test-Path (Join-Path $_ $marker)) } | Select-Object -First 1",
     "if ($at) { $dir = $at; Say 'OK' ('Thư mục firmware: ' + $dir) } else {",

@@ -133,7 +133,9 @@ test("the script finds the Kiosk folder or clones it instead of assuming a path"
   const empty = setupScript({ backendUrl: "http://x" });
   assert.match(empty, /\$dir = ''/);
   assert.match(empty, /git clone \$repo \$target/);
-  assert.match(empty, /Get-Command \$tool/);
+  assert.match(empty, /Need 'git' 'git' 'Git\.Git'/);
+  assert.match(empty, /Need 'dotnet' '\.NET SDK 8' 'Microsoft\.DotNet\.SDK\.8'/);
+  assert.match(empty, /Tải và cài ngay bằng winget/);
   assert.doesNotMatch(empty, /E:\\RAS_IOT_BE/);
   assert.match(setupScript({ backendUrl: "http://x", kioskDir: "D:\\Kho Kiosk" }), /\$dir = 'D:\\Kho Kiosk'/);
 });
@@ -179,4 +181,16 @@ test("firmware script builds and flashes per controller kind", () => {
     assert.ok(script.endsWith("\n}"));
     assert.doesNotMatch(script, /^\s*(else|elseif)\b/m);
   }
+});
+
+// 2026-12-02 22:25 (+07): thiếu công cụ thì hỏi rồi cài bằng winget; ESP-IDF cài qua eim, PlatformIO qua pip.
+test("scripts offer to install missing tools instead of stopping", () => {
+  const rail = firmwareScript({ kind: "rail" });
+  assert.match(rail, /Espressif\.EIM-CLI/);
+  assert.match(rail, /eim install -i v6\.3/);
+  const device = firmwareScript({ kind: "device" });
+  assert.match(device, /pip install platformio/);
+  assert.match(device, /Python\.Python\.3\.12/);
+  assert.match(device, /platformio run -t upload/);
+  assert.doesNotMatch(setupScript({ backendUrl: "http://x", part: "controller" }), /winget/);
 });
