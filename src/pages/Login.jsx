@@ -4,15 +4,15 @@ import { useNavigate } from "react-router-dom";
 import PropTypes from "prop-types";
 
 import {
-  Activity,
   ArrowRight,
+  BarChart3,
   Eye,
   EyeOff,
   LoaderCircle,
   LockKeyhole,
-  SlidersHorizontal,
-  Thermometer,
-  TrendingUp,
+  Settings,
+  ShieldCheck,
+  Sprout,
   UserRound,
   X,
   CircleAlert,
@@ -38,10 +38,10 @@ const textGlow = {
 
 function FeatureRow({ t }) {
   const items = [
-    { icon: Activity, label: t("login.featureMonitor") },
-    { icon: SlidersHorizontal, label: t("login.featureManage") },
-    { icon: Thermometer, label: t("login.featureEnvironment") },
-    { icon: TrendingUp, label: t("login.featureYield") },
+    { icon: BarChart3, label: t("login.featureMonitor") },
+    { icon: Settings, label: t("login.featureManage") },
+    { icon: Sprout, label: t("login.featureEnvironment") },
+    { icon: ShieldCheck, label: t("login.featureYield") },
   ];
 
   // 2026-12-03 00:45 (+07): tính năng thành 4 thẻ trắng có ô icon xanh nhạt thay vì 4 vòng tròn.
@@ -50,10 +50,10 @@ function FeatureRow({ t }) {
       {items.map(({ icon: Icon, label }) => (
         <div
           key={label}
-          className="flex min-w-0 items-center gap-3 rounded-full border border-[#d3e8e1] bg-white/85 py-2 pl-2 pr-4 text-left shadow-[0_4px_14px_rgba(20,126,117,0.07)] min-[1500px]:py-3 min-[1500px]:pl-3"
+          className="flex min-w-0 items-center gap-3 rounded-full border border-[#d6e9e3] bg-white py-2 pl-2 pr-4 text-left shadow-[0_4px_14px_rgba(20,126,117,0.07)] min-[1500px]:py-3 min-[1500px]:pl-3"
         >
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#dff3ea] text-[#147e75] min-[1500px]:h-12 min-[1500px]:w-12">
-            <Icon size={20} strokeWidth={2} aria-hidden="true" />
+            <Icon size={22} strokeWidth={2.4} aria-hidden="true" />
           </div>
           <p className="min-w-0 whitespace-pre-line text-[11.5px] font-semibold leading-[1.3] text-[#153b56] min-[1500px]:text-[15px]">
             {label}
@@ -403,7 +403,7 @@ function Login() {
         ...fontStyle,
         colorScheme: "light",
         // 2026-12-03 01:10 (+07): nền mint chuyển sắc, dải cong vẽ bằng SVG (không dùng ảnh, không chấm).
-        backgroundImage: "linear-gradient(180deg, #f4fbf9 0%, #eaf6f3 55%, #e3f3ee 100%)",
+        backgroundImage: "linear-gradient(180deg, #fafefd 0%, #f3fbf8 60%, #eef9f5 100%)",
       }}
     >
       {/* 2026-12-03 01:05 (+07): bỏ ảnh nền và ảnh slogan do AI tạo; nền sáng phẳng giống System Admin. */}
@@ -413,31 +413,28 @@ function Login() {
         preserveAspectRatio="none"
         className="pointer-events-none absolute inset-0 h-full w-full"
       >
+        {/* 2026-12-03 01:35 (+07): sóng nhạt, mềm, gần với bản thiết kế mẫu: nền gần trắng, dải mint nhạt ở góc trên trái và đáy. */}
         <defs>
-          <linearGradient id="lg-wave-a" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#a9e2d0" />
-            <stop offset="1" stopColor="#d8f1e8" />
+          <linearGradient id="lg-wave-top" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#cdeee2" />
+            <stop offset="1" stopColor="#f2fbf8" stopOpacity="0" />
           </linearGradient>
-          <linearGradient id="lg-wave-b" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#9fdcc8" />
-            <stop offset="1" stopColor="#c9ece0" />
+          <linearGradient id="lg-wave-bot" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#e6f6f0" stopOpacity="0.2" />
+            <stop offset="1" stopColor="#c3e9db" />
           </linearGradient>
         </defs>
-        {/* 2026-12-03 01:25 (+07): sóng uốn lượn rõ hơn: biên độ lớn, nhiều lớp, thêm đường mảnh chạy theo sóng. */}
-        <path d="M0 0 H640 C560 120 420 120 320 210 C220 300 260 400 140 470 C80 505 30 500 0 520 Z" fill="url(#lg-wave-a)" opacity="0.7" />
-        <path d="M0 0 H430 C380 90 270 90 190 160 C110 230 120 300 0 360 Z" fill="#8fd6c0" opacity="0.45" />
-        <path d="M0 130 C120 90 210 170 330 120 C450 70 520 10 640 0" fill="none" stroke="#ffffff" strokeWidth="3" opacity="0.7" />
-        <path d="M0 450 C180 360 330 520 560 520 C800 520 960 360 1180 420 C1300 452 1380 520 1440 470 V900 H0 Z" fill="url(#lg-wave-b)" opacity="0.6" />
-        <path d="M0 600 C200 520 380 700 640 690 C900 680 1040 520 1260 580 C1350 605 1400 650 1440 630 V900 H0 Z" fill="#a6dfcc" opacity="0.75" />
-        <path d="M0 720 C240 650 420 800 700 790 C960 780 1120 680 1300 720 C1370 735 1410 760 1440 750 V900 H0 Z" fill="#8fd3bd" opacity="0.8" />
-        <path d="M0 640 C200 560 380 740 640 730 C900 720 1040 560 1260 620 C1350 645 1400 690 1440 670" fill="none" stroke="#ffffff" strokeWidth="3" opacity="0.65" />
-        <path d="M0 770 C240 700 420 850 700 840 C960 830 1120 730 1300 770 C1370 785 1410 810 1440 800" fill="none" stroke="#ffffff" strokeWidth="2.5" opacity="0.55" />
-        <path d="M1440 90 C1340 170 1280 250 1130 270 C1260 300 1380 280 1440 230 Z" fill="#bfe8da" opacity="0.55" />
+        <path d="M0 0 H560 C470 70 360 110 270 190 C170 280 90 330 0 340 Z" fill="url(#lg-wave-top)" opacity="0.9" />
+        <path d="M0 0 H330 C260 60 130 90 0 215 Z" fill="#c2e9db" opacity="0.5" />
+        <path d="M0 730 C260 690 520 800 840 850 C1120 895 1350 810 1440 650 V900 H0 Z" fill="url(#lg-wave-bot)" opacity="0.85" />
+        <path d="M0 815 C300 795 580 880 900 890 C1180 898 1360 850 1440 790 V900 H0 Z" fill="#b9e5d5" opacity="0.6" />
+        <path d="M1440 560 C1385 650 1325 705 1230 745 C1330 752 1400 735 1440 705 Z" fill="#c9ece0" opacity="0.6" />
+        <path d="M0 760 C260 720 520 820 840 868 C1120 910 1350 830 1440 690" fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.6" />
       </svg>
 
       <div className="relative z-10 flex min-h-dvh w-full min-w-0 flex-col">
         <div className="box-border w-full min-w-0 flex-1 overflow-x-hidden px-5 py-4 min-[960px]:flex min-[960px]:items-center min-[960px]:px-7 min-[960px]:pr-10">
-          <div className="mx-auto box-border flex w-full min-w-0 max-w-full flex-col items-center justify-center gap-5 min-[960px]:grid min-[960px]:h-full min-[960px]:max-w-[1280px] min-[960px]:grid-cols-[12fr_10fr] min-[960px]:items-stretch min-[960px]:gap-3">
+          <div className="mx-auto box-border flex w-full min-w-0 max-w-full flex-col items-center justify-center gap-5 min-[960px]:grid min-[960px]:h-full min-[960px]:max-w-[1280px] min-[1500px]:max-w-[1560px] min-[960px]:grid-cols-[12fr_10fr] min-[960px]:items-stretch min-[960px]:gap-3">
             <BrandColumn t={t} />
             <div className="flex w-full min-w-0 items-center justify-center py-2">
               {card}
