@@ -25,6 +25,7 @@ import {
   isSystemAdministratorRole,
 } from "../constants/roles";
 import useTranslation from "../hooks/useTranslation";
+import LoginWaves, { LOGIN_WAVE_BASE } from "./LoginWaves";
 
 const REMEMBERED_USERNAME_KEY = "crabsense.rememberedUsername";
 
@@ -50,12 +51,12 @@ function FeatureRow({ t }) {
       {items.map(({ icon: Icon, label }) => (
         <div
           key={label}
-          className="flex min-w-0 items-center gap-3 rounded-full border border-[#d6e9e3] bg-white py-2 pl-2 pr-4 text-left shadow-[0_4px_14px_rgba(20,126,117,0.07)] min-[1500px]:py-3 min-[1500px]:pl-3"
+          className="flex min-w-0 items-center gap-3 rounded-full border border-[#cfe6e0] bg-white/80 py-2 pl-2 pr-4 text-left shadow-[0_2px_8px_rgba(20,126,117,0.04)] min-[1500px]:py-3 min-[1500px]:pl-3"
         >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#dff3ea] text-[#147e75] min-[1500px]:h-12 min-[1500px]:w-12">
-            <Icon size={22} strokeWidth={2.4} aria-hidden="true" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#dff3ea] text-[#147e75] min-[1500px]:h-[54px] min-[1500px]:w-[54px]">
+            <Icon size={24} strokeWidth={2.4} className="min-[1500px]:!h-[32px] min-[1500px]:!w-[32px]" aria-hidden="true" />
           </div>
-          <p className="min-w-0 whitespace-pre-line text-[11.5px] font-semibold leading-[1.3] text-[#153b56] min-[1500px]:text-[15px]">
+          <p className="min-w-0 whitespace-pre-line text-[11.5px] font-medium leading-[1.3] text-[#153b56] min-[1500px]:text-[17px]">
             {label}
           </p>
         </div>
@@ -240,7 +241,7 @@ function Login() {
             <UserRound
               size={21}
               aria-hidden="true"
-              className={`pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 ${
+              className={`pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 min-[1500px]:left-4 min-[1500px]:!h-[28px] min-[1500px]:!w-[28px] ${
                 hasAuthError ? "text-[#DC2626]" : "text-[#147e75]"
               }`}
             />
@@ -274,7 +275,7 @@ function Login() {
             <LockKeyhole
               size={21}
               aria-hidden="true"
-              className={`pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 ${
+              className={`pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 min-[1500px]:left-4 min-[1500px]:!h-[28px] min-[1500px]:!w-[28px] ${
                 hasAuthError ? "text-[#DC2626]" : "text-[#147e75]"
               }`}
             />
@@ -302,9 +303,9 @@ function Login() {
                 showPassword ? t("login.hidePassword") : t("login.showPassword")
               }
               aria-pressed={showPassword}
-              className="absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#8A9BA3] hover:bg-black/5 disabled:opacity-50"
+              className="absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#5f8f8a] hover:bg-black/5 disabled:opacity-50"
             >
-              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+              {showPassword ? <EyeOff size={20} className="min-[1500px]:!h-6 min-[1500px]:!w-6" /> : <Eye size={20} className="min-[1500px]:!h-6 min-[1500px]:!w-6" />}
             </button>
           </div>
 
@@ -403,34 +404,11 @@ function Login() {
         ...fontStyle,
         colorScheme: "light",
         // 2026-12-03 01:10 (+07): nền mint chuyển sắc, dải cong vẽ bằng SVG (không dùng ảnh, không chấm).
-        backgroundImage: "linear-gradient(180deg, #fafefd 0%, #f3fbf8 60%, #eef9f5 100%)",
+        backgroundColor: LOGIN_WAVE_BASE,
       }}
     >
       {/* 2026-12-03 01:05 (+07): bỏ ảnh nền và ảnh slogan do AI tạo; nền sáng phẳng giống System Admin. */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 1440 900"
-        preserveAspectRatio="none"
-        className="pointer-events-none absolute inset-0 h-full w-full"
-      >
-        {/* 2026-12-03 01:35 (+07): sóng nhạt, mềm, gần với bản thiết kế mẫu: nền gần trắng, dải mint nhạt ở góc trên trái và đáy. */}
-        <defs>
-          <linearGradient id="lg-wave-top" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#cdeee2" />
-            <stop offset="1" stopColor="#f2fbf8" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="lg-wave-bot" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#e6f6f0" stopOpacity="0.2" />
-            <stop offset="1" stopColor="#c3e9db" />
-          </linearGradient>
-        </defs>
-        <path d="M0 0 H560 C470 70 360 110 270 190 C170 280 90 330 0 340 Z" fill="url(#lg-wave-top)" opacity="0.9" />
-        <path d="M0 0 H330 C260 60 130 90 0 215 Z" fill="#c2e9db" opacity="0.5" />
-        <path d="M0 730 C260 690 520 800 840 850 C1120 895 1350 810 1440 650 V900 H0 Z" fill="url(#lg-wave-bot)" opacity="0.85" />
-        <path d="M0 815 C300 795 580 880 900 890 C1180 898 1360 850 1440 790 V900 H0 Z" fill="#b9e5d5" opacity="0.6" />
-        <path d="M1440 560 C1385 650 1325 705 1230 745 C1330 752 1400 735 1440 705 Z" fill="#c9ece0" opacity="0.6" />
-        <path d="M0 760 C260 720 520 820 840 868 C1120 910 1350 830 1440 690" fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.6" />
-      </svg>
+      <LoginWaves />
 
       <div className="relative z-10 flex min-h-dvh w-full min-w-0 flex-col">
         <div className="box-border w-full min-w-0 flex-1 overflow-x-hidden px-5 py-4 min-[960px]:flex min-[960px]:items-center min-[960px]:px-7 min-[960px]:pr-10">
