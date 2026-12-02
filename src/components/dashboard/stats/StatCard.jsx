@@ -1,4 +1,3 @@
-// 2026-12-03 02:15 (+07): icon tile nhiều màu (xanh dương/ngọc/lá/đỏ), chữ mờ icon nền, bóng mềm.
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -8,9 +7,9 @@ import { useRevealActive } from "@/components/ui/PageReveal";
 
 const toneStyles = {
   default: {
-    icon: "text-[#1f6fb5]",
-    iconBackground: "bg-gradient-to-br from-[#e6f2fb] to-[#cfe5f6]",
-    iconBorder: "border-[#bcd9ef]",
+    icon: "text-[#153b56]",
+    iconBackground: "bg-[#edf6f3]",
+    iconBorder: "border-[#dcebe8]",
     value: "text-[#153b56]",
     badge: "text-[#526f79] bg-[#edf6f3]",
     line: "bg-[#526f79]",
@@ -18,8 +17,8 @@ const toneStyles = {
 
   bio: {
     icon: "text-[#147e75]",
-    iconBackground: "bg-gradient-to-br from-[#e1f6ef] to-[#c4ebdd]",
-    iconBorder: "border-[#a9dccb]",
+    iconBackground: "bg-[#147e75]/10",
+    iconBorder: "border-[#147e75]/15",
     value: "text-[#147e75]",
     badge: "text-[#147e75] bg-[#147e75]/10",
     line: "bg-[#147e75]",
@@ -27,8 +26,8 @@ const toneStyles = {
 
   success: {
     icon: "text-[#1a8a5a]",
-    iconBackground: "bg-gradient-to-br from-[#e7f7e6] to-[#cdeccb]",
-    iconBorder: "border-[#b4dfb1]",
+    iconBackground: "bg-[#1a8a5a]/10",
+    iconBorder: "border-[#1a8a5a]/15",
     value: "text-[#153b56]",
     badge: "text-[#1a8a5a] bg-[#1a8a5a]/10",
     line: "bg-[#1a8a5a]",
@@ -36,8 +35,8 @@ const toneStyles = {
 
   danger: {
     icon: "text-[#b93838]",
-    iconBackground: "bg-gradient-to-br from-[#fdeaea] to-[#f8d0d0]",
-    iconBorder: "border-[#f0bcbc]",
+    iconBackground: "bg-red-500/10",
+    iconBorder: "border-red-500/20",
     value: "text-[#b93838]",
     badge: "text-[#b93838] bg-red-500/10",
     line: "bg-[#b93838]",
@@ -88,20 +87,13 @@ function StatCard({
         "hover:-translate-y-1",
         "hover:border-[#147e75]/30",
         "hover:bg-[#f7fbfa]",
-        "hover:shadow-[0_14px_34px_rgba(20,126,117,0.16)]",
+        "hover:shadow-[0_10px_30px_rgba(0,0,0,0.18)]",
       ].join(" ")}
       style={{
         animationDelay: `${cardDelay}ms`,
       }}
     >
-      <CardContent className="relative flex h-full flex-col gap-5 p-5">
-        {Icon && (
-          <Icon
-            aria-hidden="true"
-            strokeWidth={1.4}
-            className={["pointer-events-none absolute -bottom-3 -right-3 h-28 w-28 opacity-[0.07]", styles.icon].join(" ")}
-          />
-        )}
+      <CardContent className="flex h-full flex-col gap-5 p-5">
         {/* ====================================
             ICON AND STATUS BADGE
            ==================================== */}

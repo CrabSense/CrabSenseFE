@@ -1,4 +1,3 @@
-// 2026-12-03 02:10 (+07): nền gradient mint + sóng mờ cố định (glass portal) giống phong cách trang login.
 // 2026-12-03 01:46 (+07): nội dung trang cùng khung System Admin (mx-auto max-w-[1800px], px-4/sm:px-6, pt-5).
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect, useState } from "react";
@@ -9,7 +8,6 @@ import OverviewLayout from "./OverviewLayout.jsx";
 import AdminHeader from "./AdminHeader.jsx";
 import PageScrollbar from "./PageScrollbar.jsx";
 import ScrollToTop from "./ScrollToTop.jsx";
-import LoginWaves from "../../pages/LoginWaves.jsx";
 
 function AdminLayout() {
   const location = useLocation();
@@ -56,11 +54,7 @@ function AdminLayout() {
   if (systemWorkspace) return <OverviewLayout />;
 
   return (
-    <div className="farm-portal relative min-h-screen">
-      {/* BACKDROP: sóng mint mờ cố định phía sau nội dung */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 opacity-70">
-        <LoginWaves />
-      </div>
+    <div className="min-h-screen bg-[#edf6f5]">
       {/* RESET SCROLL WHEN ROUTE CHANGES */}
       <ScrollToTop />
 
@@ -100,6 +94,8 @@ function AdminLayout() {
             "min-h-[calc(100vh-64px)]",
             "min-w-0",
 
+            // Dashboard background
+            "bg-[#edf6f5]",
 
             // Khung nội dung giống System Admin
             "mx-auto max-w-[1800px] px-4 pb-8 pt-5 sm:px-6",

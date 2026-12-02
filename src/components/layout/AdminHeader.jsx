@@ -93,10 +93,9 @@ function AdminHeader({ onOpenSidebar }) {
         "flex flex-wrap items-center gap-3",
 
         // Giống header System Admin
-        "border-b border-white/70",
-        "bg-white/55",
-        "shadow-[0_6px_24px_rgba(20,126,117,0.06)]",
-        "backdrop-blur-xl",
+        "border-b border-[#dcebe9]",
+        "bg-[#f8fcfb]/95",
+        "backdrop-blur-lg",
 
         // Header transition
         "transition-[background-color,border-color]",

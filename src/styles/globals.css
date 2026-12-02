@@ -522,34 +522,3 @@ body::-webkit-scrollbar {
     opacity: 1 !important;
   }
 }
-
-
-/* 2026-12-03 02:20 (+07): "glass portal" cho khu quản trị trại — thẻ kính mờ, hero có sóng, đồng bộ phong cách login.
-   Chỉ áp dụng trong .farm-portal (System Admin dùng layout khác nên không bị ảnh hưởng). */
-.farm-portal main :is([class*="border-[#dcebe8]"], [class*="border-[#147e75]/10"]):is([class*="bg-[#ffffff]"], [class*="bg-white"]):not(input):not(select):not(button) {
-  background-color: rgba(255, 255, 255, 0.8);
-  border-color: rgba(255, 255, 255, 0.95);
-  box-shadow:
-    0 10px 30px rgba(20, 126, 117, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-}
-
-.farm-portal main :is([class*="rounded-2xl"]):is([class*="border-[#dcebe8]"], [class*="border-[#147e75]/10"]):is([class*="bg-[#ffffff]"], [class*="bg-white"]) {
-  border-radius: 22px;
-}
-
-/* Hero đầu trang: gradient mint + đường sóng bên phải. */
-.farm-portal main section[class*="border-[#147e75]/10"][class*="bg-[#ffffff]"] {
-  background-image:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 240' preserveAspectRatio='none'><defs><linearGradient id='g' x1='0' y1='1' x2='1' y2='0'><stop offset='0' stop-color='%23a9e0d0' stop-opacity='.55'/><stop offset='1' stop-color='%23e3f5f0' stop-opacity='.2'/></linearGradient></defs><path d='M300 240 C420 190 560 215 700 140 C780 98 850 60 900 0 V240 Z' fill='url(%23g)'/><path d='M520 240 C640 205 760 215 900 120 V240 Z' fill='%2394d8c4' fill-opacity='.35'/></svg>"),
-    linear-gradient(100deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 250, 247, 0.85) 60%, rgba(214, 240, 232, 0.9) 100%);
-  background-repeat: no-repeat;
-  background-position: right bottom, center;
-  background-size: 62% 100%, cover;
-}
-
-.farm-portal main [class*="hover:-translate-y-1"] {
-  will-change: transform;
-}
