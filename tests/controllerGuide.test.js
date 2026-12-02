@@ -137,3 +137,25 @@ test("the script finds the Kiosk folder or clones it instead of assuming a path"
   assert.doesNotMatch(empty, /E:\\RAS_IOT_BE/);
   assert.match(setupScript({ backendUrl: "http://x", kioskDir: "D:\\Kho Kiosk" }), /\$dir = 'D:\\Kho Kiosk'/);
 });
+
+// 2026-12-02 21:55 (+07): lệnh tách hai phần Kiosk và controller, bọc trong & { } để dán được trong PowerShell.
+test("the script splits into a Kiosk part and a controller part wrapped in one block", () => {
+  const args = { backendUrl: "http://x", code: "Y4F4-3WMA", wifiName: "Nha Cua", wifiPassword: "12345678" };
+  const kiosk = setupScript({ ...args, part: "kiosk" });
+  const controller = setupScript({ ...args, part: "controller" });
+  const all = setupScript(args);
+  assert.match(kiosk, /clone/);
+  assert.match(kiosk, /dotnet run/);
+  assert.doesNotMatch(kiosk, /SerialPort|\$ssid/);
+  assert.match(controller, /SerialPort/);
+  assert.match(controller, /\$ssid = 'Nha Cua'/);
+  assert.doesNotMatch(controller, /git clone|dotnet run|\$code/);
+  assert.match(controller, /Kiosk chưa chạy ở cổng 8090/);
+  assert.match(all, /clone/);
+  assert.match(all, /SerialPort/);
+  for (const script of [kiosk, controller, all]) {
+    assert.match(script, /^# .*\n& \{\n/);
+    assert.ok(script.endsWith("\n}"));
+    assert.doesNotMatch(script, /^\s*(else|elseif)\b/m);
+  }
+});

@@ -104,8 +104,7 @@ const RAIL_SERIAL = [
     "  } catch { } finally { if ($p.IsOpen) { $p.Close() } }",
     "  if ($found) { break }",
     "}",
-    "if ($found) { Say 'OK' ('Mạch ' + $found.Code + ' ở ' + $found.Port + ', IP ' + $found.Ip + ', Kiosk http://' + $ip + ':8090') }",
-    "else { Say 'CHU Y' 'Không thấy mạch qua cổng COM nào. Cắm cáp USB, đóng cửa sổ monitor đang giữ cổng, mạch phải chạy firmware feat/rail-device-flow.' }",
+    "if ($found) { Say 'OK' ('Mạch ' + $found.Code + ' ở ' + $found.Port + ', IP ' + $found.Ip + ', Kiosk http://' + $ip + ':8090') } else { Say 'CHU Y' 'Không thấy mạch qua cổng COM nào. Cắm cáp USB, đóng cửa sổ monitor đang giữ cổng, mạch phải chạy firmware feat/rail-device-flow.' }",
     "# 7. Kiểm tra mạch",
     "if ($found -and $found.Ip -match $isIp) {",
     "  try { $s = Invoke-WebRequest ('http://' + $found.Ip + '/api/status') -UseBasicParsing -TimeoutSec 8; Say 'OK' 'Mạch trả lời qua Wi-Fi.' } catch { Say 'CHU Y' 'Máy này chưa gọi được mạch qua Wi-Fi. Kiểm tra cùng mạng Wi-Fi 2,4 GHz.' }",
@@ -146,61 +145,87 @@ const SENSOR_SERIAL = [
     ...AP_SEND,
 ];
 
-export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "", wifiName = "", wifiPassword = "", masked = false, kind = "rail" }) {
+// 2026-12-02 21:55 (+07): tách lệnh thành hai phần (part "kiosk": tải, đăng ký, chạy Kiosk; part "controller": nối mạch); "all" giữ cả hai.
+// 2026-12-02 21:55 (+07): bọc toàn bộ lệnh trong & { ... } và đặt else/elseif cùng dòng với } để dán từng dòng vào PowerShell không bị cắt đứt.
+export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "", wifiName = "", wifiPassword = "", masked = false, kind = "rail", part = "all" }) {
   const ssid = isWifiName(wifiName) && isWifiPassword(wifiPassword) ? String(wifiName) : "";
   const wpass = ssid ? String(wifiPassword) : "";
   const be = String(backendUrl || "").trim().replace(/\/+$/, "");
   const dir = String(kioskDir || "").trim();
   const pass = isProvisionCode(code) ? String(code).trim() : "";
-  return [
-    "# CrabSense: cài đặt Kiosk và nối controller khung ray (dán vào PowerShell, bấm Enter)",
+  const doKiosk = part !== "controller";
+  const doController = part !== "kiosk";
+  const body = [
     "$ErrorActionPreference = 'Continue'",
     "$be = " + psQuote(be),
     "$dir = " + psQuote(dir),
-    "$code = " + psQuote(masked && pass ? MASK : pass),
-    "$ssid = " + psQuote(ssid),
-    "$wpass = " + psQuote(masked && wpass ? MASK : wpass),
+    ...(doKiosk ? ["$code = " + psQuote(masked && pass ? MASK : pass)] : []),
+    ...(doController ? ["$ssid = " + psQuote(ssid), "$wpass = " + psQuote(masked && wpass ? MASK : wpass)] : []),
     "function Say($mark, $text) { Write-Host ('[{0}] {1}' -f $mark, $text) }",
-    "$repo = " + psQuote(KIOSK_REPO),
-    "# 0. Tìm thư mục Kiosk trên máy này; không thấy thì tải từ GitHub",
-    "foreach ($tool in 'git', 'dotnet') { if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { Say 'LOI' ('Máy này chưa cài ' + $tool + '. Cài git và .NET SDK 8 rồi chạy lại.'); return } }",
     "$home2 = Join-Path $HOME 'CrabSense\\CrabSenseKiosk'",
-    "$kioskAt = @($dir, (Get-Location).Path, $home2) | Where-Object { $_ -and (Test-Path (Join-Path $_ 'setup-kiosk.ps1')) } | Select-Object -First 1",
-    "if ($kioskAt) { $dir = $kioskAt; Say 'OK' ('Thư mục Kiosk: ' + $dir) }",
-    "else {",
-    "  $target = if ($dir) { $dir } else { $home2 }",
-    "  Say 'OK' ('Chưa có Kiosk trên máy này, tải về ' + $target)",
-    "  git clone $repo $target 2>&1 | Out-Null",
-    "  if (-not (Test-Path (Join-Path $target 'setup-kiosk.ps1'))) { Say 'LOI' 'Không tải được Kiosk. Kho có thể là kho riêng: đăng nhập GitHub (git credential) rồi chạy lại.'; return }",
-    "  $dir = $target",
-    "}",
-    "Set-Location $dir",
-    "# 1. Lấy code mới của Kiosk",
-    "git fetch origin 2>&1 | Out-Null",
-    "if (git status --porcelain --untracked-files=no) { Say 'CHU Y' 'Thư mục Kiosk có thay đổi chưa lưu, bỏ qua bước lấy code.' }",
-    "else { git switch feat/rail-device-flow 2>&1 | Out-Null; git pull --ff-only 2>&1 | Out-Null; Say 'OK' ('Code Kiosk: ' + (git log --oneline -1)) }",
-    "# 2. Địa chỉ máy này trong mạng LAN (bỏ qua card mạng ảo)",
-    "$cfg = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | Select-Object -First 1",
-    "$ip = if ($cfg) { $cfg.IPv4Address.IPAddress } else { '' }",
-    "if ($ip) { Say 'OK' ('IP máy này: ' + $ip) } else { Say 'LOI' 'Không tìm thấy IP LAN. Kiểm tra máy đã nối Wi-Fi.'; return }",
-    "# 3. Máy chủ",
-    "try { $r = Invoke-WebRequest ($be + '/health') -UseBasicParsing -TimeoutSec 15; Say 'OK' ('Máy chủ trả lời: ' + $be) } catch { Say 'LOI' ('Không gọi được máy chủ ' + $be); return }",
-    "# 4. Đăng ký Kiosk",
-    "[IO.File]::WriteAllText((Join-Path $dir 'be-url.txt'), $be + [Environment]::NewLine)",
-    "powershell -NoProfile -ExecutionPolicy Bypass -File .\\setup-kiosk.ps1 -Status | Out-Null",
-    "if ($LASTEXITCODE -eq 0) { Say 'OK' 'Kiosk đã đăng ký, giữ nguyên.' }",
-    "elseif ($code) { powershell -NoProfile -ExecutionPolicy Bypass -File .\\setup-kiosk.ps1 -BeUrl $be -Code $code; if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Mã đăng ký bị từ chối (sai, đã dùng hoặc hết hạn). Bấm Cấp mã mới trên web rồi sao chép lại.'; return } else { Say 'OK' 'Đã đăng ký Kiosk bằng mã.' } }",
-    "else { Say 'LOI' 'Kiosk chưa đăng ký và chưa có mã. Bấm Cấp mã mới trên web rồi sao chép lại.'; return }",
-    "# 5. Chạy Kiosk ở cổng 8090",
-    "if (-not (Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue)) {",
-    "  Start-Process cmd.exe -ArgumentList '/k', ('set EdgeGateway__BackendUrl=' + $be + '&& dotnet run --urls http://0.0.0.0:8090 --no-launch-profile') -WorkingDirectory $dir",
-    "  for ($i = 0; $i -lt 60 -and -not (Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 2 }",
-    "}",
-    "if (Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue) { Say 'OK' 'Kiosk đang chạy ở cổng 8090 (cửa sổ mới, đừng đóng).' } else { Say 'LOI' 'Kiosk chưa chạy được. Xem cửa sổ Kiosk để biết lỗi.'; return }",
-    ...(kind === "device" ? DEVICE_SERIAL : kind === "sensor" ? SENSOR_SERIAL : RAIL_SERIAL),
+  ];
+  if (doKiosk) {
+    body.push(
+      "$repo = " + psQuote(KIOSK_REPO),
+      "# 0. Tìm thư mục Kiosk trên máy này; không thấy thì tải từ GitHub",
+      "foreach ($tool in 'git', 'dotnet') { if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { Say 'LOI' ('Máy này chưa cài ' + $tool + '. Cài git và .NET SDK 8 rồi chạy lại.'); return } }",
+      "$kioskAt = @($dir, (Get-Location).Path, $home2) | Where-Object { $_ -and (Test-Path (Join-Path $_ 'setup-kiosk.ps1')) } | Select-Object -First 1",
+      "if ($kioskAt) { $dir = $kioskAt; Say 'OK' ('Thư mục Kiosk: ' + $dir) } else {",
+      "  $target = if ($dir) { $dir } else { $home2 }",
+      "  Say 'OK' ('Chưa có Kiosk trên máy này, tải về ' + $target)",
+      "  git clone $repo $target 2>&1 | Out-Null",
+      "  if (-not (Test-Path (Join-Path $target 'setup-kiosk.ps1'))) { Say 'LOI' 'Không tải được Kiosk. Kho có thể là kho riêng: đăng nhập GitHub (git credential) rồi chạy lại.'; return }",
+      "  $dir = $target",
+      "}",
+      "Set-Location $dir",
+      "# 1. Lấy code mới của Kiosk",
+      "git fetch origin 2>&1 | Out-Null",
+      "if (git status --porcelain --untracked-files=no) { Say 'CHU Y' 'Thư mục Kiosk có thay đổi chưa lưu, bỏ qua bước lấy code.' } else { git switch feat/rail-device-flow 2>&1 | Out-Null; git pull --ff-only 2>&1 | Out-Null; Say 'OK' ('Code Kiosk: ' + (git log --oneline -1)) }",
+      "# 3. Máy chủ",
+      "try { $r = Invoke-WebRequest ($be + '/health') -UseBasicParsing -TimeoutSec 15; Say 'OK' ('Máy chủ trả lời: ' + $be) } catch { Say 'LOI' ('Không gọi được máy chủ ' + $be); return }",
+      "# 4. Đăng ký Kiosk",
+      "[IO.File]::WriteAllText((Join-Path $dir 'be-url.txt'), $be + [Environment]::NewLine)",
+      "powershell -NoProfile -ExecutionPolicy Bypass -File .\\setup-kiosk.ps1 -Status | Out-Null",
+      "if ($LASTEXITCODE -eq 0) { Say 'OK' 'Kiosk đã đăng ký, giữ nguyên.' } elseif ($code) {",
+      "  powershell -NoProfile -ExecutionPolicy Bypass -File .\\setup-kiosk.ps1 -BeUrl $be -Code $code",
+      "  if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Mã đăng ký bị từ chối (sai, đã dùng hoặc hết hạn). Bấm Cấp mã mới trên web rồi sao chép lại.'; return }",
+      "  Say 'OK' 'Đã đăng ký Kiosk bằng mã.'",
+      "} else { Say 'LOI' 'Kiosk chưa đăng ký và chưa có mã. Bấm Cấp mã mới trên web rồi sao chép lại.'; return }",
+      "# 5. Chạy Kiosk ở cổng 8090",
+      "if (-not (Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue)) {",
+      "  Start-Process cmd.exe -ArgumentList '/k', ('set EdgeGateway__BackendUrl=' + $be + '&& dotnet run --urls http://0.0.0.0:8090 --no-launch-profile') -WorkingDirectory $dir",
+      "  for ($i = 0; $i -lt 60 -and -not (Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 2 }",
+      "}",
+      "if (Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue) { Say 'OK' 'Kiosk đang chạy ở cổng 8090 (cửa sổ mới, đừng đóng).' } else { Say 'LOI' 'Kiosk chưa chạy được. Xem cửa sổ Kiosk để biết lỗi.'; return }",
+    );
+  }
+  if (doController) {
+    body.push(
+      "# 2. Địa chỉ máy này trong mạng LAN (bỏ qua card mạng ảo)",
+      "$cfg = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | Select-Object -First 1",
+      "$ip = if ($cfg) { $cfg.IPv4Address.IPAddress } else { '' }",
+      "if ($ip) { Say 'OK' ('IP máy này: ' + $ip) } else { Say 'LOI' 'Không tìm thấy IP LAN. Kiểm tra máy đã nối Wi-Fi.'; return }",
+    );
+    if (!doKiosk) {
+      body.push(
+        "if (-not (Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue)) { Say 'LOI' 'Kiosk chưa chạy ở cổng 8090. Chạy lệnh Kiosk (bước 1) trước, để cửa sổ Kiosk mở rồi chạy lại.'; return }",
+        "Say 'OK' 'Kiosk đang chạy ở cổng 8090.'",
+        "$kioskAt = @($dir, (Get-Location).Path, $home2) | Where-Object { $_ -and (Test-Path (Join-Path $_ 'setup-kiosk.ps1')) } | Select-Object -First 1",
+        "if ($kioskAt) { $dir = $kioskAt }",
+      );
+    }
+    body.push(...(kind === "device" ? DEVICE_SERIAL : kind === "sensor" ? SENSOR_SERIAL : RAIL_SERIAL));
+  }
+  body.push(
     "Write-Host ''",
-    kind === "device" || kind === "sensor"
-      ? "Write-Host 'Xong. Quay lại web, bấm Làm mới, duyệt controller vừa hiện trong thẻ Controller tự đăng ký.'"
-      : "Write-Host 'Xong. Quay lại web, bấm Làm mới, duyệt RailCam vừa hiện rồi vào Khung ray camera > Đăng ký khung.'",
-  ].join("\n");
+    !doController
+      ? "Write-Host 'Xong phần Kiosk. Giữ cửa sổ Kiosk mở, rồi sao chép lệnh nối controller (bước 2).'"
+      : kind === "device" || kind === "sensor"
+        ? "Write-Host 'Xong. Quay lại web, bấm Làm mới, duyệt controller vừa hiện trong thẻ Controller tự đăng ký.'"
+        : "Write-Host 'Xong. Quay lại web, bấm Làm mới, duyệt RailCam vừa hiện rồi vào Khung ray camera > Đăng ký khung.'",
+  );
+  const title = part === "kiosk" ? "# CrabSense bước 1: tải code, đăng ký và chạy Kiosk (dán vào PowerShell, bấm Enter)"
+    : part === "controller" ? "# CrabSense bước 2: nối controller vào Kiosk đang chạy (dán vào PowerShell, bấm Enter)"
+      : "# CrabSense: cài đặt Kiosk và nối controller (dán vào PowerShell, bấm Enter)";
+  return [title, "& {", ...body.map(line => (line ? "  " + line : line)), "}"].join("\n");
 }
