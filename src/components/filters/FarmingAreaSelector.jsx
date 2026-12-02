@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Check, ChevronDown, MapPin } from "lucide-react";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -158,15 +159,15 @@ function FarmingAreaSelector() {
 
         open
           ? [
-              "border-[#77FF00]/35",
-              "bg-[#0E1B11]",
-              "shadow-[0_0_0_1px_rgba(119,255,0,0.035),0_8px_28px_rgba(0,0,0,0.18)]",
+              "border-[#147e75]/35",
+              "bg-[#f7fbfa]",
+              "shadow-[0_0_0_1px_rgba(20,126,117,0.035),0_8px_28px_rgba(0,0,0,0.18)]",
             ].join(" ")
           : [
-              "border-[#77FF00]/10",
-              "bg-[#0B120D]",
-              "hover:border-[#77FF00]/25",
-              "hover:bg-[#0D1810]",
+              "border-[#147e75]/10",
+              "bg-[#f7fbfa]",
+              "hover:border-[#147e75]/25",
+              "hover:bg-[#f7fbfa]",
             ].join(" "),
 
         "max-[1200px]:max-w-[350px]",
@@ -191,16 +192,16 @@ function FarmingAreaSelector() {
 
           open
             ? [
-                "border-[#77FF00]/30",
-                "bg-[#77FF00]/10",
-                "text-[#77FF00]",
+                "border-[#147e75]/30",
+                "bg-[#147e75]/10",
+                "text-[#147e75]",
                 "scale-[1.04]",
               ].join(" ")
             : [
-                "border-[#77FF00]/15",
-                "bg-[#77FF00]/[0.05]",
-                "text-[#77FF00]",
-                "group-hover:bg-[#77FF00]/[0.08]",
+                "border-[#147e75]/15",
+                "bg-[#147e75]/[0.05]",
+                "text-[#147e75]",
+                "group-hover:bg-[#147e75]/[0.08]",
               ].join(" "),
         ].join(" ")}
       >
@@ -231,7 +232,7 @@ function FarmingAreaSelector() {
 
             "transition-colors duration-200",
 
-            open ? "text-[#A7C49F]" : "text-[#7F9083]",
+            open ? "text-[#244b60]" : "text-[#64818b]",
           ].join(" ")}
         >
           {t("areaSelector.label")}
@@ -263,11 +264,11 @@ function FarmingAreaSelector() {
             "transition-colors duration-200",
 
             open
-              ? "text-[#77FF00]"
-              : ["text-[#DCE4DE]", "hover:text-[#77FF00]"].join(" "),
+              ? "text-[#147e75]"
+              : ["text-[#244b60]", "hover:text-[#147e75]"].join(" "),
 
             "focus-visible:ring-2",
-            "focus-visible:ring-[#77FF00]/40",
+            "focus-visible:ring-[#147e75]/40",
 
             "disabled:cursor-not-allowed",
             "disabled:opacity-50",
@@ -296,8 +297,8 @@ function FarmingAreaSelector() {
               "motion-reduce:transition-none",
 
               open
-                ? ["rotate-180", "text-[#77FF00]"].join(" ")
-                : ["rotate-0", "text-[#839185]"].join(" "),
+                ? ["rotate-180", "text-[#147e75]"].join(" ")
+                : ["rotate-0", "text-[#64818b]"].join(" "),
             ].join(" ")}
           />
         </button>
@@ -313,7 +314,7 @@ function FarmingAreaSelector() {
             "flex shrink-0 items-baseline",
             "gap-1 border-l",
 
-            "border-white/[0.08]",
+            "border-[#dcebe8]/[0.08]",
             "pl-2.5",
 
             "max-[1200px]:hidden",
@@ -324,7 +325,7 @@ function FarmingAreaSelector() {
               "text-xs font-bold",
               "tabular-nums",
 
-              "text-[#77FF00]",
+              "text-[#147e75]",
             ].join(" ")}
           >
             {selectedArea.boxCount ?? 0}
@@ -334,7 +335,7 @@ function FarmingAreaSelector() {
             className={[
               "text-[9px] uppercase",
               "tracking-[0.5px]",
-              "text-[#829184]",
+              "text-[#64818b]",
             ].join(" ")}
           >
             {t("areaSelector.boxes")}
@@ -361,8 +362,8 @@ function FarmingAreaSelector() {
           "overflow-y-auto",
           "origin-top-left",
           "rounded-xl border",
-          "border-[#77FF00]/15",
-          "bg-[#090F0B]/[0.98]",
+          "border-[#147e75]/15",
+          "bg-[#f7fbfa]/[0.98]",
           "p-[7px]",
           "shadow-[0_20px_55px_rgba(0,0,0,0.55)]",
           "backdrop-blur-[18px]",
@@ -422,22 +423,22 @@ function FarmingAreaSelector() {
 
             !selectedAreaId
               ? [
-                  "border-[#77FF00]/15",
-                  "bg-[#77FF00]/[0.08]",
-                  "text-[#77FF00]",
+                  "border-[#147e75]/15",
+                  "bg-[#147e75]/[0.08]",
+                  "text-[#147e75]",
                 ].join(" ")
               : [
                   "border-transparent",
-                  "text-[#AAB5AD]",
+                  "text-[#416573]",
 
-                  "hover:border-[#77FF00]/10",
-                  "hover:bg-[#77FF00]/[0.045]",
-                  "hover:text-[#F4F7F4]",
+                  "hover:border-[#147e75]/10",
+                  "hover:bg-[#147e75]/[0.045]",
+                  "hover:text-[#153b56]",
                 ].join(" "),
 
             "focus-visible:outline-none",
             "focus-visible:ring-2",
-            "focus-visible:ring-[#77FF00]/40",
+            "focus-visible:ring-[#147e75]/40",
           ].join(" ")}
         >
           <div className="flex min-w-0 flex-col gap-1">
@@ -447,7 +448,7 @@ function FarmingAreaSelector() {
               {t("areaSelector.allAreas")}
             </strong>
 
-            <span className="text-[10px] text-[#839185]">
+            <span className="text-[10px] text-[#64818b]">
               {t("areaSelector.viewCompleteSystem")}
             </span>
           </div>
@@ -465,7 +466,7 @@ function FarmingAreaSelector() {
             ].join(" ")}
             aria-hidden="true"
           >
-            <Check size={15} className="text-[#77FF00]" />
+            <Check size={15} className="text-[#147e75]" />
           </span>
         </button>
 
@@ -473,7 +474,7 @@ function FarmingAreaSelector() {
             DIVIDER
            ==================================== */}
 
-        <div className="mx-1 my-[5px] h-px bg-white/[0.06]" />
+        <div className="mx-1 my-[5px] h-px bg-[#edf6f3]" />
 
         {/* ====================================
             INDIVIDUAL FARMING AREAS
@@ -506,22 +507,22 @@ function FarmingAreaSelector() {
 
                 isSelected
                   ? [
-                      "border-[#77FF00]/15",
-                      "bg-[#77FF00]/[0.08]",
-                      "text-[#77FF00]",
+                      "border-[#147e75]/15",
+                      "bg-[#147e75]/[0.08]",
+                      "text-[#147e75]",
                     ].join(" ")
                   : [
                       "border-transparent",
-                      "text-[#AAB5AD]",
+                      "text-[#416573]",
 
-                      "hover:border-[#77FF00]/10",
-                      "hover:bg-[#77FF00]/[0.045]",
-                      "hover:text-[#F4F7F4]",
+                      "hover:border-[#147e75]/10",
+                      "hover:bg-[#147e75]/[0.045]",
+                      "hover:text-[#153b56]",
                     ].join(" "),
 
                 "focus-visible:outline-none",
                 "focus-visible:ring-2",
-                "focus-visible:ring-[#77FF00]/40",
+                "focus-visible:ring-[#147e75]/40",
               ].join(" ")}
             >
               {/* AREA INFORMATION */}
@@ -534,7 +535,7 @@ function FarmingAreaSelector() {
                   {getAreaLabel(area)}
                 </strong>
 
-                <span className="text-[10px] text-[#839185]">
+                <span className="text-[10px] text-[#64818b]">
                   {area.boxCount ?? 0} {t("areaSelector.boxes")}
                   {" · "}
                   {area.crabCount ?? 0} {t("areaSelector.crabs")}
@@ -554,7 +555,7 @@ function FarmingAreaSelector() {
                 ].join(" ")}
                 aria-hidden="true"
               >
-                <Check size={15} className="text-[#77FF00]" />
+                <Check size={15} className="text-[#147e75]" />
               </span>
             </button>
           );
@@ -565,7 +566,7 @@ function FarmingAreaSelector() {
            ==================================== */}
 
         {areaList.length === 0 && (
-          <div className="px-4 py-[18px] text-center text-[11px] text-[#839185]">
+          <div className="px-4 py-[18px] text-center text-[11px] text-[#64818b]">
             {t("areaSelector.noActiveAreas")}
           </div>
         )}

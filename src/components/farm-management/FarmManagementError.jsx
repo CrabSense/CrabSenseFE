@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { AlertTriangle, RefreshCw, ShieldAlert } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -36,12 +37,12 @@ function FarmManagementError({ message, onRetry }) {
               </p>
 
               {/* ERROR TITLE */}
-              <h2 className="text-base font-semibold text-[#F4F7F4]">
+              <h2 className="text-base font-semibold text-[#153b56]">
                 {t("farm.unableToLoad")}
               </h2>
 
               {/* ERROR MESSAGE */}
-              <p className="break-words text-xs leading-relaxed text-[#ACB9AE]">
+              <p className="break-words text-xs leading-relaxed text-[#416573]">
                 {message || t("farm.unexpectedError")}
               </p>
             </div>
@@ -62,18 +63,18 @@ function FarmManagementError({ message, onRetry }) {
         </div>
 
         {/* ERROR HELP / TROUBLESHOOTING */}
-        <Alert className="mt-6 border-[#24382A] bg-[#0D1510] text-[#ACB9AE]">
+        <Alert className="mt-6 border-[#dcebe8] bg-[#ffffff] text-[#416573]">
           <AlertTriangle
             size={15}
-            className="text-[#E4B85D]"
+            className="text-[#b7791f]"
             aria-hidden="true"
           />
 
-          <AlertTitle className="text-xs font-semibold text-[#F4F7F4]">
+          <AlertTitle className="text-xs font-semibold text-[#153b56]">
             {t("farm.dataLoadingInterrupted")}
           </AlertTitle>
 
-          <AlertDescription className="text-xs leading-relaxed text-[#8C9A90]">
+          <AlertDescription className="text-xs leading-relaxed text-[#526f79]">
             {t("farm.connectionHelp")}
           </AlertDescription>
         </Alert>

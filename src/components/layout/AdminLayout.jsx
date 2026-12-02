@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
@@ -52,7 +53,7 @@ function AdminLayout() {
   if (systemWorkspace) return <OverviewLayout />;
 
   return (
-    <div className="min-h-screen bg-[#050806]">
+    <div className="min-h-screen bg-[#edf6f5]">
       {/* RESET SCROLL WHEN ROUTE CHANGES */}
       <ScrollToTop />
 
@@ -93,7 +94,7 @@ function AdminLayout() {
             "min-w-0",
 
             // Dashboard background
-            "bg-[radial-gradient(circle_at_80%_0%,rgba(77,255,0,0.025),transparent_25%),#070B08]",
+            "bg-[radial-gradient(circle_at_80%_0%,rgba(20,126,117,0.025),transparent_25%),#f7fbfa]",
 
             // Desktop spacing
             "px-[30px] pb-10 pt-7",

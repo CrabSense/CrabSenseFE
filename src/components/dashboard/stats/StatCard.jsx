@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Card, CardContent } from "@/components/ui/card";
 
 import AnimatedKpiValue from "./AnimatedKpiValue";
@@ -6,39 +7,39 @@ import { useRevealActive } from "@/components/ui/PageReveal";
 
 const toneStyles = {
   default: {
-    icon: "text-[#F4F7F4]",
-    iconBackground: "bg-white/5",
-    iconBorder: "border-white/10",
-    value: "text-[#F4F7F4]",
-    badge: "text-[#8C9A90] bg-white/5",
-    line: "bg-[#8C9A90]",
+    icon: "text-[#153b56]",
+    iconBackground: "bg-[#edf6f3]",
+    iconBorder: "border-[#dcebe8]",
+    value: "text-[#153b56]",
+    badge: "text-[#526f79] bg-[#edf6f3]",
+    line: "bg-[#526f79]",
   },
 
   bio: {
-    icon: "text-[#77FF00]",
-    iconBackground: "bg-[#77FF00]/10",
-    iconBorder: "border-[#77FF00]/15",
-    value: "text-[#77FF00]",
-    badge: "text-[#77FF00] bg-[#77FF00]/10",
-    line: "bg-[#77FF00]",
+    icon: "text-[#147e75]",
+    iconBackground: "bg-[#147e75]/10",
+    iconBorder: "border-[#147e75]/15",
+    value: "text-[#147e75]",
+    badge: "text-[#147e75] bg-[#147e75]/10",
+    line: "bg-[#147e75]",
   },
 
   success: {
-    icon: "text-[#55E887]",
-    iconBackground: "bg-[#55E887]/10",
-    iconBorder: "border-[#55E887]/15",
-    value: "text-[#F4F7F4]",
-    badge: "text-[#55E887] bg-[#55E887]/10",
-    line: "bg-[#55E887]",
+    icon: "text-[#1a8a5a]",
+    iconBackground: "bg-[#1a8a5a]/10",
+    iconBorder: "border-[#1a8a5a]/15",
+    value: "text-[#153b56]",
+    badge: "text-[#1a8a5a] bg-[#1a8a5a]/10",
+    line: "bg-[#1a8a5a]",
   },
 
   danger: {
-    icon: "text-[#FF7777]",
+    icon: "text-[#b93838]",
     iconBackground: "bg-red-500/10",
     iconBorder: "border-red-500/20",
-    value: "text-[#FF7777]",
-    badge: "text-[#FF7777] bg-red-500/10",
-    line: "bg-[#FF7777]",
+    value: "text-[#b93838]",
+    badge: "text-[#b93838] bg-red-500/10",
+    line: "bg-[#b93838]",
   },
 };
 
@@ -73,8 +74,8 @@ function StatCard({
 
         // Card appearance
         "overflow-hidden rounded-2xl",
-        "border border-[#24382A]",
-        "bg-[#0D1510] py-0",
+        "border border-[#dcebe8]",
+        "bg-[#ffffff] py-0",
         "shadow-none",
 
         // Hover animation
@@ -84,8 +85,8 @@ function StatCard({
         "motion-reduce:transition-none",
 
         "hover:-translate-y-1",
-        "hover:border-[#77FF00]/30",
-        "hover:bg-[#111C15]",
+        "hover:border-[#147e75]/30",
+        "hover:bg-[#f7fbfa]",
         "hover:shadow-[0_10px_30px_rgba(0,0,0,0.18)]",
       ].join(" ")}
       style={{
@@ -136,7 +137,7 @@ function StatCard({
 
         <div className="flex flex-1 flex-col gap-1.5">
           {/* LABEL */}
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#8C9A90]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#526f79]">
             {label}
           </p>
 
@@ -176,7 +177,7 @@ function StatCard({
 
           {/* DESCRIPTION */}
           {description && (
-            <p className="text-xs leading-relaxed text-[#718077]">
+            <p className="text-xs leading-relaxed text-[#64818b]">
               {description}
             </p>
           )}
@@ -186,7 +187,7 @@ function StatCard({
             BOTTOM ACCENT LINE
            ==================================== */}
 
-        <div className="h-[3px] overflow-hidden rounded-full bg-[#1B2A1F]">
+        <div className="h-[3px] overflow-hidden rounded-full bg-[#edf6f3]">
           <div
             className={[
               "h-full w-1/3 rounded-full",

@@ -1,8 +1,9 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Skeleton } from "@/components/ui/skeleton";
 
 import useTranslation from "@/hooks/useTranslation";
 
-const skeletonClass = "bg-[#1B2A1F]";
+const skeletonClass = "bg-[#edf6f3]";
 
 function MonitoringLoading() {
   const { t } = useTranslation();
@@ -15,7 +16,7 @@ function MonitoringLoading() {
       className="w-full min-w-0 space-y-6"
     >
       {/* Monitoring Header */}
-      <section className="rounded-2xl border border-[#24382A] bg-[#0D1510] p-6">
+      <section className="rounded-2xl border border-[#dcebe8] bg-[#ffffff] p-6">
         <Skeleton className={`mb-4 h-6 w-36 ${skeletonClass}`} />
 
         <Skeleton className={`mb-3 h-9 w-full max-w-md ${skeletonClass}`} />
@@ -28,7 +29,7 @@ function MonitoringLoading() {
         {Array.from({ length: 4 }).map((_, index) => (
           <div
             key={index}
-            className="flex items-center gap-4 rounded-2xl border border-[#24382A] bg-[#0D1510] p-5"
+            className="flex items-center gap-4 rounded-2xl border border-[#dcebe8] bg-[#ffffff] p-5"
           >
             <Skeleton
               className={`h-12 w-12 shrink-0 rounded-xl ${skeletonClass}`}
@@ -50,7 +51,7 @@ function MonitoringLoading() {
         {Array.from({ length: 5 }).map((_, index) => (
           <div
             key={index}
-            className="flex items-center justify-between gap-3 rounded-2xl border border-[#24382A] bg-[#0D1510] p-5"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-[#dcebe8] bg-[#ffffff] p-5"
           >
             <div className="space-y-3">
               <Skeleton className={`h-4 w-20 ${skeletonClass}`} />
@@ -64,7 +65,7 @@ function MonitoringLoading() {
       </section>
 
       {/* Box Monitoring Table */}
-      <section className="min-w-0 overflow-hidden rounded-2xl border border-[#24382A] bg-[#0D1510] p-6">
+      <section className="min-w-0 overflow-hidden rounded-2xl border border-[#dcebe8] bg-[#ffffff] p-6">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-3">
             <Skeleton className={`h-3 w-24 ${skeletonClass}`} />

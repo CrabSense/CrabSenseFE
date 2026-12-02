@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import PropTypes from "prop-types";
 import { SYSTEM_ADMIN_GROUPS } from "./systemAdminNav";
 import {
@@ -148,7 +149,7 @@ function Sidebar({
           onClick={onCloseMobile}
           className={[
             "fixed inset-0 z-[90]",
-            "bg-[#020503]/80",
+            "bg-[#f7fbfa]/80",
             "backdrop-blur-sm",
             "min-[901px]:hidden",
           ].join(" ")}
@@ -163,8 +164,8 @@ function Sidebar({
           "flex h-dvh flex-col",
           "overflow-visible",
 
-          "border-r border-[#77FF00]/10",
-          "bg-[#080D09]",
+          "border-r border-[#147e75]/10",
+          "bg-[#f7fbfa]",
           "shadow-[12px_0_40px_rgba(0,0,0,0.25)]",
 
           "transition-[width,transform]",
@@ -198,21 +199,21 @@ function Sidebar({
             "flex h-9 w-7 shrink-0",
             "items-center justify-center rounded-lg",
 
-            "border border-[#37523B]",
-            "bg-[#142319] text-[#A4C99A]",
+            "border border-[#edf6f3]",
+            "bg-[#f7fbfa] text-[#244b60]",
             "shadow-[3px_4px_14px_rgba(0,0,0,0.4)]",
 
             "transition-[background-color,border-color,box-shadow,transform]",
             "duration-200 ease-out",
 
             "hover:scale-105",
-            "hover:border-[#77FF00]/60",
-            "hover:bg-[#203A24]",
-            "hover:text-[#77FF00]",
+            "hover:border-[#147e75]/60",
+            "hover:bg-[#edf6f3]",
+            "hover:text-[#147e75]",
             "active:scale-95",
 
             "focus-visible:ring-2",
-            "focus-visible:ring-[#77FF00]/40",
+            "focus-visible:ring-[#147e75]/40",
             "max-[900px]:hidden",
           ].join(" ")}
         >
@@ -231,7 +232,7 @@ function Sidebar({
         </Button>
 
         {/* BRAND HEADER */}
-        <div className="shrink-0 border-b border-white/[0.06] px-3 py-5">
+        <div className="shrink-0 border-b border-[#dcebe8]/[0.06] px-3 py-5">
           <div className="relative flex h-[49px] items-center">
             {/* LOGO MOVEMENT */}
             <div
@@ -242,8 +243,8 @@ function Sidebar({
                 "-translate-y-1/2",
 
                 "rounded-xl",
-                "border border-[#77FF00]/15",
-                "bg-[#77FF00]/[0.05]",
+                "border border-[#147e75]/15",
+                "bg-[#147e75]/[0.05]",
 
                 "transition-[left,transform]",
                 "duration-[320ms]",
@@ -278,11 +279,11 @@ function Sidebar({
                 textMotion,
               ].join(" ")}
             >
-              <strong className="block truncate text-[17px] font-bold tracking-[-0.4px] text-[#F4F7F4]">
+              <strong className="block truncate text-[17px] font-bold tracking-[-0.4px] text-[#153b56]">
                 CrabSense
               </strong>
 
-              <span className="mt-1 block truncate text-[9px] font-semibold uppercase tracking-[0.11em] text-[#8B9B8E]">
+              <span className="mt-1 block truncate text-[9px] font-semibold uppercase tracking-[0.11em] text-[#64818b]">
                 {isSystemAdmin ? t("nav.systemRole") : t("nav.adminPortal")}
               </span>
             </div>
@@ -296,9 +297,9 @@ function Sidebar({
               aria-label={t("nav.closeNavigation")}
               className={[
                 "ml-auto hidden h-9 w-9 shrink-0",
-                "rounded-lg text-[#98A99B]",
-                "hover:bg-white/5",
-                "hover:text-[#F4F7F4]",
+                "rounded-lg text-[#244b60]",
+                "hover:bg-[#edf6f3]",
+                "hover:text-[#153b56]",
                 "max-[900px]:inline-flex",
               ].join(" ")}
             >
@@ -324,8 +325,8 @@ function Sidebar({
           <div
             className={[
               "overflow-hidden rounded-xl",
-              "border border-[#77FF00]/10",
-              "bg-[#77FF00]/[0.035]",
+              "border border-[#147e75]/10",
+              "bg-[#147e75]/[0.035]",
 
               "transition-[max-height,margin,padding,border-color,opacity]",
               "duration-[320ms]",
@@ -355,25 +356,25 @@ function Sidebar({
           >
             <div className={textMotion}>
               <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#77FF00]/10">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#147e75]/10">
                   <Activity
                     size={15}
                     aria-hidden="true"
-                    className="text-[#77FF00]"
+                    className="text-[#147e75]"
                   />
                 </div>
 
-                <strong className="min-w-0 flex-1 truncate text-[11px] font-semibold text-[#E4EFE5]">
+                <strong className="min-w-0 flex-1 truncate text-[11px] font-semibold text-[#244b60]">
                   {isSystemAdmin ? t("nav.systemWorkspace") : t("nav.farmWorkspace")}
                 </strong>
 
                 <span
                   aria-hidden="true"
-                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#77FF00]"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#147e75]"
                 />
               </div>
 
-              <p className="mt-2.5 text-[10px] leading-[1.7] text-[#8D9D90]">
+              <p className="mt-2.5 text-[10px] leading-[1.7] text-[#526f79]">
                 {isSystemAdmin
                   ? t("nav.systemWorkspaceDescription")
                   : t("nav.workspaceDescription")}
@@ -389,13 +390,13 @@ function Sidebar({
               ]
           ).map((group, index) => (
             <div key={group.labelKey || "overview"} className={index ? "mt-5" : ""}>
-              {index > 0 ? <div className="mb-5 h-px bg-white/[0.07]" /> : null}
+              {index > 0 ? <div className="mb-5 h-px bg-[#edf6f3]" /> : null}
               {group.labelKey ? (
                 <div
                   className={[
                     "overflow-hidden",
                     "text-[10px] font-bold uppercase",
-                    "tracking-[0.16em] text-[#728575]",
+                    "tracking-[0.16em] text-[#64818b]",
                     "transition-[max-height,margin,opacity]",
                     "duration-[320ms]",
                     "ease-in-out",
@@ -430,13 +431,13 @@ function Sidebar({
         </div>
 
         {/* FOOTER */}
-        <div className="shrink-0 border-t border-white/[0.06] p-3">
+        <div className="shrink-0 border-t border-[#dcebe8]/[0.06] p-3">
           <div
             className={[
               "relative flex h-[64px]",
               "items-center overflow-hidden rounded-xl",
-              "border border-[#77FF00]/10",
-              "bg-[#111C13]",
+              "border border-[#147e75]/10",
+              "bg-[#f7fbfa]",
             ].join(" ")}
           >
             {/* FOOTER ICON */}
@@ -447,8 +448,8 @@ function Sidebar({
                 "items-center justify-center",
                 "-translate-y-1/2",
                 "rounded-xl",
-                "border border-[#77FF00]/15",
-                "bg-[#77FF00]/[0.08]",
+                "border border-[#147e75]/15",
+                "bg-[#147e75]/[0.08]",
 
                 "transition-[left,transform]",
                 "duration-[320ms]",
@@ -471,7 +472,7 @@ function Sidebar({
               <ShieldCheck
                 size={20}
                 aria-hidden="true"
-                className="text-[#77FF00]"
+                className="text-[#147e75]"
               />
             </div>
 
@@ -483,11 +484,11 @@ function Sidebar({
                 textMotion,
               ].join(" ")}
             >
-              <strong className="block truncate text-[11px] font-semibold text-[#E3EDE5]">
+              <strong className="block truncate text-[11px] font-semibold text-[#244b60]">
                 {isSystemAdmin ? t("nav.systemRole") : t("nav.platform")}
               </strong>
 
-              <span className="mt-1 block truncate text-[10px] text-[#8D9D90]">
+              <span className="mt-1 block truncate text-[10px] text-[#526f79]">
                 {isSystemAdmin
                   ? user?.email || user?.username || t("nav.systemAdministration")
                   : t("nav.systemAdministration")}
@@ -497,7 +498,7 @@ function Sidebar({
             <ChevronRight
               size={15}
               aria-hidden="true"
-              className={["mr-2 shrink-0 text-[#657F68]", textMotion].join(" ")}
+              className={["mr-2 shrink-0 text-[#64818b]", textMotion].join(" ")}
             />
           </div>
         </div>

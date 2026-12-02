@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Gauge } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,18 +16,18 @@ import { efficiencyRate } from "../../../services/efficiencyContract.js";
 
 const toneStyles = {
   good: {
-    text: "text-[#77FF00]",
-    progress: "[&_[data-slot=progress-indicator]]:bg-[#77FF00]",
+    text: "text-[#147e75]",
+    progress: "[&_[data-slot=progress-indicator]]:bg-[#147e75]",
   },
 
   bio: {
-    text: "text-[#65B8FF]",
-    progress: "[&_[data-slot=progress-indicator]]:bg-[#65B8FF]",
+    text: "text-[#1f6fb5]",
+    progress: "[&_[data-slot=progress-indicator]]:bg-[#1f6fb5]",
   },
 
   danger: {
-    text: "text-[#FF7777]",
-    progress: "[&_[data-slot=progress-indicator]]:bg-[#FF7777]",
+    text: "text-[#b93838]",
+    progress: "[&_[data-slot=progress-indicator]]:bg-[#b93838]",
   },
 };
 
@@ -70,12 +71,12 @@ function EfficiencyRateRow({
     <div className="space-y-2.5">
       {/* LABEL AND ANIMATED VALUE */}
       <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-medium text-[#8C9A90]">{label}</span>
+        <span className="text-xs font-medium text-[#526f79]">{label}</span>
 
         <strong
           className={[
             "text-sm font-semibold tabular-nums",
-            rate === null ? "text-[#8C9A90]" : styles.text,
+            rate === null ? "text-[#526f79]" : styles.text,
           ].join(" ")}
           aria-label={finalRate}
         >
@@ -89,7 +90,7 @@ function EfficiencyRateRow({
         max={100}
         aria-label={`${label}: ${finalRate}`}
         className={[
-          "h-2.5 bg-[#1B2A1F]",
+          "h-2.5 bg-[#edf6f3]",
           "[&_[data-slot=progress-indicator]]:transition-none",
           styles.progress,
         ].join(" ")}
@@ -135,8 +136,8 @@ function EfficiencyPanel({ data }) {
       className={[
         "h-full min-w-0 gap-0 overflow-hidden",
         "rounded-2xl border",
-        "border-[#24382A]",
-        "bg-[#0D1510] py-0 shadow-none",
+        "border-[#dcebe8]",
+        "bg-[#ffffff] py-0 shadow-none",
       ].join(" ")}
     >
       {/* ======================================
@@ -146,20 +147,20 @@ function EfficiencyPanel({ data }) {
       <CardHeader className="p-6 pb-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#77FF00]">
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#147e75]">
               {t("analytics.operationsCategory")}
             </p>
 
-            <CardTitle className="text-lg font-semibold text-[#F4F7F4]">
+            <CardTitle className="text-lg font-semibold text-[#153b56]">
               {t("analytics.operationalEfficiency")}
             </CardTitle>
 
-            <p className="mt-2 text-xs leading-relaxed text-[#8C9A90]">
+            <p className="mt-2 text-xs leading-relaxed text-[#526f79]">
               {t("analytics.efficiencyDescription")}
             </p>
           </div>
 
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#77FF00]/15 bg-[#77FF00]/[0.06] text-[#77FF00]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#147e75]/15 bg-[#147e75]/[0.06] text-[#147e75]">
             <Gauge size={19} aria-hidden="true" />
           </div>
         </div>

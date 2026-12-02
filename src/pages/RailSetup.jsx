@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 // 2026-11-30 00:25 (+07): M06 Quản trị viên trại đặt kích thước giá và xếp hộp vào ô của khung ray.
 // 2026-11-30 00:47 (+07): chọn khu bằng bộ chọn khu trên đầu trang; danh sách hộp đổi sang nút chọn.
 // 2026-11-30 23:04 (+07): hiện cua trong từng hộp và bảng hộp đã xếp.
@@ -30,12 +31,12 @@ import HistoryTab from "./rails/HistoryTab";
 import { BoxCamera, BoxHistory } from "./rails/BoxDetail";
 import useBoxMove from "./rails/useBoxMove";
 
-const card = "rounded-2xl border border-[#24382a] bg-[#0d1510] p-5";
+const card = "rounded-2xl border border-[#dcebe8] bg-[#ffffff] p-5";
 
 function Card({ title, children }) {
   return (
     <section className={card}>
-      {title && <h2 className="mb-4 text-base font-bold text-[#f4f7f4]">{title}</h2>}
+      {title && <h2 className="mb-4 text-base font-bold text-[#153b56]">{title}</h2>}
       <div className="rail-stack">{children}</div>
     </section>
   );
@@ -430,11 +431,11 @@ export default function RailSetup() {
 
   return (
     <RailTheme.Provider value="dark">
-    <div className="rail-dark mx-auto flex w-full max-w-[1600px] flex-col gap-5">
+    <div className="rail-light mx-auto flex w-full max-w-[1600px] flex-col gap-5">
       <PageReveal>
         <header>
-          <h1 className="text-[30px] font-bold tracking-tight text-[#f4f7f4]">Khung ray camera</h1>
-          <p className="mt-1 text-sm text-[#8c9a90]">Xếp hộp vào ô, đặt gốc và điểm dừng, điều khiển khung, đặt tốc độ và lịch chụp.</p>
+          <h1 className="text-[30px] font-bold tracking-tight text-[#153b56]">Khung ray camera</h1>
+          <p className="mt-1 text-sm text-[#526f79]">Xếp hộp vào ô, đặt gốc và điểm dừng, điều khiển khung, đặt tốc độ và lịch chụp.</p>
         </header>
       </PageReveal>
       <Card>

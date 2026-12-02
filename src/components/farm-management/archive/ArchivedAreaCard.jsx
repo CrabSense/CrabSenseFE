@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import {
   Archive,
   Boxes,
@@ -50,10 +51,10 @@ function ArchivedAreaStat({
   const numberDelay = 180 + Math.min(index, 5) * 65 + statIndex * 45;
 
   return (
-    <div className="min-w-0 rounded-lg border border-[#24382A]/70 bg-[#050806]/35 p-2.5">
-      <Icon size={14} className="mb-2 text-[#8C9A90]" aria-hidden="true" />
+    <div className="min-w-0 rounded-lg border border-[#dcebe8]/70 bg-[#edf6f5]/35 p-2.5">
+      <Icon size={14} className="mb-2 text-[#526f79]" aria-hidden="true" />
 
-      <strong className="block text-base font-semibold tabular-nums text-[#F4F7F4]">
+      <strong className="block text-base font-semibold tabular-nums text-[#153b56]">
         {animate ? (
           <AnimatedKpiValue
             value={formatCount(value)}
@@ -67,7 +68,7 @@ function ArchivedAreaStat({
         )}
       </strong>
 
-      <span className="text-[10px] text-[#738477]">{label}</span>
+      <span className="text-[10px] text-[#64818b]">{label}</span>
     </div>
   );
 }
@@ -118,14 +119,14 @@ function ArchivedAreaCard({
     <Card
       className={[
         "min-w-0 gap-0 overflow-hidden",
-        "rounded-xl border-[#24382A]",
-        "bg-[#0D1510] py-0 shadow-none",
+        "rounded-xl border-[#dcebe8]",
+        "bg-[#ffffff] py-0 shadow-none",
 
         "transition-[border-color,background-color,box-shadow]",
         "duration-200",
 
-        "hover:border-[#E4B85D]/25",
-        "hover:bg-[#111911]",
+        "hover:border-[#b7791f]/25",
+        "hover:bg-[#f7fbfa]",
 
         shouldAnimate
           ? "farm-archive-card-reveal"
@@ -140,17 +141,17 @@ function ArchivedAreaCard({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             {/* AREA CODE */}
-            <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-[#738477]">
+            <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-[#64818b]">
               {area.code || t("farm.farmingArea")}
             </p>
 
             {/* AREA NAME */}
-            <h3 className="truncate text-sm font-semibold text-[#F4F7F4]">
+            <h3 className="truncate text-sm font-semibold text-[#153b56]">
               {area.name}
             </h3>
 
             {/* LOCATION */}
-            <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[#8C9A90]">
+            <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[#526f79]">
               <MapPin size={12} className="shrink-0" aria-hidden="true" />
 
               <span className="truncate">
@@ -164,9 +165,9 @@ function ArchivedAreaCard({
             variant="outline"
             className={[
               "shrink-0 gap-1.5",
-              "border-[#E4B85D]/20",
-              "bg-[#E4B85D]/[0.07]",
-              "text-[10px] text-[#E4B85D]",
+              "border-[#b7791f]/20",
+              "bg-[#b7791f]/[0.07]",
+              "text-[10px] text-[#b7791f]",
             ].join(" ")}
           >
             <Archive size={11} aria-hidden="true" />
@@ -192,7 +193,7 @@ function ArchivedAreaCard({
       </CardContent>
 
       {/* REACTIVATE ACTION */}
-      <CardFooter className="border-t border-[#24382A] px-4 py-3">
+      <CardFooter className="border-t border-[#dcebe8] px-4 py-3">
         <Button
           type="button"
           variant="outline"
@@ -200,11 +201,11 @@ function ArchivedAreaCard({
           onClick={() => onReactivate?.(area)}
           className={[
             "w-full gap-2",
-            "border-[#77FF00]/20",
-            "bg-[#77FF00]/[0.06]",
-            "text-[#77FF00]",
-            "hover:bg-[#77FF00]/10",
-            "hover:text-[#77FF00]",
+            "border-[#147e75]/20",
+            "bg-[#147e75]/[0.06]",
+            "text-[#147e75]",
+            "hover:bg-[#147e75]/10",
+            "hover:text-[#147e75]",
             "disabled:opacity-40",
           ].join(" ")}
         >

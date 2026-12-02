@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { AlertTriangle, Eraser, LoaderCircle, ShieldAlert } from "lucide-react";
 
 import {
@@ -71,32 +72,32 @@ function ConfirmActionModal({
           "w-[calc(100%-24px)] max-w-[500px]",
           "max-h-[calc(100dvh-24px)]",
           "overflow-y-auto rounded-2xl",
-          "border-[#E4B85D]/20",
-          "bg-[#0A110C] p-0",
-          "text-[#F4F7F4] shadow-2xl",
+          "border-[#b7791f]/20",
+          "bg-[#f7fbfa] p-0",
+          "text-[#153b56] shadow-2xl",
         ].join(" ")}
       >
         {/* ============================
             MODAL HEADER
            ============================ */}
-        <DialogHeader className="border-b border-[#24382A] px-5 py-4 pr-12 text-left">
+        <DialogHeader className="border-b border-[#dcebe8] px-5 py-4 pr-12 text-left">
           <div className="flex items-center gap-3">
             {/* ACTION ICON */}
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E4B85D]/20 bg-[#E4B85D]/[0.07]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#b7791f]/20 bg-[#b7791f]/[0.07]">
               <ShieldAlert
                 size={19}
-                className="text-[#E4B85D]"
+                className="text-[#b7791f]"
                 aria-hidden="true"
               />
             </div>
 
             {/* ACTION TITLE */}
             <div className="min-w-0">
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-[#E4B85D]">
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-[#b7791f]">
                 {t("farm.actionCategory")}
               </p>
 
-              <DialogTitle className="text-lg font-semibold text-[#F4F7F4]">
+              <DialogTitle className="text-lg font-semibold text-[#153b56]">
                 {displayTitle}
               </DialogTitle>
             </div>
@@ -113,19 +114,19 @@ function ConfirmActionModal({
         <div className="space-y-4 px-5 py-5">
           {/* ACTION DESCRIPTION */}
           {description && (
-            <p className="text-sm leading-relaxed text-[#ACB9AE]">
+            <p className="text-sm leading-relaxed text-[#416573]">
               {description}
             </p>
           )}
 
           {/* SELECTED ITEM */}
           {itemName && (
-            <div className="rounded-lg border border-[#24382A] bg-[#0D1510] px-3 py-3">
-              <span className="block text-[10px] font-bold uppercase tracking-wider text-[#738477]">
+            <div className="rounded-lg border border-[#dcebe8] bg-[#ffffff] px-3 py-3">
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-[#64818b]">
                 {displayItemLabel}
               </span>
 
-              <strong className="mt-1 block break-words text-sm font-semibold text-[#F4F7F4]">
+              <strong className="mt-1 block break-words text-sm font-semibold text-[#153b56]">
                 {itemName}
               </strong>
             </div>
@@ -133,14 +134,14 @@ function ConfirmActionModal({
 
           {/* WARNING MESSAGE */}
           {warning && (
-            <div className="flex items-start gap-3 rounded-lg border border-[#E4B85D]/20 bg-[#E4B85D]/[0.06] p-3">
+            <div className="flex items-start gap-3 rounded-lg border border-[#b7791f]/20 bg-[#b7791f]/[0.06] p-3">
               <AlertTriangle
                 size={17}
-                className="mt-0.5 shrink-0 text-[#E4B85D]"
+                className="mt-0.5 shrink-0 text-[#b7791f]"
                 aria-hidden="true"
               />
 
-              <p className="text-xs leading-relaxed text-[#E4B85D]">
+              <p className="text-xs leading-relaxed text-[#b7791f]">
                 {warning}
               </p>
             </div>
@@ -163,7 +164,7 @@ function ConfirmActionModal({
         {/* ============================
             MODAL FOOTER
            ============================ */}
-        <DialogFooter className="flex flex-col-reverse gap-2 border-t border-[#24382A] px-5 py-4 sm:flex-row sm:justify-end">
+        <DialogFooter className="flex flex-col-reverse gap-2 border-t border-[#dcebe8] px-5 py-4 sm:flex-row sm:justify-end">
           {/* CANCEL BUTTON */}
           <Button
             type="button"
@@ -171,9 +172,9 @@ function ConfirmActionModal({
             onClick={onClose}
             disabled={processing}
             className={[
-              "border-[#24382A]",
-              "bg-[#0D1510] text-[#ACB9AE]",
-              "hover:bg-[#17251B] hover:text-white",
+              "border-[#dcebe8]",
+              "bg-[#ffffff] text-[#416573]",
+              "hover:bg-[#e8f5ef] hover:text-[#153b56]",
             ].join(" ")}
           >
             {t("farm.cancel")}
@@ -187,9 +188,9 @@ function ConfirmActionModal({
               processing || confirmDisabled || typeof onConfirm !== "function"
             }
             className={[
-              "gap-2 border border-[#E4B85D]/25",
-              "bg-[#E4B85D]/10 text-[#E4B85D]",
-              "hover:bg-[#E4B85D]/20",
+              "gap-2 border border-[#b7791f]/25",
+              "bg-[#b7791f]/10 text-[#b7791f]",
+              "hover:bg-[#b7791f]/20",
               "disabled:opacity-40",
             ].join(" ")}
           >

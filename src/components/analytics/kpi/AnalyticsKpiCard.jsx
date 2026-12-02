@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { ArrowUpRight } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,27 +9,27 @@ import AnimatedKpiValue from "@/components/dashboard/stats/AnimatedKpiValue";
 
 const toneStyles = {
   default: {
-    border: "border-[#24382A]",
-    value: "text-[#F4F7F4]",
-    icon: "border-[#77FF00]/10 bg-[#77FF00]/[0.06] text-[#77FF00]",
+    border: "border-[#dcebe8]",
+    value: "text-[#153b56]",
+    icon: "border-[#147e75]/10 bg-[#147e75]/[0.06] text-[#147e75]",
   },
 
   bio: {
-    border: "border-[#77FF00]/20",
-    value: "text-[#77FF00]",
-    icon: "border-[#77FF00]/20 bg-[#77FF00]/10 text-[#77FF00]",
+    border: "border-[#147e75]/20",
+    value: "text-[#147e75]",
+    icon: "border-[#147e75]/20 bg-[#147e75]/10 text-[#147e75]",
   },
 
   warning: {
     border: "border-amber-500/20",
-    value: "text-[#FBBF24]",
-    icon: "border-amber-500/20 bg-amber-500/10 text-[#FBBF24]",
+    value: "text-[#b7791f]",
+    icon: "border-amber-500/20 bg-amber-500/10 text-[#b7791f]",
   },
 
   critical: {
     border: "border-red-500/20",
-    value: "text-[#FF7777]",
-    icon: "border-red-500/20 bg-red-500/10 text-[#FF7777]",
+    value: "text-[#b93838]",
+    icon: "border-red-500/20 bg-red-500/10 text-[#b93838]",
   },
 };
 
@@ -63,13 +64,13 @@ function AnalyticsKpiCard({
 
         "group relative h-full min-w-0",
         "gap-0 overflow-hidden rounded-2xl",
-        "bg-[#0D1510] py-0 shadow-none",
+        "bg-[#ffffff] py-0 shadow-none",
 
         "transition-[border-color,background-color,box-shadow]",
         "duration-[220ms] ease-out",
 
-        "hover:border-[#77FF00]/30",
-        "hover:bg-[#111C15]",
+        "hover:border-[#147e75]/30",
+        "hover:bg-[#f7fbfa]",
         "hover:shadow-[0_10px_30px_rgba(0,0,0,0.15)]",
 
         styles.border,
@@ -99,9 +100,9 @@ function AnalyticsKpiCard({
             size={16}
             aria-hidden="true"
             className={[
-              "text-[#647466]",
+              "text-[#64818b]",
               "transition-colors duration-200",
-              "group-hover:text-[#77FF00]",
+              "group-hover:text-[#147e75]",
             ].join(" ")}
           />
         </div>
@@ -111,7 +112,7 @@ function AnalyticsKpiCard({
            ==================================== */}
 
         <div className="min-w-0">
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.1em] text-[#8C9A90]">
+          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.1em] text-[#526f79]">
             {label}
           </p>
 
@@ -151,7 +152,7 @@ function AnalyticsKpiCard({
 
             {/* UNIT */}
             {suffix && displayValue !== "—" && (
-              <span className="text-xs font-medium text-[#8C9A90]">
+              <span className="text-xs font-medium text-[#526f79]">
                 {suffix}
               </span>
             )}
@@ -159,7 +160,7 @@ function AnalyticsKpiCard({
 
           {/* DESCRIPTION */}
           {description && (
-            <p className="mt-3 text-xs leading-relaxed text-[#647466]">
+            <p className="mt-3 text-xs leading-relaxed text-[#64818b]">
               {description}
             </p>
           )}

@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import useMonitoring from "../hooks/useMonitoring";
 import useRasWater from "../hooks/useRasWater";
 import useSelectedArea from "../hooks/useSelectedArea";
@@ -26,7 +27,7 @@ function Monitoring() {
 
   if (loading) {
     return (
-      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#F4F7F4]">
+      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#153b56]">
         <MonitoringLoading />
       </main>
     );
@@ -34,7 +35,7 @@ function Monitoring() {
 
   if (error) {
     return (
-      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#F4F7F4]">
+      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#153b56]">
         <MonitoringError
           message={error}
           onRetry={reload}
@@ -45,7 +46,7 @@ function Monitoring() {
   }
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-[1600px] space-y-6 text-[#F4F7F4]">
+    <main className="mx-auto w-full min-w-0 max-w-[1600px] space-y-6 text-[#153b56]">
       {/* MONITORING HEADER */}
       <PageReveal delay={0}>
         <MonitoringHeader
@@ -57,26 +58,26 @@ function Monitoring() {
 
       {/* AUTO REFRESH INFORMATION */}
       <PageReveal delay={70}>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#24382A] bg-[#0D1510] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#dcebe8] bg-[#ffffff] px-4 py-3">
           <div className="flex items-center gap-2">
             <RefreshCw
               size={14}
               className={[
-                "text-[#77FF00]",
+                "text-[#147e75]",
                 refreshing ? "animate-spin" : "",
               ].join(" ")}
             />
 
-            <span className="text-xs font-medium text-[#DCE7DE]">
+            <span className="text-xs font-medium text-[#244b60]">
               {t("monitoring.autoRefresh")}
             </span>
 
-            <span className="rounded-md border border-[#77FF00]/20 bg-[#77FF00]/[0.05] px-2 py-1 text-[10px] font-semibold text-[#77FF00]">
+            <span className="rounded-md border border-[#147e75]/20 bg-[#147e75]/[0.05] px-2 py-1 text-[10px] font-semibold text-[#147e75]">
               {t("monitoring.every")} {refreshInterval}s
             </span>
           </div>
 
-          <span className="text-[11px] text-[#8C9A90]">
+          <span className="text-[11px] text-[#526f79]">
             {refreshing
               ? t("monitoring.syncingData")
               : t("monitoring.refreshActive")}

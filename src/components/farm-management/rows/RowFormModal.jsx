@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect, useState } from "react";
 
 import { Grid3X3, Save, LoaderCircle } from "lucide-react";
@@ -291,36 +292,36 @@ function RowFormModal({
           "w-[calc(100%-24px)]",
           "max-w-[580px]",
           "overflow-y-auto rounded-2xl",
-          "border-[#77FF00]/20",
-          "bg-[#0A110C] p-0",
-          "text-[#F4F7F4] shadow-2xl",
+          "border-[#147e75]/20",
+          "bg-[#f7fbfa] p-0",
+          "text-[#153b56] shadow-2xl",
         ].join(" ")}
       >
         {/* ============================
             MODAL HEADER
            ============================ */}
-        <DialogHeader className="border-b border-[#24382A] px-5 py-4 pr-12 text-left">
+        <DialogHeader className="border-b border-[#dcebe8] px-5 py-4 pr-12 text-left">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#77FF00]/20 bg-[#77FF00]/[0.06]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#147e75]/20 bg-[#147e75]/[0.06]">
               <Grid3X3
                 size={19}
-                className="text-[#77FF00]"
+                className="text-[#147e75]"
                 aria-hidden="true"
               />
             </div>
 
             <div className="min-w-0">
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-[#77FF00]">
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-[#147e75]">
                 {t("farm.farmingRow")}
               </p>
 
-              <DialogTitle className="text-lg font-semibold text-[#F4F7F4]">
+              <DialogTitle className="text-lg font-semibold text-[#153b56]">
                 {isEdit ? t("farmRows.editRow") : t("farmRows.createRow")}
               </DialogTitle>
             </div>
           </div>
 
-          <DialogDescription className="mt-2 text-xs text-[#8C9A90]">
+          <DialogDescription className="mt-2 text-xs text-[#526f79]">
             {isEdit
               ? t("farmRows.editDescription")
               : t("farmRows.createDescription")}
@@ -336,12 +337,12 @@ function RowFormModal({
                 PARENT FARMING AREA
                ============================ */}
             {areaName && (
-              <div className="rounded-lg border border-[#24382A] bg-[#0D1510] px-3 py-3">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#738477]">
+              <div className="rounded-lg border border-[#dcebe8] bg-[#ffffff] px-3 py-3">
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#64818b]">
                   {t("farm.farmingArea")}
                 </span>
 
-                <strong className="mt-1 block truncate text-xs font-semibold text-[#DCE7DE]">
+                <strong className="mt-1 block truncate text-xs font-semibold text-[#244b60]">
                   {areaName}
                 </strong>
               </div>
@@ -351,12 +352,12 @@ function RowFormModal({
                 ROW CODE - EDIT ONLY
                ============================ */}
             {isEdit && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#24382A] bg-[#0D1510] px-3 py-2.5">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#738477]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#dcebe8] bg-[#ffffff] px-3 py-2.5">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64818b]">
                   {t("farm.rowCode")}
                 </span>
 
-                <strong className="text-xs text-[#77FF00]">
+                <strong className="text-xs text-[#147e75]">
                   {row.code || "—"}
                 </strong>
               </div>
@@ -384,14 +385,14 @@ function RowFormModal({
           {/* ============================
               MODAL FOOTER
              ============================ */}
-          <DialogFooter className="flex flex-col-reverse gap-2 border-t border-[#24382A] px-5 py-4 sm:flex-row sm:justify-end">
+          <DialogFooter className="flex flex-col-reverse gap-2 border-t border-[#dcebe8] px-5 py-4 sm:flex-row sm:justify-end">
             {/* CANCEL */}
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
               disabled={saving}
-              className="border-[#24382A] bg-[#0D1510] text-[#ACB9AE] hover:bg-[#17251B] hover:text-white"
+              className="border-[#dcebe8] bg-[#ffffff] text-[#416573] hover:bg-[#e8f5ef] hover:text-[#153b56]"
             >
               {t("farm.cancel")}
             </Button>
@@ -400,7 +401,7 @@ function RowFormModal({
             <Button
               type="submit"
               disabled={saving}
-              className="gap-2 bg-[#77FF00] font-semibold text-[#050806] hover:bg-[#63E600]"
+              className="gap-2 bg-[#147e75] font-semibold text-white hover:bg-[#106a62]"
             >
               {saving ? (
                 <LoaderCircle

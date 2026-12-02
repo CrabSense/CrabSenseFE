@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { CalendarDays } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,12 +35,12 @@ function AnalyticsDateFilter({
 
   const inputStyles = [
     "h-10 w-full min-w-0",
-    "border-[#24382A]",
-    "bg-[#111C15]",
-    "text-sm text-[#F4F7F4]",
+    "border-[#dcebe8]",
+    "bg-[#f7fbfa]",
+    "text-sm text-[#153b56]",
     "scheme-dark",
-    "focus-visible:border-[#77FF00]/50",
-    "focus-visible:ring-[#77FF00]/20",
+    "focus-visible:border-[#147e75]/50",
+    "focus-visible:ring-[#147e75]/20",
   ].join(" ");
 
   return (
@@ -49,20 +50,20 @@ function AnalyticsDateFilter({
       className={[
         "flex w-full min-w-0 flex-col",
         "gap-4 rounded-xl",
-        "border border-[#24382A]",
-        "bg-[#0D1510] p-4",
+        "border border-[#dcebe8]",
+        "bg-[#ffffff] p-4",
         "sm:w-auto sm:flex-row",
         "sm:items-end",
       ].join(" ")}
     >
-      <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#77FF00]/15 bg-[#77FF00]/[0.06] text-[#77FF00] lg:flex">
+      <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#147e75]/15 bg-[#147e75]/[0.06] text-[#147e75] lg:flex">
         <CalendarDays size={18} aria-hidden="true" />
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-2 sm:w-40">
         <Label
           htmlFor="analytics-from-date"
-          className="text-[10px] font-bold uppercase tracking-wider text-[#8C9A90]"
+          className="text-[10px] font-bold uppercase tracking-wider text-[#526f79]"
         >
           {t("analytics.fromDate")}
         </Label>
@@ -79,7 +80,7 @@ function AnalyticsDateFilter({
 
       <span
         aria-hidden="true"
-        className="hidden pb-3 text-xs text-[#647466] sm:block"
+        className="hidden pb-3 text-xs text-[#64818b] sm:block"
       >
         —
       </span>
@@ -87,7 +88,7 @@ function AnalyticsDateFilter({
       <div className="flex min-w-0 flex-1 flex-col gap-2 sm:w-40">
         <Label
           htmlFor="analytics-to-date"
-          className="text-[10px] font-bold uppercase tracking-wider text-[#8C9A90]"
+          className="text-[10px] font-bold uppercase tracking-wider text-[#526f79]"
         >
           {t("analytics.toDate")}
         </Label>

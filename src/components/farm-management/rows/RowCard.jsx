@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Boxes, Pencil, Shell, PowerOff, Check, MapPin } from "lucide-react";
 
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -47,10 +48,10 @@ function RowStatItem({
   const numberDelay = 200 + Math.min(cardIndex, 6) * 65 + statIndex * 55;
 
   return (
-    <div className="min-w-0 rounded-lg border border-[#24382A]/70 bg-[#050806]/35 p-2.5">
-      <Icon size={15} className="mb-2 text-[#77FF00]" aria-hidden="true" />
+    <div className="min-w-0 rounded-lg border border-[#dcebe8]/70 bg-[#edf6f5]/35 p-2.5">
+      <Icon size={15} className="mb-2 text-[#147e75]" aria-hidden="true" />
 
-      <strong className="block text-base font-semibold tabular-nums text-[#E8EDE9]">
+      <strong className="block text-base font-semibold tabular-nums text-[#244b60]">
         <AnimatedKpiValue
           value={formatCount(value)}
           numericValue={numericValue}
@@ -60,7 +61,7 @@ function RowStatItem({
         />
       </strong>
 
-      <span className="text-[10px] text-[#8C9A90]">{label}</span>
+      <span className="text-[10px] text-[#526f79]">{label}</span>
     </div>
   );
 }
@@ -98,7 +99,7 @@ function RowCard({
     <Card
       className={[
         "group min-w-0 gap-0 overflow-hidden",
-        "rounded-xl bg-[#0D1510] py-0 shadow-none",
+        "rounded-xl bg-[#ffffff] py-0 shadow-none",
 
         isRevealActive ? "farm-row-card-reveal" : "",
 
@@ -109,14 +110,14 @@ function RowCard({
 
         selected
           ? [
-              "border-[#77FF00]/40",
-              "bg-[#77FF00]/[0.035]",
-              "shadow-[0_0_0_1px_rgba(119,255,0,0.07)]",
+              "border-[#147e75]/40",
+              "bg-[#147e75]/[0.035]",
+              "shadow-[0_0_0_1px_rgba(20,126,117,0.07)]",
             ].join(" ")
           : [
-              "border-[#24382A]",
+              "border-[#dcebe8]",
               "hover:-translate-y-0.5",
-              "hover:border-[#77FF00]/25",
+              "hover:border-[#147e75]/25",
               "hover:shadow-[0_8px_24px_rgba(0,0,0,0.12)]",
             ].join(" "),
       ].join(" ")}
@@ -134,25 +135,25 @@ function RowCard({
             "w-full min-w-0 cursor-pointer p-4 text-left",
             "focus-visible:outline-none",
             "focus-visible:ring-2 focus-visible:ring-inset",
-            "focus-visible:ring-[#77FF00]/60",
+            "focus-visible:ring-[#147e75]/60",
           ].join(" ")}
         >
           {/* ROW INFORMATION */}
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               {/* ROW CODE */}
-              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-widest text-[#738477]">
+              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-widest text-[#64818b]">
                 {row.code || t("farm.farmingRow")}
               </span>
 
               {/* ROW NAME */}
-              <h3 className="truncate text-sm font-semibold text-[#F4F7F4]">
+              <h3 className="truncate text-sm font-semibold text-[#153b56]">
                 {row.name}
               </h3>
 
               {/* ROW LOCATION */}
               {row.location && (
-                <p className="mt-2 flex items-center gap-1.5 truncate text-[11px] text-[#8C9A90]">
+                <p className="mt-2 flex items-center gap-1.5 truncate text-[11px] text-[#526f79]">
                   <MapPin size={12} className="shrink-0" aria-hidden="true" />
 
                   <span className="truncate">{row.location}</span>
@@ -165,9 +166,9 @@ function RowCard({
               <Badge
                 variant="outline"
                 className={[
-                  "shrink-0 border-[#77FF00]/30",
-                  "bg-[#77FF00]/10",
-                  "text-[10px] text-[#77FF00]",
+                  "shrink-0 border-[#147e75]/30",
+                  "bg-[#147e75]/10",
+                  "text-[10px] text-[#147e75]",
                 ].join(" ")}
               >
                 <Check size={12} className="mr-1" aria-hidden="true" />
@@ -177,7 +178,7 @@ function RowCard({
             ) : (
               <Badge
                 variant="outline"
-                className="shrink-0 border-[#24382A] text-[10px] text-[#8C9A90]"
+                className="shrink-0 border-[#dcebe8] text-[10px] text-[#526f79]"
               >
                 {statusLabel}
               </Badge>
@@ -208,14 +209,14 @@ function RowCard({
       </CardContent>
 
       {/* ROW FOOTER */}
-      <CardFooter className="flex flex-wrap items-center gap-2 border-t border-[#24382A] px-3 py-2.5">
+      <CardFooter className="flex flex-wrap items-center gap-2 border-t border-[#dcebe8] px-3 py-2.5">
         {/* CAPACITY */}
         <div className="mr-auto min-w-0">
-          <span className="block text-[10px] uppercase tracking-wider text-[#647466]">
+          <span className="block text-[10px] uppercase tracking-wider text-[#64818b]">
             {t("farm.capacity")}
           </span>
 
-          <strong className="text-xs font-semibold text-[#DCE7DE]">
+          <strong className="text-xs font-semibold text-[#244b60]">
             {isUnlimited ? t("farm.unlimited") : `${boxCount}/${capacity}`}
           </strong>
         </div>
@@ -228,10 +229,10 @@ function RowCard({
           onClick={() => onEdit?.(row)}
           className={[
             "h-8 gap-1.5 px-2 text-xs",
-            "text-[#ACB9AE]",
+            "text-[#416573]",
             "transition-colors duration-200",
-            "hover:bg-[#77FF00]/10",
-            "hover:text-[#77FF00]",
+            "hover:bg-[#147e75]/10",
+            "hover:text-[#147e75]",
           ].join(" ")}
         >
           <Pencil size={13} aria-hidden="true" />
@@ -247,10 +248,10 @@ function RowCard({
           onClick={() => onDeactivate?.(row)}
           className={[
             "h-8 gap-1.5 px-2 text-xs",
-            "text-[#E4B85D]",
+            "text-[#b7791f]",
             "transition-colors duration-200",
-            "hover:bg-[#E4B85D]/10",
-            "hover:text-[#F3CB7B]",
+            "hover:bg-[#b7791f]/10",
+            "hover:text-[#b7791f]",
           ].join(" ")}
         >
           <PowerOff size={13} aria-hidden="true" />

@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Clock3, Radio, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -35,47 +36,47 @@ function MonitoringHeader({ syncedAt, refreshing = false, onRefresh }) {
       className={[
         "relative mb-6 flex min-w-0",
         "flex-col gap-6 overflow-hidden",
-        "rounded-2xl border border-[#77FF00]/10",
-        "bg-[#0D1510] p-6",
+        "rounded-2xl border border-[#147e75]/10",
+        "bg-[#ffffff] p-6",
         "xl:flex-row xl:items-center xl:justify-between",
       ].join(" ")}
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#77FF00]/5 blur-3xl"
+        className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#147e75]/5 blur-3xl"
       />
 
       <div className="relative z-10 min-w-0">
         <Badge
           variant="outline"
-          className="mb-4 gap-2 rounded-full border-[#77FF00]/20 bg-[#77FF00]/5 px-3 py-1.5 text-[10px] font-bold tracking-widest text-[#77FF00]"
+          className="mb-4 gap-2 rounded-full border-[#147e75]/20 bg-[#147e75]/5 px-3 py-1.5 text-[10px] font-bold tracking-widest text-[#147e75]"
         >
           <Radio size={13} aria-hidden="true" />
           {t("monitoring.badge")}
         </Badge>
 
-        <h1 className="text-2xl font-bold tracking-tight text-[#F4F7F4] sm:text-3xl">
+        <h1 className="text-2xl font-bold tracking-tight text-[#153b56] sm:text-3xl">
           {t("monitoring.title")}
         </h1>
 
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#8C9A90]">
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#526f79]">
           {t("monitoring.description")}{" "}
-          <strong className="font-semibold text-[#F4F7F4]">{areaName}</strong>.
+          <strong className="font-semibold text-[#153b56]">{areaName}</strong>.
         </p>
       </div>
 
       <div className="relative z-10 flex shrink-0 flex-wrap items-center gap-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#77FF00]/10 bg-[#77FF00]/5">
-            <Clock3 size={17} className="text-[#77FF00]" aria-hidden="true" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#147e75]/10 bg-[#147e75]/5">
+            <Clock3 size={17} className="text-[#147e75]" aria-hidden="true" />
           </div>
 
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8C9A90]">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#526f79]">
               {t("monitoring.lastSynced")}
             </span>
 
-            <strong className="text-xs font-medium text-[#F4F7F4]">
+            <strong className="text-xs font-medium text-[#153b56]">
               {formatSyncTime(syncedAt, language, t)}
             </strong>
           </div>
@@ -85,7 +86,7 @@ function MonitoringHeader({ syncedAt, refreshing = false, onRefresh }) {
           type="button"
           onClick={onRefresh}
           disabled={refreshing || typeof onRefresh !== "function"}
-          className="h-10 gap-2 bg-[#77FF00] px-4 font-semibold text-[#050806] hover:bg-[#48E600] disabled:opacity-50"
+          className="h-10 gap-2 bg-[#147e75] px-4 font-semibold text-white hover:bg-[#106a62] disabled:opacity-50"
         >
           <RefreshCw
             size={16}

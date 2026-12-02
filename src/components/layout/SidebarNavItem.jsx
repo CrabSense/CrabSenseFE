@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { NavLink } from "react-router-dom";
 
 function SidebarNavItem({ to, icon: Icon, label, collapsed = false, onClick, multiline = false }) {
@@ -21,19 +22,19 @@ function SidebarNavItem({ to, icon: Icon, label, collapsed = false, onClick, mul
 
           isActive
             ? [
-                "border-[#77FF00]/20",
-                "bg-[#77FF00]/10",
-                "text-[#77FF00]",
+                "border-[#147e75]/20",
+                "bg-[#147e75]/10",
+                "text-[#147e75]",
                 "before:absolute before:inset-y-3",
                 "before:left-0 before:w-[3px]",
                 "before:rounded-r-full",
-                "before:bg-[#77FF00]",
+                "before:bg-[#147e75]",
               ].join(" ")
             : [
                 "border-transparent",
-                "text-[#99AA9D]",
-                "hover:bg-white/[0.045]",
-                "hover:text-[#F4F7F4]",
+                "text-[#244b60]",
+                "hover:bg-[#e8f5ef]",
+                "hover:text-[#153b56]",
               ].join(" "),
         ].join(" ")
       }
@@ -69,7 +70,7 @@ function SidebarNavItem({ to, icon: Icon, label, collapsed = false, onClick, mul
               size={19}
               strokeWidth={1.9}
               aria-hidden="true"
-              className={isActive ? "text-[#77FF00]" : ""}
+              className={isActive ? "text-[#147e75]" : ""}
             />
           </span>
 
@@ -111,7 +112,7 @@ function SidebarNavItem({ to, icon: Icon, label, collapsed = false, onClick, mul
                 "absolute right-3 top-1/2",
                 "h-1.5 w-1.5",
                 "-translate-y-1/2",
-                "rounded-full bg-[#77FF00]",
+                "rounded-full bg-[#147e75]",
 
                 "transition-opacity",
                 "duration-[180ms]",

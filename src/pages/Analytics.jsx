@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useState } from "react";
 
 import useAnalytics from "../hooks/useAnalytics";
@@ -73,7 +74,7 @@ function Analytics() {
   // INITIAL LOADING
   if (loading) {
     return (
-      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#F4F7F4]">
+      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#153b56]">
         <AnalyticsLoading />
       </main>
     );
@@ -82,7 +83,7 @@ function Analytics() {
   // API ERROR
   if (error) {
     return (
-      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#F4F7F4]">
+      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#153b56]">
         <AnalyticsError
           message={error}
           onRetry={reload}
@@ -94,7 +95,7 @@ function Analytics() {
 
   // ANALYTICS CONTENT
   return (
-    <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#F4F7F4]">
+    <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#153b56]">
       {/* HEADER */}
       <PageReveal delay={0}>
         <AnalyticsHeader refreshing={refreshing} onRefresh={reload} />
@@ -110,7 +111,7 @@ function Analytics() {
             onToDateChange={setToDate}
           />
 
-          <p className="max-w-md text-xs leading-relaxed text-[#8C9A90]">
+          <p className="max-w-md text-xs leading-relaxed text-[#526f79]">
             {t("analytics.dateRangeNote")}
           </p>
         </div>

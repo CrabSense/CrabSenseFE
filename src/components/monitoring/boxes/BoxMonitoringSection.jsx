@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { Inbox } from "lucide-react";
@@ -82,8 +83,8 @@ function BoxMonitoringSection({ boxes = [] }) {
       className={[
         "min-w-0 gap-0 overflow-hidden",
         "rounded-2xl border",
-        "border-[#24382A]",
-        "bg-[#0D1510]",
+        "border-[#dcebe8]",
+        "bg-[#ffffff]",
         "py-0 shadow-none",
       ].join(" ")}
     >
@@ -94,24 +95,24 @@ function BoxMonitoringSection({ boxes = [] }) {
       <CardHeader className="gap-5 p-6">
         <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
           <div className="min-w-0">
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-[#77FF00]">
+            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-[#147e75]">
               {t("monitoring.boxStatus")}
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
-              <CardTitle className="text-lg font-semibold text-[#F4F7F4]">
+              <CardTitle className="text-lg font-semibold text-[#153b56]">
                 {t("monitoring.boxMonitoring")}
               </CardTitle>
 
               <Badge
                 variant="outline"
-                className="border-[#77FF00]/20 bg-[#77FF00]/10 text-[#77FF00]"
+                className="border-[#147e75]/20 bg-[#147e75]/10 text-[#147e75]"
               >
                 {filteredBoxes.length} / {safeBoxes.length}
               </Badge>
             </div>
 
-            <p className="mt-2 text-xs leading-relaxed text-[#8C9A90]">
+            <p className="mt-2 text-xs leading-relaxed text-[#526f79]">
               {t("monitoring.boxDescription")}
             </p>
           </div>
@@ -135,11 +136,11 @@ function BoxMonitoringSection({ boxes = [] }) {
           <Table className="min-w-[850px]">
             {/* TABLE HEADER */}
             <TableHeader>
-              <TableRow className="border-[#24382A] bg-[#111C15]/60 hover:bg-[#111C15]/60">
+              <TableRow className="border-[#dcebe8] bg-[#f7fbfa]/60 hover:bg-[#f7fbfa]/60">
                 {columns.map((column) => (
                   <TableHead
                     key={column}
-                    className="h-12 px-4 text-[10px] font-bold uppercase tracking-wider text-[#8C9A90]"
+                    className="h-12 px-4 text-[10px] font-bold uppercase tracking-wider text-[#526f79]"
                   >
                     {column==="columnWater"?"Nước RAS tham chiếu":t(`monitoring.${column}`)}
                   </TableHead>
@@ -156,11 +157,11 @@ function BoxMonitoringSection({ boxes = [] }) {
                     <div className="flex flex-col items-center justify-center gap-3">
                       <Inbox
                         size={28}
-                        className="text-[#647466]"
+                        className="text-[#64818b]"
                         aria-hidden="true"
                       />
 
-                      <p className="text-sm text-[#8C9A90]">
+                      <p className="text-sm text-[#526f79]">
                         {safeBoxes.length === 0
                           ? t("monitoring.noBoxes")
                           : t("monitoring.noMatchingBoxes")}

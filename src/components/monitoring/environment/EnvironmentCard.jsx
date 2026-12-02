@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Card, CardContent } from "@/components/ui/card";
 
 import { useRevealActive } from "@/components/ui/PageReveal";
@@ -6,32 +7,32 @@ import AnimatedKpiValue from "@/components/dashboard/stats/AnimatedKpiValue";
 
 const statusStyles = {
   normal: {
-    icon: "text-[#77FF00]",
-    iconBackground: "border-[#77FF00]/15 bg-[#77FF00]/5",
-    accent: "bg-[#77FF00]",
+    icon: "text-[#147e75]",
+    iconBackground: "border-[#147e75]/15 bg-[#147e75]/5",
+    accent: "bg-[#147e75]",
   },
 
   warning: {
-    icon: "text-[#FBBF24]",
+    icon: "text-[#b7791f]",
     iconBackground: "border-amber-500/20 bg-amber-500/10",
-    accent: "bg-[#FBBF24]",
+    accent: "bg-[#b7791f]",
   },
 
   critical: {
-    icon: "text-[#FF7777]",
+    icon: "text-[#b93838]",
     iconBackground: "border-red-500/20 bg-red-500/10",
-    accent: "bg-[#FF7777]",
+    accent: "bg-[#b93838]",
   },
 
   unknown: {
-    icon: "text-[#8C9A90]",
-    iconBackground: "border-white/10 bg-white/5",
-    accent: "bg-[#8C9A90]",
+    icon: "text-[#526f79]",
+    iconBackground: "border-[#dcebe8] bg-[#edf6f3]",
+    accent: "bg-[#526f79]",
   },
   offline: {
-    icon: "text-[#8C9A90]",
-    iconBackground: "border-white/10 bg-white/5",
-    accent: "bg-[#8C9A90]",
+    icon: "text-[#526f79]",
+    iconBackground: "border-[#dcebe8] bg-[#edf6f3]",
+    accent: "bg-[#526f79]",
   },
 };
 
@@ -79,14 +80,14 @@ function EnvironmentCard({
 
         "relative h-full min-w-0",
         "overflow-hidden rounded-2xl",
-        "border border-[#24382A]",
-        "bg-[#0D1510] py-0 shadow-none",
+        "border border-[#dcebe8]",
+        "bg-[#ffffff] py-0 shadow-none",
 
         "transition-[border-color,background-color,box-shadow]",
         "duration-[220ms] ease-out",
 
-        "hover:border-[#77FF00]/25",
-        "hover:bg-[#111C15]",
+        "hover:border-[#147e75]/25",
+        "hover:bg-[#f7fbfa]",
         "hover:shadow-[0_10px_30px_rgba(0,0,0,0.12)]",
       ].join(" ")}
       style={{
@@ -111,7 +112,7 @@ function EnvironmentCard({
         {/* SENSOR INFORMATION */}
         <div className="min-w-0 flex-1">
           {/* LABEL */}
-          <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#8C9A90]">
+          <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#526f79]">
             {label}
           </p>
 
@@ -120,7 +121,7 @@ function EnvironmentCard({
             <strong
               className={[
                 "text-2xl font-bold tracking-tight",
-                "text-[#F4F7F4] tabular-nums",
+                "text-[#153b56] tabular-nums",
               ].join(" ")}
             >
               <AnimatedKpiValue
@@ -138,17 +139,17 @@ function EnvironmentCard({
 
             {/* UNIT / SUFFIX */}
             {unit && hasValue && (
-              <span className="text-xs text-[#8C9A90]">{unit}</span>
+              <span className="text-xs text-[#526f79]">{unit}</span>
             )}
 
             {suffix && hasNumericValue && (
-              <span className="text-xs text-[#8C9A90]">{suffix}</span>
+              <span className="text-xs text-[#526f79]">{suffix}</span>
             )}
           </div>
 
           {/* DESCRIPTION */}
           {description && (
-            <p className="mt-1.5 text-xs leading-relaxed text-[#647466]">
+            <p className="mt-1.5 text-xs leading-relaxed text-[#64818b]">
               {description}
             </p>
           )}

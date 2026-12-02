@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 
 import PropTypes from "prop-types";
 import { useCallback, useEffect, useState } from "react";
@@ -9,9 +10,9 @@ import {FARM_ADMINISTRATOR_ROLE} from "../constants/roles";
 import {useSearchParams} from "react-router-dom";
 import useSelectedArea from "../hooks/useSelectedArea";
 
-const panel = "rounded-xl border border-[#24382A] bg-[#0D1510] p-5";
-const field = "w-full rounded-lg border border-[#304736] bg-[#050806] px-3 py-2 text-sm text-[#F4F7F4] outline-none focus:border-[#77FF00]";
-const action = "rounded-lg bg-[#77FF00] px-4 py-2 text-sm font-semibold text-[#050806] disabled:opacity-40";
+const panel = "rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5";
+const field = "w-full rounded-lg border border-[#c9dfd9] bg-[#edf6f5] px-3 py-2 text-sm text-[#153b56] outline-none focus:border-[#147e75]";
+const action = "rounded-lg bg-[#147e75] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40";
 
 const emptyForm = {
   farmingAreaId: "",
@@ -29,7 +30,7 @@ function SensorOverrides({canEdit,initialId,areaId}){
   useEffect(()=>{let active=true;setMin("");setMax("");setError("");if(id)alertThresholdService.getSensorThreshold(id).then(v=>{if(active){setMin(v.minThreshold??"");setMax(v.maxThreshold??"");}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[id]);
   const save=async(reset=false)=>{if(!id||!canEdit||busy)return;if(reset&&!window.confirm("Bỏ ngưỡng riêng, sử dụng ngưỡng chung?"))return;const a=Number(min),b=Number(max);if(!reset&&(min===""||max===""||!Number.isFinite(a)||!Number.isFinite(b)||a>=b)){setError("Nhập đủ min/max và min < max.");return;}setBusy(true);setError("");setNotice("");try{const v=await alertThresholdService.setSensorThreshold(id,{minThreshold:reset?null:a,maxThreshold:reset?null:b});setMin(v.minThreshold??"");setMax(v.maxThreshold??"");setNotice("Đã lưu ngưỡng Sensor.");}catch(e){setError(e.message);}finally{setBusy(false);}};
   const selected=rows.find(s=>s.id===id);
-  return <section className={panel}><h2 className="text-lg font-semibold">Ngưỡng riêng theo Sensor</h2><p className="my-2 text-sm text-[#AAC5B0]">Chỉ Sensor thuộc khu được phân quyền. Ngưỡng riêng ưu tiên hơn ngưỡng chung; bỏ cả hai giá trị để dùng ngưỡng chung.</p>{error&&<p role="alert" className="text-red-400">{error}</p>}{notice&&<p role="status" className="text-[#77FF00]">{notice}</p>}<div className="grid gap-3 md:grid-cols-3"><label>Sensor<select className={field} disabled={loading||busy} value={id} onChange={e=>{setId(e.target.value);setNotice("");}}><option value="">Chọn Sensor</option>{rows.map(s=><option key={s.id} value={s.id}>{s.sensorCode} · {s.name||s.sensorType}</option>)}</select></label><label>Min ({selected?.unit||"—"})<input className={field} disabled={!id||!canEdit||busy} type="number" step="any" value={min} onChange={e=>setMin(e.target.value)}/></label><label>Max ({selected?.unit||"—"})<input className={field} disabled={!id||!canEdit||busy} type="number" step="any" value={max} onChange={e=>setMax(e.target.value)}/></label></div><div className="mt-3 flex flex-wrap gap-2">{canEdit&&<><button type="button" className={action} disabled={!id||busy} onClick={()=>save(false)}>Lưu ngưỡng riêng</button><button type="button" className="rounded-lg border border-[#304736] px-3 py-2" disabled={!id||busy} onClick={()=>save(true)}>Dùng ngưỡng chung</button></>}<button type="button" className="rounded-lg border border-[#304736] px-3 py-2" disabled={loading||busy} onClick={load}>Làm mới danh mục</button></div></section>;
+  return <section className={panel}><h2 className="text-lg font-semibold">Ngưỡng riêng theo Sensor</h2><p className="my-2 text-sm text-[#416573]">Chỉ Sensor thuộc khu được phân quyền. Ngưỡng riêng ưu tiên hơn ngưỡng chung; bỏ cả hai giá trị để dùng ngưỡng chung.</p>{error&&<p role="alert" className="text-red-400">{error}</p>}{notice&&<p role="status" className="text-[#147e75]">{notice}</p>}<div className="grid gap-3 md:grid-cols-3"><label>Sensor<select className={field} disabled={loading||busy} value={id} onChange={e=>{setId(e.target.value);setNotice("");}}><option value="">Chọn Sensor</option>{rows.map(s=><option key={s.id} value={s.id}>{s.sensorCode} · {s.name||s.sensorType}</option>)}</select></label><label>Min ({selected?.unit||"—"})<input className={field} disabled={!id||!canEdit||busy} type="number" step="any" value={min} onChange={e=>setMin(e.target.value)}/></label><label>Max ({selected?.unit||"—"})<input className={field} disabled={!id||!canEdit||busy} type="number" step="any" value={max} onChange={e=>setMax(e.target.value)}/></label></div><div className="mt-3 flex flex-wrap gap-2">{canEdit&&<><button type="button" className={action} disabled={!id||busy} onClick={()=>save(false)}>Lưu ngưỡng riêng</button><button type="button" className="rounded-lg border border-[#c9dfd9] px-3 py-2" disabled={!id||busy} onClick={()=>save(true)}>Dùng ngưỡng chung</button></>}<button type="button" className="rounded-lg border border-[#c9dfd9] px-3 py-2" disabled={loading||busy} onClick={load}>Làm mới danh mục</button></div></section>;
 }
 SensorOverrides.propTypes={canEdit:PropTypes.bool.isRequired,initialId:PropTypes.string,areaId:PropTypes.string};
 export default function EnvironmentalThresholds() {
@@ -180,13 +181,13 @@ export default function EnvironmentalThresholds() {
   };
 
   return (
-    <main className="mx-auto max-w-[1500px] space-y-5 text-[#F4F7F4]">
+    <main className="mx-auto max-w-[1500px] space-y-5 text-[#153b56]">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">
             Environmental Thresholds
           </h1>
-          <p className="mt-2 text-sm text-[#91A394]">
+          <p className="mt-2 text-sm text-[#526f79]">
             Cấu hình ngưỡng cảnh báo cảm biến realtime.
           </p>
         </div>
@@ -212,7 +213,7 @@ export default function EnvironmentalThresholds() {
         </div>
       </div>
 
-      <div className={`${panel} text-sm text-[#AAC5B0]`}>
+      <div className={`${panel} text-sm text-[#416573]`}>
         Các ngưỡng trong trang này áp dụng theo SensorType.
         Backend ưu tiên MinThreshold và MaxThreshold riêng
         của cảm biến nếu đã cấu hình.
@@ -227,7 +228,7 @@ export default function EnvironmentalThresholds() {
       )}
 
       {notice && (
-        <div role="status" className="rounded-lg border border-[#77FF00]/40 p-3 text-[#77FF00]">
+        <div role="status" className="rounded-lg border border-[#147e75]/40 p-3 text-[#147e75]">
           {notice}
         </div>
       )}
@@ -349,13 +350,13 @@ export default function EnvironmentalThresholds() {
         {loading ? (
           <p>Loading thresholds...</p>
         ) : shownThresholds.length === 0 ? (
-          <p className="text-[#91A394]">
+          <p className="text-[#526f79]">
             Backend chưa có cấu hình ngưỡng nào.
           </p>
         ) : (
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead>
-              <tr className="border-b border-[#24382A] text-[#91A394]">
+              <tr className="border-b border-[#dcebe8] text-[#526f79]">
                 <th className="p-3">Sensor Type</th>
                 <th className="p-3">Min</th>
                 <th className="p-3">Max</th>
@@ -367,19 +368,19 @@ export default function EnvironmentalThresholds() {
 
             <tbody>
               {shownThresholds.map((item) => (
-                <tr key={item.id} className="border-b border-[#24382A]">
+                <tr key={item.id} className="border-b border-[#dcebe8]">
                   <td className="p-3 font-medium">{item.sensorType}</td>
                   <td className="p-3">{item.minValue}</td>
                   <td className="p-3">{item.maxValue}</td>
                   <td className="p-3">{item.severity}</td>
                   <td className="p-3">
-                    <span className={item.isActive ? "text-[#77FF00]" : "text-[#91A394]"}>
+                    <span className={item.isActive ? "text-[#147e75]" : "text-[#526f79]"}>
                       {item.isActive ? "Active" : "Inactive"}
                     </span>
                   </td>
                   <td className="space-x-4 whitespace-nowrap p-3">
                     <button
-                      className="text-[#77FF00]"
+                      className="text-[#147e75]"
                       disabled={busy||!canEdit}
                       onClick={() => startEdit(item)}
                     >

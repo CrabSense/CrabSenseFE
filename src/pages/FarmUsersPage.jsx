@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import {
   useCallback,
   useEffect,
@@ -28,26 +29,26 @@ const ROLES = ["FarmManager", "FarmStaff"];
 
 const buttonSecondary =
   "inline-flex items-center justify-center gap-1.5 " +
-  "rounded-lg border border-white/10 bg-white/[0.04] " +
-  "px-3 py-2 text-xs font-medium text-[#C7D6C9] " +
-  "transition-colors hover:border-[#77FF00]/25 " +
-  "hover:bg-[#77FF00]/10 hover:text-[#77FF00] " +
+  "rounded-lg border border-[#dcebe8] bg-[#edf6f3] " +
+  "px-3 py-2 text-xs font-medium text-[#244b60] " +
+  "transition-colors hover:border-[#147e75]/25 " +
+  "hover:bg-[#147e75]/10 hover:text-[#147e75] " +
   "disabled:cursor-not-allowed disabled:opacity-40";
 
 const cardClass =
-  "rounded-2xl border border-white/[0.08] " +
-  "bg-[#101812] shadow-[0_12px_36px_rgba(0,0,0,0.12)]";
+  "rounded-2xl border border-[#dcebe8]/[0.08] " +
+  "bg-[#f7fbfa] shadow-[0_12px_36px_rgba(0,0,0,0.12)]";
 
 function MetricCard({ icon: Icon, label, value }) {
   return (
     <div className={`${cardClass} p-5`}>
       <div className="flex items-center justify-between">
-        <p className="text-xs font-medium text-[#92A694]">
+        <p className="text-xs font-medium text-[#526f79]">
           {label}
         </p>
-        <Icon size={19} className="text-[#77FF00]" />
+        <Icon size={19} className="text-[#147e75]" />
       </div>
-      <p className="mt-4 text-3xl font-bold text-[#F4F7F4]">
+      <p className="mt-4 text-3xl font-bold text-[#153b56]">
         {value}
       </p>
     </div>
@@ -59,8 +60,8 @@ function StatusBadge({ active }) {
     <span
       className={
         active
-          ? "inline-flex rounded-full border border-[#77FF00]/25 bg-[#77FF00]/10 px-2.5 py-1 text-xs font-medium text-[#9AFF61]"
-          : "inline-flex rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-[#95A798]"
+          ? "inline-flex rounded-full border border-[#147e75]/25 bg-[#147e75]/10 px-2.5 py-1 text-xs font-medium text-[#13796e]"
+          : "inline-flex rounded-full border border-[#dcebe8] bg-[#edf6f3] px-2.5 py-1 text-xs font-medium text-[#64818b]"
       }
     >
       {active ? "Active" : "Inactive"}
@@ -75,10 +76,10 @@ function Modal({ title, onClose, children, busy }) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#77FF00]/15 bg-[#101A13] p-5 text-[#F4F7F4] shadow-2xl sm:p-6"
+        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#147e75]/15 bg-[#f7fbfa] p-5 text-[#153b56] shadow-2xl sm:p-6"
       >
         <div className="mb-5 flex items-center justify-between gap-3">
-          <span className="text-xs font-semibold uppercase tracking-widest text-[#7D9A81]">
+          <span className="text-xs font-semibold uppercase tracking-widest text-[#64818b]">
             Employee Management
           </span>
           <button
@@ -86,7 +87,7 @@ function Modal({ title, onClose, children, busy }) {
             aria-label="Close dialog"
             onClick={onClose}
             disabled={busy}
-            className="rounded-lg p-2 text-[#A5B8A8] hover:bg-white/10 disabled:opacity-40"
+            className="rounded-lg p-2 text-[#244b60] hover:bg-[#edf6f3] disabled:opacity-40"
           >
             <X size={18} />
           </button>
@@ -317,17 +318,17 @@ export default function FarmUsersPage({
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1600px] space-y-6 text-[#F4F7F4]">
+    <div className="mx-auto w-full min-w-0 max-w-[1600px] space-y-6 text-[#153b56]">
       <PageReveal delay={0}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-[#77FF00]">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-[#147e75]">
               Farm Administration
             </p>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
               Employee Management
             </h1>
-            <p className="mt-2 text-sm text-[#90A493]">
+            <p className="mt-2 text-sm text-[#64818b]">
               Create and manage Farm Manager and Farm Staff accounts.
             </p>
           </div>
@@ -349,7 +350,7 @@ export default function FarmUsersPage({
             <button
               type="button"
               onClick={() => openModal("create")}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#77FF00] px-4 py-2.5 text-sm font-bold text-[#102010] hover:bg-[#96FF47]"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#147e75] px-4 py-2.5 text-sm font-bold text-[#f7fbfa] hover:bg-[#13796e]"
             >
               <Plus size={17} />
               Create Employee
@@ -370,7 +371,7 @@ export default function FarmUsersPage({
       {notice && (
         <div
           role="status"
-          className="flex items-center gap-2 rounded-xl border border-[#77FF00]/20 bg-[#77FF00]/10 px-4 py-3 text-sm text-[#B8FF96]"
+          className="flex items-center gap-2 rounded-xl border border-[#147e75]/20 bg-[#147e75]/10 px-4 py-3 text-sm text-[#13796e]"
         >
           <CheckCircle2 size={17} />
           {notice}
@@ -404,18 +405,18 @@ export default function FarmUsersPage({
 
       <PageReveal delay={140}>
         <section className={cardClass}>
-          <div className="flex flex-wrap gap-3 border-b border-white/[0.07] p-4 sm:p-5">
+          <div className="flex flex-wrap gap-3 border-b border-[#dcebe8]/[0.07] p-4 sm:p-5">
             <div className="relative min-w-[180px] flex-1">
               <Search
                 size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#718775]"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64818b]"
               />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search employees..."
-                className="w-full rounded-xl border border-white/10 bg-[#0B120D] py-2.5 pl-10 pr-3 text-sm text-white outline-none placeholder:text-[#6D826F] focus:border-[#77FF00]/50"
+                className="w-full rounded-xl border border-[#dcebe8] bg-[#f7fbfa] py-2.5 pl-10 pr-3 text-sm text-[#153b56] outline-none placeholder:text-[#64818b] focus:border-[#147e75]/50"
               />
             </div>
 
@@ -423,7 +424,7 @@ export default function FarmUsersPage({
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
               aria-label="Filter by role"
-              className="rounded-xl border border-white/10 bg-[#0B120D] px-3 py-2.5 text-sm text-[#DBE7DD]"
+              className="rounded-xl border border-[#dcebe8] bg-[#f7fbfa] px-3 py-2.5 text-sm text-[#244b60]"
             >
               <option value="All">All Roles</option>
               <option value="FarmManager">Farm Manager</option>
@@ -434,7 +435,7 @@ export default function FarmUsersPage({
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               aria-label="Filter by status"
-              className="rounded-xl border border-white/10 bg-[#0B120D] px-3 py-2.5 text-sm text-[#DBE7DD]"
+              className="rounded-xl border border-[#dcebe8] bg-[#f7fbfa] px-3 py-2.5 text-sm text-[#244b60]"
             >
               <option value="All">All Statuses</option>
               <option value="Active">Active</option>
@@ -444,7 +445,7 @@ export default function FarmUsersPage({
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[740px] text-left text-sm">
-              <thead className="bg-white/[0.025] text-xs uppercase tracking-wide text-[#829787]">
+              <thead className="bg-[#edf6f3] text-xs uppercase tracking-wide text-[#64818b]">
                 <tr>
                   <th className="px-5 py-4">Employee</th>
                   <th className="px-5 py-4">Role</th>
@@ -453,20 +454,20 @@ export default function FarmUsersPage({
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody className="divide-y divide-[#dcebe8]/[0.06]">
                 {loading ? (
                   <tr>
-                    <td colSpan={4} className="px-5 py-12 text-center text-[#A3B6A6]">
+                    <td colSpan={4} className="px-5 py-12 text-center text-[#244b60]">
                       <LoaderCircle
                         size={24}
-                        className="mx-auto mb-3 animate-spin text-[#77FF00]"
+                        className="mx-auto mb-3 animate-spin text-[#147e75]"
                       />
                       Loading employees...
                     </td>
                   </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-5 py-12 text-center text-[#92A694]">
+                    <td colSpan={4} className="px-5 py-12 text-center text-[#526f79]">
                       No employees found.
                     </td>
                   </tr>
@@ -474,18 +475,18 @@ export default function FarmUsersPage({
                   filtered.map((user) => (
                     <tr
                       key={user.id}
-                      className="transition-colors hover:bg-white/[0.025]"
+                      className="transition-colors hover:bg-[#e8f5ef]"
                     >
                       <td className="px-5 py-4">
-                        <p className="font-semibold text-[#EFF6EF]">
+                        <p className="font-semibold text-[#244b60]">
                           {user.fullName || user.username}
                         </p>
-                        <p className="mt-1 text-xs text-[#829786]">
+                        <p className="mt-1 text-xs text-[#64818b]">
                           {user.username} · {user.email}
                         </p>
                       </td>
 
-                      <td className="px-5 py-4 text-[#C0D3C2]">
+                      <td className="px-5 py-4 text-[#244b60]">
                         {user.role === "FarmManager"
                           ? "Farm Manager"
                           : "Farm Staff"}
@@ -546,7 +547,7 @@ export default function FarmUsersPage({
             </table>
           </div>
 
-          <div className="border-t border-white/[0.07] px-5 py-3 text-xs text-[#839A86]">
+          <div className="border-t border-[#dcebe8]/[0.07] px-5 py-3 text-xs text-[#64818b]">
             Showing {filtered.length} of {users.length} employees
           </div>
         </section>
@@ -590,12 +591,12 @@ export default function FarmUsersPage({
               ].map(([label, value]) => (
                 <div
                   key={label}
-                  className="flex justify-between gap-4 border-b border-white/10 py-2 text-sm"
+                  className="flex justify-between gap-4 border-b border-[#dcebe8] py-2 text-sm"
                 >
-                  <span className="text-[#91A594]">
+                  <span className="text-[#64818b]">
                     {label}
                   </span>
-                  <span className="break-all text-right text-[#E5F0E6]">
+                  <span className="break-all text-right text-[#244b60]">
                     {value || "—"}
                   </span>
                 </div>
@@ -619,7 +620,7 @@ export default function FarmUsersPage({
                   : "Activate Account"}
               </h2>
 
-              <p className="text-sm leading-6 text-[#A7BAAA]">
+              <p className="text-sm leading-6 text-[#244b60]">
                 {selected.isActive
                   ? `Deactivate ${selected.username}? This account should no longer be allowed to sign in.`
                   : `Activate ${selected.username}? This account will be eligible to sign in again.`}
@@ -639,7 +640,7 @@ export default function FarmUsersPage({
                   type="button"
                   onClick={confirmStatus}
                   disabled={busy}
-                  className="rounded-xl bg-[#77FF00] px-4 py-2.5 text-sm font-bold text-[#102010] disabled:opacity-50"
+                  className="rounded-xl bg-[#147e75] px-4 py-2.5 text-sm font-bold text-[#f7fbfa] disabled:opacity-50"
                 >
                   {busy ? "Saving..." : "Confirm"}
                 </button>
@@ -659,9 +660,9 @@ export default function FarmUsersPage({
                 Reset Password
               </h2>
 
-              <p className="text-sm text-[#A1B4A5]">
+              <p className="text-sm text-[#244b60]">
                 Set a new password for{" "}
-                <strong className="text-[#F4F7F4]">
+                <strong className="text-[#153b56]">
                   {selected.username}
                 </strong>
                 .
@@ -678,7 +679,7 @@ export default function FarmUsersPage({
                 autoComplete="new-password"
                 required
                 placeholder="New password (minimum 8 characters)"
-                className="w-full rounded-xl border border-white/10 bg-[#0B120D] px-4 py-3 text-sm text-white outline-none focus:border-[#77FF00]/50"
+                className="w-full rounded-xl border border-[#dcebe8] bg-[#f7fbfa] px-4 py-3 text-sm text-[#153b56] outline-none focus:border-[#147e75]/50"
               />
 
               <div className="flex justify-end gap-3">
@@ -694,7 +695,7 @@ export default function FarmUsersPage({
                 <button
                   type="submit"
                   disabled={busy || password.length < 8}
-                  className="rounded-xl bg-[#77FF00] px-4 py-2.5 text-sm font-bold text-[#102010] disabled:opacity-50"
+                  className="rounded-xl bg-[#147e75] px-4 py-2.5 text-sm font-bold text-[#f7fbfa] disabled:opacity-50"
                 >
                   {busy ? "Saving..." : "Reset Password"}
                 </button>

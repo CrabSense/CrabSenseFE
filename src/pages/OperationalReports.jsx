@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 
 import {
     useCallback,
@@ -22,17 +23,17 @@ import {
   import useSelectedArea from "../hooks/useSelectedArea";
   
   const panel =
-    "rounded-xl border border-[#24382A] bg-[#0D1510] p-5";
+    "rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5";
   
   const field =
-    "w-full rounded-lg border border-[#304736] " +
-    "bg-[#050806] px-3 py-2 text-sm text-[#F4F7F4] " +
-    "outline-none focus:border-[#77FF00]";
+    "w-full rounded-lg border border-[#c9dfd9] " +
+    "bg-[#edf6f5] px-3 py-2 text-sm text-[#153b56] " +
+    "outline-none focus:border-[#147e75]";
   
   const button =
     "inline-flex items-center justify-center gap-2 " +
-    "rounded-lg border border-[#304736] px-4 py-2 " +
-    "text-sm text-[#F4F7F4] hover:border-[#77FF00] " +
+    "rounded-lg border border-[#c9dfd9] px-4 py-2 " +
+    "text-sm text-[#153b56] hover:border-[#147e75] " +
     "disabled:cursor-not-allowed disabled:opacity-40";
   
   const tabs = [
@@ -77,14 +78,14 @@ import {
       <div className={panel}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs text-[#91A394]">{title}</p>
+            <p className="text-xs text-[#526f79]">{title}</p>
   
-            <p className="mt-3 break-words text-2xl font-semibold text-[#F4F7F4]">
+            <p className="mt-3 break-words text-2xl font-semibold text-[#153b56]">
               {value}
             </p>
           </div>
   
-          <div className="rounded-lg bg-[#77FF00]/10 p-2 text-[#77FF00]">
+          <div className="rounded-lg bg-[#147e75]/10 p-2 text-[#147e75]">
             <Icon size={19} />
           </div>
         </div>
@@ -111,17 +112,17 @@ import {
     return (
       <div className={`${panel} overflow-x-auto`}>
         {rows.length === 0 ? (
-          <p className="text-sm text-[#91A394]">
+          <p className="text-sm text-[#526f79]">
             {emptyMessage || "Không có dữ liệu trong phạm vi này."}
           </p>
         ) : (
           <table className="w-full min-w-[650px] text-left text-sm">
             <thead>
-              <tr className="border-b border-[#24382A]">
+              <tr className="border-b border-[#dcebe8]">
                 {columns.map((column) => (
                   <th
                     key={column.key}
-                    className="px-3 py-3 font-semibold text-[#91A394]"
+                    className="px-3 py-3 font-semibold text-[#526f79]"
                   >
                     {column.label}
                   </th>
@@ -133,12 +134,12 @@ import {
               {rows.map((row, index) => (
                 <tr
                   key={row.id || row.areaId || row.lotCode || index}
-                  className="border-b border-[#24382A]/70 last:border-0"
+                  className="border-b border-[#dcebe8]/70 last:border-0"
                 >
                   {columns.map((column) => (
                     <td
                       key={column.key}
-                      className="px-3 py-3 text-[#E2EAE4]"
+                      className="px-3 py-3 text-[#244b60]"
                     >
                       {column.render
                         ? column.render(row)
@@ -157,12 +158,12 @@ import {
   function SectionTitle({ children, description }) {
     return (
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold text-[#F4F7F4]">
+        <h2 className="text-lg font-semibold text-[#153b56]">
           {children}
         </h2>
   
         {description && (
-          <p className="text-sm text-[#91A394]">
+          <p className="text-sm text-[#526f79]">
             {description}
           </p>
         )}
@@ -365,7 +366,7 @@ import {
                       ? "text-red-400"
                       : r.status === "expiring_soon"
                         ? "text-yellow-400"
-                        : "text-[#77FF00]"
+                        : "text-[#147e75]"
                   }
                 >
                   {r.status}
@@ -550,7 +551,7 @@ import {
   
     return (
       <div className="space-y-5">
-        <p className="text-sm text-[#91A394]">Current recorded status of the stocked cohort, not a historical as-of or health assessment. Scope: {data.farmingAreaId ? "Selected area" : "Assigned areas"}.</p>
+        <p className="text-sm text-[#526f79]">Current recorded status of the stocked cohort, not a historical as-of or health assessment. Scope: {data.farmingAreaId ? "Selected area" : "Assigned areas"}.</p>
         <Stats
           items={[
             {
@@ -582,9 +583,9 @@ import {
               {counts.map(([label, value]) => (
                 <div
                   key={label}
-                  className="flex justify-between gap-3 border-b border-[#24382A] pb-3 text-sm last:border-0"
+                  className="flex justify-between gap-3 border-b border-[#dcebe8] pb-3 text-sm last:border-0"
                 >
-                  <span className="text-[#91A394]">{label}</span>
+                  <span className="text-[#526f79]">{label}</span>
                   <strong>{formatNumber(value)}</strong>
                 </div>
               ))}
@@ -600,10 +601,10 @@ import {
               {rates.map(([label, value]) => (
                 <div
                   key={label}
-                  className="flex justify-between gap-3 border-b border-[#24382A] pb-3 text-sm last:border-0"
+                  className="flex justify-between gap-3 border-b border-[#dcebe8] pb-3 text-sm last:border-0"
                 >
-                  <span className="text-[#91A394]">{label}</span>
-                  <strong className="text-[#B3C0B6]">{percent(value)}</strong>
+                  <span className="text-[#526f79]">{label}</span>
+                  <strong className="text-[#416573]">{percent(value)}</strong>
                 </div>
               ))}
             </div>
@@ -829,11 +830,11 @@ import {
     const supportsDateRange = tab !== "inventory";
   
     return (
-      <main className="mx-auto max-w-[1600px] space-y-6 text-[#F4F7F4]">
+      <main className="mx-auto max-w-[1600px] space-y-6 text-[#153b56]">
         {/* HEADER */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="mb-2 flex items-center gap-2 text-[#77FF00]">
+            <div className="mb-2 flex items-center gap-2 text-[#147e75]">
               <BarChart3 size={17} />
   
               <span className="text-xs font-bold uppercase tracking-widest">
@@ -845,7 +846,7 @@ import {
               Operational Reports
             </h1>
   
-            <p className="mt-2 text-sm text-[#91A394]">
+            <p className="mt-2 text-sm text-[#526f79]">
               Báo cáo hoạt động trang trại từ CrabSense Backend.
             </p>
           </div>
@@ -890,8 +891,8 @@ import {
                 className={
                   "inline-flex items-center gap-2 rounded-lg border px-4 py-3 text-sm " +
                   (active
-                    ? "border-[#77FF00] bg-[#77FF00]/10 text-[#77FF00]"
-                    : "border-[#304736] bg-[#0D1510] text-[#B3C0B6] hover:border-[#77FF00]/50")
+                    ? "border-[#147e75] bg-[#147e75]/10 text-[#147e75]"
+                    : "border-[#c9dfd9] bg-[#ffffff] text-[#416573] hover:border-[#147e75]/50")
                 }
               >
                 <Icon size={16} />
@@ -904,7 +905,7 @@ import {
         {/* FILTERS */}
         <section className={panel}>
           <div className="mb-5 flex items-center gap-2">
-            <CalendarDays size={18} className="text-[#77FF00]" />
+            <CalendarDays size={18} className="text-[#147e75]" />
   
             <h2 className="font-semibold">
               Report Filters
@@ -1020,7 +1021,7 @@ import {
           </div>
   
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-[#91A394]">
+            <p className="text-xs text-[#526f79]">
               {supportsArea
                 ? "All Areas sẽ không gửi bộ lọc khu vực lên Backend."
                 : "Backend hiện không hỗ trợ lọc khu vực cho báo cáo này."}
@@ -1030,7 +1031,7 @@ import {
               type="button"
               disabled={loading}
               onClick={applyFilters}
-              className="rounded-lg bg-[#77FF00] px-5 py-2 text-sm font-semibold text-[#050806] hover:bg-[#63E600] disabled:opacity-40"
+              className="rounded-lg bg-[#147e75] px-5 py-2 text-sm font-semibold text-white hover:bg-[#106a62] disabled:opacity-40"
             >
               Apply Filters
             </button>
@@ -1053,7 +1054,7 @@ import {
             <div className="flex items-center gap-3">
               <RefreshCw
                 size={18}
-                className="animate-spin text-[#77FF00]"
+                className="animate-spin text-[#147e75]"
               />
               <span className="text-sm">
                 Loading report from Backend...
@@ -1063,14 +1064,14 @@ import {
         ) : data ? (
           <>
             <div className="flex flex-wrap justify-between gap-3">
-              <p className="text-xs text-[#91A394]">
+              <p className="text-xs text-[#526f79]">
                 Report:{" "}
-                <span className="text-[#77FF00]">
+                <span className="text-[#147e75]">
                   {tabs.find((item) => item.id === tab)?.label}
                 </span>
               </p>
   
-              <p className="text-xs text-[#91A394]">
+              <p className="text-xs text-[#526f79]">
                 Last loaded:{" "}
                 {loadedAt ? loadedAt.toLocaleString("vi-VN") : "—"}
               </p>
@@ -1080,7 +1081,7 @@ import {
           </>
         ) : !error ? (
           <section className={panel}>
-            <p className="text-sm text-[#91A394]">
+            <p className="text-sm text-[#526f79]">
               Chưa có kết quả báo cáo.
             </p>
           </section>

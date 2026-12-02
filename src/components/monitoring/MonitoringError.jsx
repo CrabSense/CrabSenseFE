@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { AlertCircle, RefreshCw } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -16,16 +17,16 @@ function MonitoringError({ message, onRetry, refreshing = false }) {
         "rounded-2xl border",
         "border-red-500/20",
         "bg-red-500/5",
-        "p-5 text-[#F4F7F4]",
+        "p-5 text-[#153b56]",
       ].join(" ")}
     >
-      <AlertCircle size={20} className="text-[#FF7777]" aria-hidden="true" />
+      <AlertCircle size={20} className="text-[#b93838]" aria-hidden="true" />
 
-      <AlertTitle className="text-base font-semibold text-[#FFE1E1]">
+      <AlertTitle className="text-base font-semibold text-[#b93838]">
         {t("monitoring.loadError")}
       </AlertTitle>
 
-      <AlertDescription className="mt-2 text-sm leading-relaxed text-[#E0A4A4]">
+      <AlertDescription className="mt-2 text-sm leading-relaxed text-[#b93838]">
         {message || t("monitoring.unexpectedError")}
       </AlertDescription>
 
@@ -34,7 +35,7 @@ function MonitoringError({ message, onRetry, refreshing = false }) {
           type="button"
           onClick={onRetry}
           disabled={refreshing || typeof onRetry !== "function"}
-          className="gap-2 bg-[#FF7777] text-[#190909] hover:bg-[#FF9292]"
+          className="gap-2 bg-[#b93838] text-[#fdeceb] hover:bg-[#b93838]"
         >
           <RefreshCw
             size={16}

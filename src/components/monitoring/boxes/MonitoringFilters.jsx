@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Search } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -21,7 +22,7 @@ function MonitoringFilters({ search, status, onSearchChange, onStatusChange }) {
         <Search
           size={16}
           aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-[#8C9A90]"
+          className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-[#526f79]"
         />
 
         <Input
@@ -32,11 +33,11 @@ function MonitoringFilters({ search, status, onSearchChange, onStatusChange }) {
           placeholder={t("monitoring.searchPlaceholder")}
           className={[
             "h-10 w-full pl-10",
-            "border-[#24382A] bg-[#111C15]",
-            "text-sm text-[#F4F7F4]",
-            "placeholder:text-[#647466]",
-            "focus-visible:border-[#77FF00]/50",
-            "focus-visible:ring-[#77FF00]/20",
+            "border-[#dcebe8] bg-[#f7fbfa]",
+            "text-sm text-[#153b56]",
+            "placeholder:text-[#64818b]",
+            "focus-visible:border-[#147e75]/50",
+            "focus-visible:ring-[#147e75]/20",
           ].join(" ")}
         />
       </div>
@@ -46,16 +47,16 @@ function MonitoringFilters({ search, status, onSearchChange, onStatusChange }) {
           aria-label={t("monitoring.filterAria")}
           className={[
             "h-10! w-full sm:w-40",
-            "border-[#24382A] bg-[#111C15]",
-            "text-sm text-[#F4F7F4]",
-            "focus-visible:border-[#77FF00]/50",
-            "focus-visible:ring-[#77FF00]/20",
+            "border-[#dcebe8] bg-[#f7fbfa]",
+            "text-sm text-[#153b56]",
+            "focus-visible:border-[#147e75]/50",
+            "focus-visible:ring-[#147e75]/20",
           ].join(" ")}
         >
           <SelectValue placeholder={t("monitoring.allStatus")} />
         </SelectTrigger>
 
-        <SelectContent className="border-[#24382A] bg-[#111C15] text-[#F4F7F4]">
+        <SelectContent className="border-[#dcebe8] bg-[#f7fbfa] text-[#153b56]">
           <SelectItem value="all">{t("monitoring.allStatus")}</SelectItem>
 
           <SelectItem value="alerts">{t("monitoring.recordedAlerts")}</SelectItem>

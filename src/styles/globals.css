@@ -1,3 +1,4 @@
+/* 2026-12-03 00:50 (+07): token + nền sang sáng/xanh ngọc, giống System Admin. */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -5,96 +6,96 @@
 
 /* =========================================
    CRABSENSE GLOBAL THEME
-   Dark + Neon Green Only
+   Light + Teal (đồng bộ System Admin)
    ========================================= */
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
   /* =====================================
      CRABSENSE DESIGN TOKENS
      ===================================== */
 
-  --cs-background: #050806;
-  --cs-surface: #0d1510;
-  --cs-surface-elevated: #111c15;
+  --cs-background: #edf6f5;
+  --cs-surface: #ffffff;
+  --cs-surface-elevated: #f7fbfa;
 
-  --cs-accent: #77ff00;
-  --cs-accent-hover: #48e600;
-  --cs-green-strong: #1c8d00;
+  --cs-accent: #147e75;
+  --cs-accent-hover: #106a62;
+  --cs-green-strong: #13796e;
 
-  --cs-text: #f4f7f4;
-  --cs-text-muted: #8c9a90;
+  --cs-text: #153b56;
+  --cs-text-muted: #526f79;
 
-  --cs-border: #24382a;
+  --cs-border: #dcebe8;
 
   /* =====================================
      SHADCN THEME TOKENS
      ===================================== */
 
   /* Main background */
-  --background: #050806;
-  --foreground: #f4f7f4;
+  --background: #edf6f5;
+  --foreground: #153b56;
 
   /* Cards */
-  --card: #0d1510;
-  --card-foreground: #f4f7f4;
+  --card: #ffffff;
+  --card-foreground: #153b56;
 
   /* Popovers / Dropdowns / Dialogs */
-  --popover: #111c15;
-  --popover-foreground: #f4f7f4;
+  --popover: #f7fbfa;
+  --popover-foreground: #153b56;
 
   /* Primary - Neon Green */
-  --primary: #77ff00;
-  --primary-foreground: #050806;
+  --primary: #147e75;
+  --primary-foreground: #ffffff;
 
   /* Secondary */
-  --secondary: #111c15;
-  --secondary-foreground: #f4f7f4;
+  --secondary: #f7fbfa;
+  --secondary-foreground: #153b56;
 
   /* Muted */
-  --muted: #111c15;
-  --muted-foreground: #8c9a90;
+  --muted: #f7fbfa;
+  --muted-foreground: #526f79;
 
   /* Interactive hover */
-  --accent: #1c3320;
-  --accent-foreground: #77ff00;
+  --accent: #e4f5ed;
+  --accent-foreground: #147e75;
 
   /* Destructive */
   --destructive: #ef4444;
 
   /* Borders / Input / Focus */
-  --border: #24382a;
-  --input: #24382a;
-  --ring: #77ff00;
+  --border: #dcebe8;
+  --input: #dcebe8;
+  --ring: #147e75;
 
   /* =====================================
      SIDEBAR TOKENS
      ===================================== */
 
-  --sidebar: #0d1510;
-  --sidebar-foreground: #f4f7f4;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #153b56;
 
-  --sidebar-primary: #77ff00;
-  --sidebar-primary-foreground: #050806;
+  --sidebar-primary: #147e75;
+  --sidebar-primary-foreground: #ffffff;
 
-  --sidebar-accent: #1c3320;
-  --sidebar-accent-foreground: #77ff00;
+  --sidebar-accent: #e4f5ed;
+  --sidebar-accent-foreground: #147e75;
 
-  --sidebar-border: #24382a;
-  --sidebar-ring: #77ff00;
+  --sidebar-border: #dcebe8;
+  --sidebar-ring: #147e75;
 
   /* =====================================
      CHART COLORS
      ===================================== */
 
-  --chart-1: #77ff00;
-  --chart-2: #48e600;
-  --chart-3: #1c8d00;
-  --chart-4: #36b8a5;
-  --chart-5: #e9b44c;
+  --chart-1: #147e75;
+  --chart-2: #1f6fb5;
+  --chart-3: #b7791f;
+  --chart-4: #6b4fc4;
+  --chart-5: #b93838;
 
   /* =====================================
      RADIUS
@@ -108,7 +109,7 @@
    ========================================= */
 
 /*
-   CrabSense is permanently dark.
+   CrabSense is permanently light (teal).
 
    Keep .dark compatibility because some
    Shadcn components use dark: utilities.
@@ -119,7 +120,7 @@
 */
 
 .dark {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 /* =========================================
@@ -236,9 +237,9 @@ html {
   min-width: 320px;
   min-height: 100%;
 
-  background-color: #050806;
+  background-color: #edf6f5;
 
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
@@ -250,8 +251,8 @@ body {
 
   margin: 0;
 
-  background-color: #050806;
-  color: #f4f7f4;
+  background-color: #edf6f5;
+  color: #153b56;
 
   font-family: "Geist Variable", sans-serif;
 }

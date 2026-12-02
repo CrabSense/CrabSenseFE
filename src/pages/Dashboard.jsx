@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 
 import useSelectedArea from "../hooks/useSelectedArea";
 import useDashboard from "../hooks/useDashboard";
@@ -29,7 +30,7 @@ function Dashboard() {
 
   if (loading) {
     return (
-      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#F4F7F4]">
+      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#153b56]">
         <DashboardLoading />
       </main>
     );
@@ -37,7 +38,7 @@ function Dashboard() {
 
   if (error) {
     return (
-      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#F4F7F4]">
+      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#153b56]">
         <DashboardError
           message={error}
           onRetry={reload}
@@ -47,7 +48,7 @@ function Dashboard() {
   }
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#F4F7F4]">
+    <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#153b56]">
       {/* 1. DASHBOARD HEADER */}
       <PageReveal delay={0}>
         <DashboardHeader
@@ -70,7 +71,7 @@ function Dashboard() {
       {/* Actual scoped readings, never the legacy operational health score. */}
       <PageReveal delay={170}>
         <EnvironmentGrid readings={ras.readings} now={ras.now} areaId={waterArea} showDevices={false} />
-        <p className="mb-5 text-xs text-[#8C9A90]">
+        <p className="mb-5 text-xs text-[#526f79]">
           Điểm sức khỏe tổng hợp tạm không hiển thị vì chưa có hợp đồng xác minh chất lượng nước.
         </p>
       </PageReveal>

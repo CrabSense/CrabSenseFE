@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { useRevealActive } from "@/components/ui/PageReveal";
@@ -307,15 +308,15 @@ function BoxTable({
         {/* HEADER */}
         <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[#77FF00]">
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[#147e75]">
               {t("farmBoxes.category")}
             </p>
 
-            <h2 className="text-xl font-semibold tracking-tight text-[#F4F7F4]">
+            <h2 className="text-xl font-semibold tracking-tight text-[#153b56]">
               {t("farmBoxes.inventory")}
             </h2>
 
-            <p className="mt-2 text-xs text-[#8C9A90]">
+            <p className="mt-2 text-xs text-[#526f79]">
               {selectedRow
                 ? formatFarmMessage(t("farmBoxes.boxesInside"), {
                     row: selectedRow.name,
@@ -331,7 +332,7 @@ function BoxTable({
               <Search
                 size={15}
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#738477]"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#64818b]"
               />
 
               <Input
@@ -345,11 +346,11 @@ function BoxTable({
                 placeholder={t("farmBoxes.searchPlaceholder")}
                 className={[
                   "h-10 w-full pl-9",
-                  "border-[#24382A] bg-[#0D1510]",
-                  "text-[#DCE4DE]",
-                  "placeholder:text-[#647466]",
-                  "focus-visible:border-[#77FF00]/40",
-                  "focus-visible:ring-[#77FF00]/15",
+                  "border-[#dcebe8] bg-[#ffffff]",
+                  "text-[#244b60]",
+                  "placeholder:text-[#64818b]",
+                  "focus-visible:border-[#147e75]/40",
+                  "focus-visible:ring-[#147e75]/15",
                 ].join(" ")}
               />
             </div>
@@ -366,7 +367,7 @@ function BoxTable({
                     ? t("farmBoxes.capacityReached")
                     : t("farmBoxes.createBox")
               }
-              className="h-10 gap-2 bg-[#77FF00] font-semibold text-[#050806] hover:bg-[#63E600] disabled:opacity-40"
+              className="h-10 gap-2 bg-[#147e75] font-semibold text-white hover:bg-[#106a62] disabled:opacity-40"
             >
               <Plus size={15} aria-hidden="true" />
 
@@ -379,19 +380,19 @@ function BoxTable({
             NO SELECTED ROW
            ============================ */}
         {!selectedRowId ? (
-          <Card className="border-dashed border-[#77FF00]/15 bg-[#77FF00]/[0.015] shadow-none">
+          <Card className="border-dashed border-[#147e75]/15 bg-[#147e75]/[0.015] shadow-none">
             <CardContent className="flex flex-col items-center px-6 py-10 text-center">
               <Boxes
                 size={25}
                 aria-hidden="true"
-                className="mb-4 text-[#77FF00]"
+                className="mb-4 text-[#147e75]"
               />
 
-              <h3 className="text-sm font-semibold text-[#DCE7DE]">
+              <h3 className="text-sm font-semibold text-[#244b60]">
                 {t("farmBoxes.selectRow")}
               </h3>
 
-              <p className="mt-2 max-w-md text-xs leading-relaxed text-[#8C9A90]">
+              <p className="mt-2 max-w-md text-xs leading-relaxed text-[#526f79]">
                 {t("farmBoxes.selectRowDescription")}
               </p>
             </CardContent>
@@ -400,21 +401,21 @@ function BoxTable({
           /* ============================
               EMPTY / NO SEARCH RESULTS
              ============================ */
-          <Card className="border-dashed border-[#24382A] bg-[#0D1510] shadow-none">
+          <Card className="border-dashed border-[#dcebe8] bg-[#ffffff] shadow-none">
             <CardContent className="flex flex-col items-center px-6 py-10 text-center">
               <Boxes
                 size={25}
                 aria-hidden="true"
-                className="mb-4 text-[#77FF00]"
+                className="mb-4 text-[#147e75]"
               />
 
-              <h3 className="text-sm font-semibold text-[#F4F7F4]">
+              <h3 className="text-sm font-semibold text-[#153b56]">
                 {search.trim()
                   ? t("farmBoxes.noSearchResults")
                   : t("farmBoxes.emptyTitle")}
               </h3>
 
-              <p className="mt-2 text-xs text-[#8C9A90]">
+              <p className="mt-2 text-xs text-[#526f79]">
                 {search.trim()
                   ? t("farmBoxes.searchSuggestion")
                   : t("farmBoxes.emptyDescription")}
@@ -425,7 +426,7 @@ function BoxTable({
                   type="button"
                   onClick={handleCreate}
                   disabled={!canCreate}
-                  className="mt-5 gap-2 bg-[#77FF00] text-[#050806] hover:bg-[#63E600]"
+                  className="mt-5 gap-2 bg-[#147e75] text-white hover:bg-[#106a62]"
                 >
                   <Plus size={15} aria-hidden="true" />
 
@@ -438,18 +439,18 @@ function BoxTable({
           /* ============================
               BOX INVENTORY TABLE
              ============================ */
-          <Card className="min-w-0 gap-0 overflow-hidden border-[#24382A] bg-[#0D1510] py-0 shadow-none">
+          <Card className="min-w-0 gap-0 overflow-hidden border-[#dcebe8] bg-[#ffffff] py-0 shadow-none">
             <div className="w-full overflow-x-auto">
               <Table className="min-w-[850px]">
                 <TableHeader>
-                  <TableRow className="border-[#24382A] hover:bg-transparent">
+                  <TableRow className="border-[#dcebe8] hover:bg-transparent">
                     {tableColumns.map((column) => (
                       <TableHead
                         key={column.key}
                         className={[
                           "h-11 text-[10px]",
                           "font-bold uppercase tracking-wider",
-                          "text-[#738477]",
+                          "text-[#64818b]",
                           column.key === "actions" ? "text-right" : "",
                         ].join(" ")}
                       >

@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { validCount } from "../../../services/monitoringInventory";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -7,33 +8,33 @@ import AnimatedKpiValue from "@/components/dashboard/stats/AnimatedKpiValue";
 
 const toneStyles = {
   default: {
-    text: "text-[#F4F7F4]",
-    icon: "text-[#77FF00]",
-    iconBackground: "border-[#77FF00]/15 bg-[#77FF00]/5",
+    text: "text-[#153b56]",
+    icon: "text-[#147e75]",
+    iconBackground: "border-[#147e75]/15 bg-[#147e75]/5",
   },
 
   healthy: {
-    text: "text-[#77FF00]",
-    icon: "text-[#77FF00]",
-    iconBackground: "border-[#77FF00]/15 bg-[#77FF00]/5",
+    text: "text-[#147e75]",
+    icon: "text-[#147e75]",
+    iconBackground: "border-[#147e75]/15 bg-[#147e75]/5",
   },
 
   warning: {
-    text: "text-[#FBBF24]",
-    icon: "text-[#FBBF24]",
+    text: "text-[#b7791f]",
+    icon: "text-[#b7791f]",
     iconBackground: "border-amber-500/20 bg-amber-500/10",
   },
 
   critical: {
-    text: "text-[#FF7777]",
-    icon: "text-[#FF7777]",
+    text: "text-[#b93838]",
+    icon: "text-[#b93838]",
     iconBackground: "border-red-500/20 bg-red-500/10",
   },
 
   offline: {
-    text: "text-[#8C9A90]",
-    icon: "text-[#8C9A90]",
-    iconBackground: "border-white/10 bg-white/5",
+    text: "text-[#526f79]",
+    icon: "text-[#526f79]",
+    iconBackground: "border-[#dcebe8] bg-[#edf6f3]",
   },
 };
 
@@ -59,14 +60,14 @@ function MonitoringSummaryCard({
         isRevealActive ? "kpi-card-reveal" : "",
 
         "group h-full min-w-0 gap-0",
-        "rounded-2xl border border-[#24382A]",
-        "bg-[#0D1510] py-0 shadow-none",
+        "rounded-2xl border border-[#dcebe8]",
+        "bg-[#ffffff] py-0 shadow-none",
 
         "transition-[border-color,background-color,box-shadow]",
         "duration-[220ms] ease-out",
 
-        "hover:border-[#77FF00]/20",
-        "hover:bg-[#111C15]",
+        "hover:border-[#147e75]/20",
+        "hover:bg-[#f7fbfa]",
         "hover:shadow-[0_10px_30px_rgba(0,0,0,0.12)]",
       ].join(" ")}
       style={{
@@ -75,7 +76,7 @@ function MonitoringSummaryCard({
     >
       <CardContent className="flex h-full items-center justify-between gap-3 p-5">
         <div className="flex min-w-0 flex-col gap-2">
-          <span className="text-xs font-medium text-[#8C9A90]">{label}</span>
+          <span className="text-xs font-medium text-[#526f79]">{label}</span>
 
           <strong
             className={[

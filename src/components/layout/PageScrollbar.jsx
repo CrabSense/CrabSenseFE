@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useCallback, useEffect, useRef, useState } from "react";
 
 function PageScrollbar() {
@@ -182,23 +183,23 @@ function PageScrollbar() {
           "w-[6px] rounded-full",
 
           // Neon Green theme
-          "border border-[#77FF00]/20",
+          "border border-[#147e75]/20",
           "bg-gradient-to-b",
-          "from-[#77FF00]/50",
-          "to-[#77FF00]/25",
+          "from-[#147e75]/50",
+          "to-[#147e75]/25",
 
           // Glow
-          "shadow-[0_0_8px_rgba(119,255,0,0.10)]",
+          "shadow-[0_0_8px_rgba(20,126,117,0.10)]",
 
           // Interaction
           "cursor-grab touch-none",
           "hover:w-2",
-          "hover:border-[#77FF00]/60",
-          "hover:from-[#77FF00]/80",
-          "hover:to-[#77FF00]/55",
-          "hover:shadow-[0_0_14px_rgba(119,255,0,0.20)]",
+          "hover:border-[#147e75]/60",
+          "hover:from-[#147e75]/80",
+          "hover:to-[#147e75]/55",
+          "hover:shadow-[0_0_14px_rgba(20,126,117,0.20)]",
           "active:cursor-grabbing",
-          "active:bg-[#77FF00]",
+          "active:bg-[#147e75]",
 
           // Animation
           "transition-[width,background-color,box-shadow,border-color]",

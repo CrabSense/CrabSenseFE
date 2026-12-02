@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Activity, Clock3, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -32,8 +33,8 @@ function DashboardHeader({ lastUpdated, onRefresh, refreshing = false }) {
       className={[
         "relative mb-6 flex min-w-0",
         "flex-col gap-6 overflow-hidden",
-        "rounded-2xl border border-[#77FF00]/10",
-        "bg-[#0D1510] p-6",
+        "rounded-2xl border border-[#147e75]/10",
+        "bg-[#ffffff] p-6",
         "xl:flex-row xl:items-center",
         "xl:justify-between",
       ].join(" ")}
@@ -44,7 +45,7 @@ function DashboardHeader({ lastUpdated, onRefresh, refreshing = false }) {
           "pointer-events-none absolute",
           "-right-16 -top-24",
           "h-64 w-64 rounded-full",
-          "bg-[#77FF00]/5 blur-3xl",
+          "bg-[#147e75]/5 blur-3xl",
         ].join(" ")}
       />
 
@@ -53,22 +54,22 @@ function DashboardHeader({ lastUpdated, onRefresh, refreshing = false }) {
           variant="outline"
           className={[
             "mb-4 gap-2 rounded-full",
-            "border-[#77FF00]/20",
-            "bg-[#77FF00]/5",
+            "border-[#147e75]/20",
+            "bg-[#147e75]/5",
             "px-3 py-1.5",
             "text-[10px] font-bold",
-            "tracking-widest text-[#77FF00]",
+            "tracking-widest text-[#147e75]",
           ].join(" ")}
         >
           <Activity size={13} aria-hidden="true" />
           {t("dashboard.overviewBadge")}
         </Badge>
 
-        <h1 className="text-2xl font-bold tracking-tight text-[#F4F7F4] sm:text-3xl">
+        <h1 className="text-2xl font-bold tracking-tight text-[#153b56] sm:text-3xl">
           {t("dashboard.overviewTitle")}
         </h1>
 
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#8C9A90]">
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#526f79]">
           {t("dashboard.overviewDescription")}
         </p>
       </div>
@@ -80,16 +81,16 @@ function DashboardHeader({ lastUpdated, onRefresh, refreshing = false }) {
         ].join(" ")}
       >
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#77FF00]/10 bg-[#77FF00]/5">
-            <Clock3 size={17} className="text-[#77FF00]" aria-hidden="true" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#147e75]/10 bg-[#147e75]/5">
+            <Clock3 size={17} className="text-[#147e75]" aria-hidden="true" />
           </div>
 
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8C9A90]">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#526f79]">
               {t("dashboard.lastUpdated")}
             </span>
 
-            <strong className="text-xs font-medium text-[#F4F7F4]">
+            <strong className="text-xs font-medium text-[#153b56]">
               {formatLocalizedTime(lastUpdated)}
             </strong>
           </div>
@@ -102,9 +103,9 @@ function DashboardHeader({ lastUpdated, onRefresh, refreshing = false }) {
           aria-label={t("dashboard.refreshAria")}
           className={[
             "h-10 gap-2 px-4",
-            "bg-[#77FF00]",
-            "font-semibold text-[#050806]",
-            "hover:bg-[#48E600]",
+            "bg-[#147e75]",
+            "font-semibold text-white",
+            "hover:bg-[#106a62]",
             "disabled:cursor-not-allowed",
             "disabled:opacity-50",
           ].join(" ")}

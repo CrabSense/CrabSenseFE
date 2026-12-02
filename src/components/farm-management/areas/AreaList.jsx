@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useCallback, useState } from "react";
 
 import { Plus, RotateCcw, MapPinned } from "lucide-react";
@@ -243,15 +244,15 @@ function AreaList({ areas = [], onAreasChanged, onAreaDeactivated }) {
            ============================ */}
         <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[#77FF00]">
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[#147e75]">
               {t("farmAreas.category")}
             </p>
 
-            <h2 className="text-xl font-semibold tracking-tight text-[#F4F7F4]">
+            <h2 className="text-xl font-semibold tracking-tight text-[#153b56]">
               {t("farmAreas.overview")}
             </h2>
 
-            <p className="mt-2 text-xs leading-relaxed text-[#8C9A90]">
+            <p className="mt-2 text-xs leading-relaxed text-[#526f79]">
               {t("farmAreas.overviewDescription")}
             </p>
           </div>
@@ -265,7 +266,7 @@ function AreaList({ areas = [], onAreasChanged, onAreaDeactivated }) {
                 type="button"
                 variant="outline"
                 onClick={() => setSelectedAreaId(null)}
-                className="gap-2 border-[#24382A] bg-[#0D1510] text-[#ACB9AE] hover:bg-[#17251B] hover:text-[#F4F7F4]"
+                className="gap-2 border-[#dcebe8] bg-[#ffffff] text-[#416573] hover:bg-[#e8f5ef] hover:text-[#153b56]"
               >
                 <RotateCcw size={14} aria-hidden="true" />
 
@@ -276,7 +277,7 @@ function AreaList({ areas = [], onAreasChanged, onAreaDeactivated }) {
             <Button
               type="button"
               onClick={handleCreate}
-              className="gap-2 bg-[#77FF00] font-semibold text-[#050806] hover:bg-[#63E600]"
+              className="gap-2 bg-[#147e75] font-semibold text-white hover:bg-[#106a62]"
             >
               <Plus size={15} aria-hidden="true" />
 
@@ -289,28 +290,28 @@ function AreaList({ areas = [], onAreasChanged, onAreaDeactivated }) {
             EMPTY STATE
            ============================ */}
         {safeAreas.length === 0 ? (
-          <Card className="border-dashed border-[#24382A] bg-[#0D1510] shadow-none">
+          <Card className="border-dashed border-[#dcebe8] bg-[#ffffff] shadow-none">
             <CardContent className="flex flex-col items-center justify-center px-6 py-12 text-center">
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-[#77FF00]/20 bg-[#77FF00]/[0.06]">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-[#147e75]/20 bg-[#147e75]/[0.06]">
                 <MapPinned
                   size={22}
                   aria-hidden="true"
-                  className="text-[#77FF00]"
+                  className="text-[#147e75]"
                 />
               </div>
 
-              <h3 className="text-sm font-semibold text-[#F4F7F4]">
+              <h3 className="text-sm font-semibold text-[#153b56]">
                 {t("farmAreas.emptyTitle")}
               </h3>
 
-              <p className="mt-2 max-w-sm text-xs text-[#8C9A90]">
+              <p className="mt-2 max-w-sm text-xs text-[#526f79]">
                 {t("farmAreas.emptyDescription")}
               </p>
 
               <Button
                 type="button"
                 onClick={handleCreate}
-                className="mt-5 gap-2 bg-[#77FF00] text-[#050806] hover:bg-[#63E600]"
+                className="mt-5 gap-2 bg-[#147e75] text-white hover:bg-[#106a62]"
               >
                 <Plus size={15} aria-hidden="true" />
 

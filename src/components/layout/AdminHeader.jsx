@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useState } from "react";
 
 import {
@@ -92,8 +93,8 @@ function AdminHeader({ onOpenSidebar }) {
         "gap-4",
 
         // Dark header styling
-        "border-b border-[#77FF00]/10",
-        "bg-[#080D09]/95",
+        "border-b border-[#147e75]/10",
+        "bg-[#f7fbfa]/95",
         "backdrop-blur-xl",
 
         // Header transition
@@ -127,19 +128,19 @@ function AdminHeader({ onOpenSidebar }) {
 
             "rounded-xl",
 
-            "border-[#77FF00]/15",
-            "bg-[#77FF00]/[0.05]",
-            "text-[#77FF00]",
+            "border-[#147e75]/15",
+            "bg-[#147e75]/[0.05]",
+            "text-[#147e75]",
 
             "transition-[background-color,border-color,box-shadow]",
             "duration-200",
 
-            "hover:border-[#77FF00]/30",
-            "hover:bg-[#77FF00]/10",
-            "hover:shadow-[0_0_18px_rgba(119,255,0,0.06)]",
+            "hover:border-[#147e75]/30",
+            "hover:bg-[#147e75]/10",
+            "hover:shadow-[0_0_18px_rgba(20,126,117,0.06)]",
 
             "focus-visible:ring-2",
-            "focus-visible:ring-[#77FF00]/30",
+            "focus-visible:ring-[#147e75]/30",
 
             "max-[900px]:inline-flex",
           ].join(" ")}
@@ -153,17 +154,17 @@ function AdminHeader({ onOpenSidebar }) {
             <ShieldCheck
               size={12}
               aria-hidden="true"
-              className="text-[#77FF00]"
+              className="text-[#147e75]"
             />
 
-            <span className="truncate text-[9px] font-bold uppercase tracking-[0.13em] text-[#77FF00]">
+            <span className="truncate text-[9px] font-bold uppercase tracking-[0.13em] text-[#147e75]">
               {t("nav.adminPortal")}
             </span>
 
             <ChevronRight
               size={12}
               aria-hidden="true"
-              className="text-[#526A56]"
+              className="text-[#64818b]"
             />
           </div>
 
@@ -176,7 +177,7 @@ function AdminHeader({ onOpenSidebar }) {
               "truncate text-[19px]",
               "font-semibold",
               "tracking-[-0.5px]",
-              "text-[#F4F7F4]",
+              "text-[#153b56]",
             ].join(" ")}
           >
             {pageTitle}
@@ -237,16 +238,16 @@ function AdminHeader({ onOpenSidebar }) {
 
               "rounded-xl",
 
-              "border border-[#77FF00]/20",
-              "bg-[#77FF00]/[0.06]",
-              "text-[#77FF00]",
+              "border border-[#147e75]/20",
+              "bg-[#147e75]/[0.06]",
+              "text-[#147e75]",
 
               "transition-[background-color,border-color,box-shadow]",
               "duration-[220ms]",
 
-              "group-hover:border-[#77FF00]/30",
-              "group-hover:bg-[#77FF00]/[0.09]",
-              "group-hover:shadow-[0_0_16px_rgba(119,255,0,0.05)]",
+              "group-hover:border-[#147e75]/30",
+              "group-hover:bg-[#147e75]/[0.09]",
+              "group-hover:shadow-[0_0_16px_rgba(20,126,117,0.05)]",
             ].join(" ")}
           >
             <UserRound size={19} aria-hidden="true" />
@@ -261,11 +262,11 @@ function AdminHeader({ onOpenSidebar }) {
               "max-[1100px]:hidden",
             ].join(" ")}
           >
-            <strong className="truncate text-xs font-semibold text-[#E5EEE6]">
+            <strong className="truncate text-xs font-semibold text-[#244b60]">
               {user?.fullName || user?.username || t("common.administrator")}
             </strong>
 
-            <span className="mt-1 truncate text-[10px] text-[#87988A]">
+            <span className="mt-1 truncate text-[10px] text-[#64818b]">
               {isSystemAdmin ? "System Administrator" : user?.role || "FarmAdministrator"}
             </span>
           </div>
@@ -282,12 +283,12 @@ function AdminHeader({ onOpenSidebar }) {
           className={[
             "h-10 gap-2 rounded-xl",
 
-            "border-[#2A3B2E]",
-            "bg-[#111A13]",
+            "border-[#edf6f3]",
+            "bg-[#f7fbfa]",
 
             "px-3.5",
 
-            "text-[#A3B3A6]",
+            "text-[#244b60]",
 
             "transition-[background-color,border-color,color,box-shadow]",
             "duration-[220ms]",
