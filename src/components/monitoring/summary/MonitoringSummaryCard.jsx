@@ -1,3 +1,4 @@
+// 2026-12-03 02:40 (+07): thẻ tóm tắt bố cục ngang giống Dashboard (icon tile bên trái, nhãn + số bên phải).
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { validCount } from "../../../services/monitoringInventory";
 import { Card, CardContent } from "@/components/ui/card";
@@ -74,9 +75,23 @@ function MonitoringSummaryCard({
         animationDelay: `${cardDelay}ms`,
       }}
     >
-      <CardContent className="flex h-full items-center justify-between gap-3 p-5">
-        <div className="flex min-w-0 flex-col gap-2">
-          <span className="text-xs font-medium text-[#526f79]">{label}</span>
+      <CardContent className="flex h-full items-center gap-4 p-5">
+        {/* STATUS ICON */}
+        {Icon && (
+          <div
+            className={[
+              "flex h-12 w-12 shrink-0",
+              "items-center justify-center",
+              "rounded-xl border",
+              styles.iconBackground,
+            ].join(" ")}
+          >
+            <Icon size={22} className={styles.icon} aria-hidden="true" />
+          </div>
+        )}
+
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className="text-[13px] font-semibold text-[#526f79]">{label}</span>
 
           <strong
             className={[
@@ -106,20 +121,6 @@ function MonitoringSummaryCard({
             </span>
           </strong>
         </div>
-
-        {/* STATUS ICON */}
-        {Icon && (
-          <div
-            className={[
-              "flex h-11 w-11 shrink-0",
-              "items-center justify-center",
-              "rounded-xl border",
-              styles.iconBackground,
-            ].join(" ")}
-          >
-            <Icon size={21} className={styles.icon} aria-hidden="true" />
-          </div>
-        )}
       </CardContent>
     </Card>
   );

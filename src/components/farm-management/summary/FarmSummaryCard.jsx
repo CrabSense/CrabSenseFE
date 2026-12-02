@@ -1,6 +1,5 @@
+// 2026-12-03 02:40 (+07): thẻ tóm tắt bố cục ngang giống Dashboard (icon trái, nhãn + số phải), bỏ mũi tên trang trí.
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
-import { ArrowUpRight } from "lucide-react";
-
 import { Card, CardContent } from "@/components/ui/card";
 
 import { useRevealActive } from "@/components/ui/PageReveal";
@@ -93,43 +92,23 @@ function FarmSummaryCard({
         animationDelay: `${cardDelay}ms`,
       }}
     >
-      <CardContent className="flex h-full flex-col justify-between gap-5 p-5">
-        {/* ====================================
-            CARD HEADER
-           ==================================== */}
-
-        <div className="flex items-start justify-between gap-3">
-          {/* SUMMARY ICON */}
-          <div
-            className={[
-              "flex h-11 w-11 shrink-0",
-              "items-center justify-center",
-              "rounded-xl border",
-              styles.icon,
-            ].join(" ")}
-          >
-            {Icon && <Icon size={20} strokeWidth={1.8} aria-hidden="true" />}
-          </div>
-
-          {/* ARROW ICON */}
-          <ArrowUpRight
-            size={16}
-            aria-hidden="true"
-            className={[
-              "text-[#64818b]",
-              "transition-colors duration-200",
-              "group-hover:text-[#147e75]",
-            ].join(" ")}
-          />
+      <CardContent className="flex h-full items-center gap-4 p-5">
+        {/* SUMMARY ICON */}
+        <div
+          className={[
+            "flex h-12 w-12 shrink-0",
+            "items-center justify-center",
+            "rounded-xl border",
+            styles.icon,
+          ].join(" ")}
+        >
+          {Icon && <Icon size={22} strokeWidth={1.8} aria-hidden="true" />}
         </div>
 
-        {/* ====================================
-            SUMMARY CONTENT
-           ==================================== */}
-
-        <div className="min-w-0">
+        {/* SUMMARY CONTENT */}
+        <div className="min-w-0 flex-1">
           {/* TRANSLATED LABEL */}
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.1em] text-[#526f79]">
+          <p className="mb-1.5 text-[13px] font-semibold text-[#526f79]">
             {displayLabel}
           </p>
 
