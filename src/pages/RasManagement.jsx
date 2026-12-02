@@ -85,7 +85,7 @@ function displayValue(value) {
 }
 
 export default function RasManagement() {
-  const { areas = [], selectedAreaId } = useSelectedArea();
+  const { areas = [], selectedAreaId, setSelectedAreaId } = useSelectedArea();
 
   const [areaId, setAreaId] = useState(selectedAreaId || "");
   const [diagram, setDiagram] = useState(null);
@@ -522,7 +522,8 @@ export default function RasManagement() {
       </header>
 
       {/* AREA SELECTOR */}
-      <section className={panel}>
+      {/* 2026-12-02 23:58 (+07): đã chọn khu ở thanh trên thì ẩn ô chọn khu riêng; chưa chọn thì chọn ở đây và đồng bộ lên thanh trên. */}
+      {!selectedAreaId && <section className={panel}>
         <label className="block space-y-2 text-sm">
           <span>Select Farming Area</span>
 
@@ -530,7 +531,7 @@ export default function RasManagement() {
             className={field}
             value={areaId}
             disabled={busy}
-            onChange={(event) => setAreaId(event.target.value)}
+            onChange={(event) => { setAreaId(event.target.value); setSelectedAreaId?.(event.target.value || null); }}
           >
             <option value="">Choose Farming Area</option>
 
@@ -546,7 +547,7 @@ export default function RasManagement() {
           Theo Backend hiện tại, lần đọc RAS đầu tiên có thể
           tự tạo WaterSystem và pipeline mặc định.
         </p>
-      </section>
+      </section>}
 
       {/* FEEDBACK */}
       {error && (
