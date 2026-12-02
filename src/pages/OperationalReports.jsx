@@ -912,7 +912,8 @@ import {
           </div>
   
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {supportsArea && (
+            {/* 2026-12-02 23:58 (+07): đã chọn khu ở thanh trên thì ẩn ô khu riêng */}
+            {supportsArea && !selectedAreaId && (
               <label className="block space-y-2 text-sm">
                 <span>Farming Area</span>
   
