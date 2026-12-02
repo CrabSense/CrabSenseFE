@@ -160,12 +160,15 @@ function FarmManagement() {
       </PageReveal>
 
       {/* ARCHIVED AREAS */}
-      <PageReveal delay={0}>
-        <ArchivedAreaList
-          refreshKey={archivedAreasVersion}
-          onAreasChanged={handleAreasChanged}
-        />
-      </PageReveal>
+      {/* 2026-12-03 00:05 (+07): khu đã đóng không thuộc khu đang chọn nên chỉ hiện khi xem tất cả khu. */}
+      {!selectedAreaId && (
+        <PageReveal delay={0}>
+          <ArchivedAreaList
+            refreshKey={archivedAreasVersion}
+            onAreasChanged={handleAreasChanged}
+          />
+        </PageReveal>
+      )}
 
       {/* ARCHIVED ROWS */}
       <PageReveal delay={0}>
