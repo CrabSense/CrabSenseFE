@@ -159,3 +159,24 @@ test("the script splits into a Kiosk part and a controller part wrapped in one b
     assert.doesNotMatch(script, /^\s*(else|elseif)\b/m);
   }
 });
+
+// 2026-12-02 22:20 (+07): lệnh nạp firmware theo từng loại mạch.
+import { firmwareScript } from "../src/pages/system/controllerGuide.js";
+test("firmware script builds and flashes per controller kind", () => {
+  const rail = firmwareScript({ kind: "rail" });
+  assert.match(rail, /hardware-rail-camera-controller/);
+  assert.match(rail, /feat\/rail-device-flow/);
+  assert.match(rail, /idf\.py build/);
+  assert.match(rail, /idf\.py -p \$com flash/);
+  assert.doesNotMatch(rail, /pio run/);
+  const device = firmwareScript({ kind: "device", firmwareDir: "D:\\FW" });
+  assert.match(device, /\$dir = 'D:\\FW'/);
+  assert.match(device, /pio run -t upload --upload-port \$com/);
+  assert.match(firmwareScript({ kind: "sensor" }), /hardware-realtime-sensors/);
+  assert.equal(firmwareScript({ kind: "water" }), "");
+  for (const script of [rail, device]) {
+    assert.match(script, /^# .*\n& \{\n/);
+    assert.ok(script.endsWith("\n}"));
+    assert.doesNotMatch(script, /^\s*(else|elseif)\b/m);
+  }
+});

@@ -5,13 +5,14 @@
 // 2026-12-02 23:20 (+07): bỏ cụm hướng dẫn từng bước thủ công vì lệnh tự động đã làm đủ; chỉ còn gợi ý bước kế tiếp.
 // 2026-12-02 21:56 (+07): tách hai nút sao chép: bước 1 cài và chạy Kiosk, bước 2 nối controller (Wi-Fi nằm ở bước 2).
 // 2026-12-02 21:58 (+07): ô địa chỉ máy chủ và thư mục Kiosk hiện sẵn để nhập theo từng máy, không gập nữa.
+// 2026-12-02 22:20 (+07): thêm bước 0 nạp firmware cho mạch (lệnh sao chép, chọn thư mục firmware theo máy).
 // 2026-12-02 22:40 (+07): gập ô địa chỉ máy chủ và thư mục vào "Tùy chỉnh nâng cao"; bản xem lệnh che mã và mật khẩu.
 import { useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import { Copy } from "lucide-react";
 import { Panel } from "../../components/system/SystemChrome";
-import { CONTROLLER_KINDS, DEFAULT_KIOSK_DIR, guideSteps, isBackendUrl, isWifiName, isWifiPassword, liveCode, setupScript } from "./controllerGuide";
+import { CONTROLLER_KINDS, DEFAULT_KIOSK_DIR, FIRMWARE, firmwareScript, guideSteps, isBackendUrl, isWifiName, isWifiPassword, liveCode, setupScript } from "./controllerGuide";
 
 // 2026-12-02 22:15 (+07): nhớ đường dẫn Kiosk và địa chỉ máy chủ trên trình duyệt này.
 const remembered = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
@@ -26,6 +27,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
   const steps = useMemo(() => guideSteps(kiosks, controllers, kind), [kiosks, controllers, kind]);
   const [backend, setBackend] = useState(() => remembered("crabsense.kiosk.backend", apiOrigin()));
   const [dir, setDir] = useState(() => remembered("crabsense.kiosk.dir", DEFAULT_KIOSK_DIR));
+  const [fwDir, setFwDir] = useState(() => remembered("crabsense.firmware.dir", ""));
   const [kioskId, setKioskId] = useState("");
   // Tên và mật khẩu Wi-Fi chỉ giữ trong trang này, không lưu vào trình duyệt.
   const [wifi, setWifi] = useState({ name: "", password: "" });
@@ -40,11 +42,14 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
   const kioskReady = backendOk && live.length > 0;
   const controllerReady = kindInfo.auto && backendOk && wifiOk && (!needsWifi || wifiGiven);
   const options = { backendUrl: backend, kioskDir: dir, code, wifiName: wifi.name, wifiPassword: wifi.password, kind };
-  const scripts = useMemo(() => ({ kiosk: setupScript({ ...options, part: "kiosk" }), controller: setupScript({ ...options, part: "controller" }) }), [backend, dir, code, wifi, kind]);
+  const firmware = FIRMWARE[kind];
+  const firmwareText = useMemo(() => firmwareScript({ kind, firmwareDir: fwDir }), [kind, fwDir]);
+  const scripts = useMemo(() => ({ firmware: firmwareText, kiosk: setupScript({ ...options, part: "kiosk" }), controller: setupScript({ ...options, part: "controller" }) }), [backend, dir, code, wifi, kind, firmwareText]);
   const previews = useMemo(() => ({ kiosk: setupScript({ ...options, part: "kiosk", masked: true }), controller: setupScript({ ...options, part: "controller", masked: true }) }), [backend, dir, code, wifi, kind]);
   async function copyScript(part) {
     remember("crabsense.kiosk.backend", backend.trim());
     remember("crabsense.kiosk.dir", dir.trim());
+    remember("crabsense.firmware.dir", fwDir.trim());
     try {
       await navigator.clipboard.writeText(scripts[part]);
       setCopied(part);
@@ -85,6 +90,24 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
         </label>
       </div>
       <p className="mt-1 text-xs text-[#526f79]">Nhập theo máy của bạn; trình duyệt nhớ cho lần sau. Máy khác có thư mục hoặc máy chủ khác thì sửa hai ô này rồi sao chép lại lệnh.</p>
+      <details className="mt-4 rounded-lg border border-[#c9dfd9] p-3">
+        <summary className="cursor-pointer text-sm font-semibold text-[#1f3a44]">Bước 0. Nạp firmware cho mạch (chỉ lần đầu, hoặc khi mạch không trả lời lệnh status)</summary>
+        {firmware ? (
+          <div className="mt-2">
+            <p className="text-xs text-[#526f79]">Dán vào <b>{firmware.where}</b>, cắm cáp USB vào mạch và đóng mọi cửa sổ monitor serial. Lệnh tự tải firmware nhánh <b>{firmware.branch}</b>, build và nạp, mất vài phút. Xong bấm reset mạch rồi làm bước 1 và 2.</p>
+            <label className="mt-2 block text-sm">Thư mục firmware trên máy này (không bắt buộc)
+              <input className={field + " mt-1 w-full"} value={fwDir} placeholder={"Ví dụ E:\\CrabSense_Repos\\" + firmware.name + ". Để trống: tự tìm hoặc tải về"} onChange={event => setFwDir(event.target.value)} />
+            </label>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <button type="button" className="system-primary-button" onClick={() => copyScript("firmware")}><Copy size={14} aria-hidden="true" /> {copied === "firmware" ? "Đã sao chép" : "Sao chép lệnh nạp firmware"}</button>
+            </div>
+            <details className="mt-2">
+              <summary className="cursor-pointer text-sm text-[#13796e]">Xem nội dung lệnh nạp firmware</summary>
+              <pre className="mt-2 max-h-72 overflow-auto rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] p-3 text-xs">{firmwareText}</pre>
+            </details>
+          </div>
+        ) : <p className="mt-2 text-xs text-[#8a5a00]">Mạch phân tích nước có hai bo và phải ngắt tải trước khi nạp, nên chưa có lệnh tự động. Nạp thủ công theo README của kho hardware-water-quality-analysis (pio run -e eitek-master, pio run -e esp32-slave).</p>}
+      </details>
       <h3 className="mt-4 text-sm font-semibold text-[#1f3a44]">Bước 1. Cài đặt và chạy Kiosk</h3>
       {!backendOk && <p role="alert" className="mt-2 text-xs text-red-700">Địa chỉ máy chủ phải bắt đầu bằng http:// hoặc https://.</p>}
       {live.length > 0 && !code && <p role="status" className="mt-2 text-xs text-[#8a5a00]">Kiosk này chưa có mã đăng ký còn hạn. Nếu Kiosk đã đăng ký rồi thì không cần; chưa đăng ký thì bấm Cấp mã mới ở bảng trên rồi sao chép lại.</p>}

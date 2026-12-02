@@ -236,3 +236,60 @@ export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "
       : "# CrabSense: cài đặt Kiosk và nối controller (dán vào PowerShell, bấm Enter)";
   return [title, "& {", ...body.map(line => (line ? "  " + line : line)), "}"].join("\n");
 }
+
+// 2026-12-02 22:20 (+07): lệnh nạp firmware cho mạch (chạy trước, một lần), để người dùng máy mới không phải nhớ các bước build và nạp.
+export const FIRMWARE = {
+  rail: { repo: "https://github.com/CrabSense/hardware-rail-camera-controller.git", name: "hardware-rail-camera-controller", branch: "feat/rail-device-flow", marker: "partitions.csv", tool: "idf", where: "ESP-IDF 6.3 PowerShell (menu Start)" },
+  device: { repo: "https://github.com/CrabSense/hardware-device-controller.git", name: "hardware-device-controller", branch: "main", marker: "platformio.ini", tool: "pio", where: "PowerShell có PlatformIO (lệnh pio)" },
+  sensor: { repo: "https://github.com/CrabSense/hardware-realtime-sensors.git", name: "hardware-realtime-sensors", branch: "main", marker: "platformio.ini", tool: "pio", where: "PowerShell có PlatformIO (lệnh pio)" },
+};
+
+export function firmwareScript({ kind = "rail", firmwareDir = "" }) {
+  const fw = FIRMWARE[kind];
+  if (!fw) return "";
+  const dir = String(firmwareDir || "").trim();
+  const build = fw.tool === "idf"
+    ? [
+      "Remove-Item -Recurse -Force sdkconfig, sdkconfig.old, build, dependencies.lock -ErrorAction SilentlyContinue",
+      "idf.py set-target esp32p4",
+      "if ($LASTEXITCODE -ne 0) { Say 'LOI' 'set-target lỗi. Xem thông báo phía trên.'; return }",
+      "idf.py build",
+      "if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Build lỗi. Dán thông báo lỗi cuối cho người phụ trách firmware.'; return }",
+      "idf.py -p $com flash",
+    ]
+    : ["pio run -t upload --upload-port $com"];
+  const body = [
+    "$ErrorActionPreference = 'Continue'",
+    "$dir = " + psQuote(dir),
+    "function Say($mark, $text) { Write-Host ('[{0}] {1}' -f $mark, $text) }",
+    "$repo = " + psQuote(fw.repo),
+    "$name = " + psQuote(fw.name),
+    "$branch = " + psQuote(fw.branch),
+    "$marker = " + psQuote(fw.marker),
+    "if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Say 'LOI' 'Máy này chưa cài git.'; return }",
+    fw.tool === "idf"
+      ? "if (-not (Get-Command idf.py -ErrorAction SilentlyContinue)) { Say 'LOI' 'Không thấy idf.py. Mở ESP-IDF 6.3 PowerShell từ menu Start rồi dán lại (chưa cài thì cài ESP-IDF 6.3 trước).'; return }"
+      : "if (-not (Get-Command pio -ErrorAction SilentlyContinue)) { Say 'LOI' 'Không thấy lệnh pio. Cài PlatformIO (pip install platformio) rồi chạy lại.'; return }",
+    "$home2 = Join-Path $HOME ('CrabSense\\' + $name)",
+    "$at = @($dir, (Get-Location).Path, $home2) | Where-Object { $_ -and (Test-Path (Join-Path $_ $marker)) } | Select-Object -First 1",
+    "if ($at) { $dir = $at; Say 'OK' ('Thư mục firmware: ' + $dir) } else {",
+    "  $target = if ($dir) { $dir } else { $home2 }",
+    "  Say 'OK' ('Chưa có firmware trên máy này, tải về ' + $target)",
+    "  git clone $repo $target 2>&1 | Out-Null",
+    "  if (-not (Test-Path (Join-Path $target $marker))) { Say 'LOI' 'Không tải được firmware. Kiểm tra mạng hoặc đăng nhập GitHub.'; return }",
+    "  $dir = $target",
+    "}",
+    "Set-Location $dir",
+    "git fetch origin 2>&1 | Out-Null",
+    "if (git status --porcelain --untracked-files=no) { Say 'CHU Y' 'Thư mục firmware có thay đổi chưa lưu, bỏ qua bước lấy code.' } else { git switch $branch 2>&1 | Out-Null; git pull --ff-only 2>&1 | Out-Null; Say 'OK' ('Firmware: ' + (git log --oneline -1)) }",
+    "$ports = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\\((COM\\d+)\\)' -and $_.Name -notmatch 'Bluetooth' } | ForEach-Object { [void]($_.Name -match '\\((COM\\d+)\\)'); $Matches[1] } | Sort-Object -Unique)",
+    "if ($ports.Count -eq 1) { $com = $ports[0]; Say 'OK' ('Mạch ở cổng ' + $com) } else { Say 'CHU Y' ('Cổng COM tìm thấy: ' + ($ports -join ', ')); $com = Read-Host 'Nhập cổng COM của mạch (ví dụ COM3)' }",
+    "if ($com -notmatch '^COM\\d+$') { Say 'LOI' 'Cổng COM không hợp lệ. Cắm cáp USB vào mạch rồi chạy lại.'; return }",
+    "Say 'OK' 'Đóng mọi cửa sổ monitor serial đang giữ cổng. Bắt đầu build và nạp, mất vài phút...'",
+    ...build,
+    "if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Nạp firmware thất bại. Kiểm tra cáp USB, cổng COM và cửa sổ monitor đang giữ cổng.'; return }",
+    "Write-Host ''",
+    "Write-Host 'Nạp xong. Bấm nút reset (hoặc rút rồi cắm lại USB) rồi chạy lệnh nối controller.'",
+  ];
+  return ["# CrabSense bước 0: nạp firmware cho mạch (chạy một lần; dán vào " + fw.where + ")", "& {", ...body.map(line => "  " + line), "}"].join("\n");
+}
