@@ -82,7 +82,8 @@ const RAIL_SERIAL = [
     "$found = $null",
     "$lastReply = @{}",
     "$pattern = '(RailCam-[0-9A-Fa-f]{4}) ip (.+?) kiosk (\\S+)'",
-    "$isIp = '^\\d+\\.\\d+\\.\\d+\\.\\d+$'",
+    "$isIp = '^(?!192\\.168\\.4\\.1$)\\d+\\.\\d+\\.\\d+\\.\\d+$'",
+    "if ($ssid -match '(^|[^0-9])5\\s*G') { Say 'CHU Y' 'Tên Wi-Fi có vẻ là mạng 5 GHz. Mạch chỉ vào được Wi-Fi 2,4 GHz: dùng tên mạng 2,4 GHz của cùng bộ phát.' }",
     "$ports = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\\((COM\\d+)\\)' -and $_.Name -notmatch 'Bluetooth' } | ForEach-Object { [void]($_.Name -match '\\((COM\\d+)\\)'); $Matches[1] } | Sort-Object -Unique)",
     "if (-not $ports) { $ports = @([IO.Ports.SerialPort]::GetPortNames()) }",
     "Say 'OK' ('Cổng COM sẽ thử: ' + ($ports -join ', ') + ' (bỏ qua cổng Bluetooth)')",
@@ -115,7 +116,7 @@ const RAIL_SERIAL = [
     "# 7. Kiểm tra mạch",
     "if ($found -and $found.Ip -match $isIp) {",
     "  try { $s = Invoke-WebRequest ('http://' + $found.Ip + '/api/status') -UseBasicParsing -TimeoutSec 8; Say 'OK' 'Mạch trả lời qua Wi-Fi.' } catch { Say 'CHU Y' 'Máy này chưa gọi được mạch qua Wi-Fi. Kiểm tra cùng mạng Wi-Fi 2,4 GHz.' }",
-    "} elseif ($found) { Say 'CHU Y' 'Mạch chưa vào Wi-Fi. Nhập tên và mật khẩu Wi-Fi 2,4 GHz trên web rồi sao chép lại lệnh.' }",
+    "} elseif ($found) { Say 'CHU Y' 'Mạch chưa vào được Wi-Fi (đang tự phát mạng riêng 192.168.4.1). Kiểm tra tên và mật khẩu Wi-Fi, và phải là mạng 2,4 GHz (không phải 5G), rồi sao chép lại lệnh.' }",
 ];
 
 // Hai loại này không có cổng COM: mạch phát mạng riêng, máy tính nối vào rồi gửi cấu hình qua HTTP.

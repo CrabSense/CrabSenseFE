@@ -106,7 +106,8 @@ test("each controller kind gets the provisioning method of its firmware", () => 
   const args = { backendUrl: "http://103.69.96.143:5080", wifiName: "Nha Cua", wifiPassword: "12345678" };
   const rail = setupScript({ ...args, kind: "rail" });
   assert.match(rail, /GetPortNames/);
-  assert.doesNotMatch(rail, /192\.168\.4\.1/);
+  assert.doesNotMatch(rail, /192\.168\.4\.1\/api\/provision/);
+  assert.match(rail, /\(\?!192\\\.168\\\.4\\\.1\$\)/);
   const device = setupScript({ ...args, kind: "device" });
   assert.match(device, /192\.168\.4\.1\/api\/provision/);
   assert.match(device, /kioskUrl = /);
