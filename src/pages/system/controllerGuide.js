@@ -287,15 +287,22 @@ export function firmwareScript({ kind = "rail", firmwareDir = "" }) {
     ...(fw.tool === "idf"
       ? [
         "if (-not (Get-Command idf.py -ErrorAction SilentlyContinue)) {",
-        "  $roots = @('C:\\Espressif', 'C:\\esp', (Join-Path $HOME '.espressif'), (Join-Path $HOME 'esp'), $env:IDF_TOOLS_PATH) | Where-Object { $_ -and (Test-Path $_) }",
+        "  # Tự nạp ESP-IDF đã cài sẵn: tìm export.ps1 trong các thư mục thường dùng trên mọi ổ đĩa",
+        "  $drives = @((Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue).Root)",
+        "  $roots = @(foreach ($d in $drives) { foreach ($n in 'Espressif', 'esp', 'esp-idf') { Join-Path $d $n } }) + @((Join-Path $HOME '.espressif'), (Join-Path $HOME 'esp'), $env:IDF_PATH, $env:IDF_TOOLS_PATH) | Where-Object { $_ -and (Test-Path $_) }",
+        "  $export = $roots | ForEach-Object { Get-ChildItem $_ -Recurse -Depth 4 -Filter export.ps1 -ErrorAction SilentlyContinue } | Sort-Object LastWriteTime -Descending | Select-Object -First 1",
+        "  if ($export) { Say 'OK' ('Nạp ESP-IDF từ ' + $export.FullName); try { . $export.FullName *> $null } catch { } }",
+        "  if (Get-Command idf.py -ErrorAction SilentlyContinue) { Say 'OK' 'Đã nạp ESP-IDF trong cửa sổ này.' } else {",
         "  $menus = @((Join-Path $env:ProgramData 'Microsoft\\Windows\\Start Menu\\Programs'), (Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs'))",
         "  $lnk = Get-ChildItem $menus -Recurse -Filter '*ESP-IDF*.lnk' -ErrorAction SilentlyContinue | Select-Object -First 1",
-        "  if ($roots -or $lnk) { Say 'CHU Y' 'Máy này đã có ESP-IDF, chỉ là cửa sổ này chưa nạp nó. Không cần cài: mở ESP-IDF PowerShell từ menu Start (gõ ESP-IDF vào ô tìm), rồi dán lại lệnh này.'; return }",
+        "  if ($lnk) { Say 'CHU Y' 'Mở ESP-IDF PowerShell từ menu Start (gõ ESP-IDF vào ô tìm) rồi dán lại lệnh này. Không cần cài.'; return }",
+        "  if ($roots) { Say 'CHU Y' ('Thấy thư mục ESP-IDF (' + ($roots -join '; ') + ') nhưng không nạp được tự động. Không cài lại; báo người phụ trách firmware thư mục này.'); return }",
         "  if (-not (Need 'eim' 'ESP-IDF (công cụ cài eim)' 'Espressif.EIM-CLI')) { Say 'LOI' 'Cần ESP-IDF 6.3 để build. Cài ESP-IDF rồi chạy lại.'; return }",
         "  Say 'OK' 'Đang cài ESP-IDF 6.3, vài GB và có thể mất lâu...'",
         "  eim install -i v6.3",
         "  Say 'CHU Y' 'Cài xong ESP-IDF: mở ESP-IDF PowerShell từ menu Start, rồi dán lại lệnh này. Nếu eim báo không có v6.3, chạy eim wizard để chọn phiên bản.'",
         "  return",
+        "  }",
         "}",
       ]
       : [
