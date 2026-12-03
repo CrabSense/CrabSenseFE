@@ -65,7 +65,8 @@ test("setupScript embeds the values and skips a bad code", () => {
   const script = setupScript({ backendUrl: "http://103.69.96.143:5080/", kioskDir: "E:\\Kiosk", code: "Y4F4-3WMA" });
   assert.match(script, /\$be = 'http:\/\/103\.69\.96\.143:5080'/);
   assert.match(script, /\$code = 'Y4F4-3WMA'/);
-  assert.match(script, /feat\/rail-device-flow/);
+  // 2026-12-03 13:50 (+07): lệnh lấy nhánh main thay cho feat/rail-device-flow.
+  assert.match(script, /git switch main/);
   assert.match(script, /GetPortNames/);
   assert.match(setupScript({ backendUrl: "http://x", code: "bad code'" }), /\$code = ''/);
 });
@@ -168,7 +169,7 @@ import { firmwareScript } from "../src/pages/system/controllerGuide.js";
 test("firmware script builds and flashes per controller kind", () => {
   const rail = firmwareScript({ kind: "rail" });
   assert.match(rail, /hardware-rail-camera-controller/);
-  assert.match(rail, /feat\/rail-device-flow/);
+  assert.match(rail, /\$branch = 'main'/);
   assert.match(rail, /idf\.py build/);
   assert.match(rail, /idf\.py -p \$com flash/);
   assert.doesNotMatch(rail, /pio run/);
