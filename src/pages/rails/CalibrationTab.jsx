@@ -1,3 +1,4 @@
+// 2026-12-03 15:30 (+07): thêm nút Đến ở bảng Bốn góc và Điểm hộp: đưa camera tới điểm đã ghi (cần đã đặt gốc và khung đang rảnh).
 // 2026-12-01 15:42 (+07): một thẻ Hiệu chuẩn. Dưới cùng bấm chuyển bốn góc / điểm hộp.
 import { useCallback, useState } from "react";
 import { Panel } from "../../components/rails/RailPanels";
@@ -32,6 +33,8 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
   const pose = viewPose(rail);
   const shown = pose ? { ...rail, positionX: pose.x, positionZ: pose.z } : rail;
   const hasPosition = rail.homed && !rail.currentKind && pose;
+  const canGo = Boolean(rail.homed && !rail.currentKind && rail.online);
+  const goTo = (name, x, z) => save.run(() => railService.moveTo(rail.id, x, z), "Camera đã tới " + name + ".");
   const zone = zoneFromPoints(marks);
   const anyMark = TEACH_POINTS.some(key => marks[key]);
   const label = key => (names[key] || "").trim() || ("Điểm " + key);
@@ -155,6 +158,9 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
                             <span className="rail-actions">
                               <button type="button" className={"rail-button" + (point ? " rail-button-primary" : "")}
                                 disabled={!hasPosition || !hasCorners || save.busy} onClick={() => teachPoint(key)}>Ghi</button>
+                              <button type="button" className="rail-button" disabled={!point || !canGo || save.busy}
+                                title={canGo ? "Đưa camera tới điểm này" : "Cần đặt gốc, khung đang rảnh và còn kết nối"}
+                                onClick={() => goTo(label(key), point.x, point.z)}>Đến</button>
                               <button type="button" className="rail-button" disabled={!point || save.busy}
                                 onClick={() => clearPoint(key)}>Xóa</button>
                             </span>
@@ -195,6 +201,9 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
                             <span className="rail-actions">
                               <button type="button" className={"rail-button" + (cell.slot.stopX != null ? " rail-button-primary" : "")}
                                 disabled={!hasPosition || save.busy} onClick={() => teachBox(cell.slot)}>Ghi</button>
+                              <button type="button" className="rail-button" disabled={cell.slot.stopX == null || !canGo || save.busy}
+                                title={canGo ? "Đưa camera tới điểm này" : "Cần đặt gốc, khung đang rảnh và còn kết nối"}
+                                onClick={() => goTo("hộp " + cell.slot.boxCode, cell.slot.stopX, cell.slot.stopZ)}>Đến</button>
                               <button type="button" className="rail-button" disabled={save.busy}
                                 onClick={() => clearBox(cell.slot)}>Xóa</button>
                             </span>
