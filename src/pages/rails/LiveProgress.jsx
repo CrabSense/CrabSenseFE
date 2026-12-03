@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import PropTypes from "prop-types";
 import { Check, Circle, Loader2 } from "lucide-react";
 import { Pill } from "../../components/rails/RailUi";
+import RunPhoto from "../../components/rails/RunPhoto";
 import useRailData from "../../components/rails/useRailData";
 import railService from "../../services/railService";
 import { formatWhen, jobLabel, jobSteps, runOutcome } from "../../components/rails/railModel";
@@ -53,6 +54,7 @@ export default function LiveProgress({ rail, slots }) {
                 <Pill tone={out.tone}>{out.text}</Pill>
                 {seconds(run) && <span className="rail-note"> · {seconds(run)}</span>}
                 {run.attempts > 0 && <span className="rail-note"> · thử lại {run.attempts} lần</span>}
+                {run.mediaAssetId && <> · <RunPhoto mediaId={run.mediaAssetId} label={(run.boxCode || "") + " " + formatWhen(run.startedAt)} /></>}
               </span>
             </li>
           );

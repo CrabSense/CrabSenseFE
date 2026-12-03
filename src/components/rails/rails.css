@@ -197,3 +197,11 @@
 .rail-log-time { color:var(--rail-muted); }
 .rail-log-result { grid-column:1 / -1; display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
 @media (prefers-reduced-motion: reduce) { .rail-spin { animation:none; } }
+
+/* 2026-12-03 17:50 (+07): xem ảnh một lượt chụp. */
+.rail-link-button { display:inline-flex; align-items:center; gap:4px; border:0; background:none; padding:0; font:inherit; font-size:12.5px; font-weight:650; color:var(--rail-primary); cursor:pointer; text-decoration:underline; }
+.rail-link-button:focus-visible { outline:2px solid var(--rail-primary); outline-offset:2px; }
+.rail-photo-backdrop { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.6); }
+.rail-photo-box { position:relative; max-width:min(92vw,900px); max-height:90vh; overflow:auto; background:var(--rail-surface, #fff); color:var(--rail-text); border-radius:var(--rail-radius); padding:16px; min-width:200px; }
+.rail-photo-box img { display:block; max-width:100%; max-height:78vh; margin:0 auto; border-radius:6px; }
+.rail-photo-close { position:absolute; top:6px; right:6px; }
