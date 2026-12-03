@@ -6,6 +6,7 @@ import { Navigation, RefreshCw } from "lucide-react";
 import CameraPreview from "../../components/rails/CameraPreview";
 import { DataTable, LoadState } from "../../components/rails/RailPanels";
 import { ActionMessage, Pill } from "../../components/rails/RailUi";
+import RunPhoto from "../../components/rails/RunPhoto";
 import useRailData from "../../components/rails/useRailData";
 import railService from "../../services/railService";
 import {
@@ -53,6 +54,8 @@ export function BoxHistory({ railId, boxId }) {
     { key: "kind", label: "Loại", render: run => jobLabel(run.kind) },
     { key: "phase", label: "Kết quả", render: run => <Pill tone={phaseInfo(run.phase).tone}>{phaseInfo(run.phase).label}</Pill> },
     { key: "reason", label: "Lý do", render: run => run.reason || "—" },
+    // 2026-12-03 17:50 (+07): xem ảnh của từng lượt (quản trị viên trại, quản lý trại, nhân viên được giao).
+    { key: "photo", label: "Ảnh", render: run => <RunPhoto mediaId={run.mediaAssetId} label={formatWhen(run.startedAt)} /> },
   ];
   return (
     <section className="rail-section" aria-label="Lịch sử chụp">
@@ -64,7 +67,7 @@ export function BoxHistory({ railId, boxId }) {
         <DataTable columns={columns} rows={runs.data || []} empty="Hộp này chưa có lượt chụp nào." />
       </LoadState>
       {runs.data && runs.error && <p role="alert" className="rail-alert">Chưa làm mới được: {runs.error}</p>}
-      <p className="rail-note">{TAKE} lượt gần nhất; xem đầy đủ ở thẻ Lịch sử chụp. Ảnh đã chụp chỉ quản lý trại và nhân viên được giao kiểm tra hộp xem được.</p>
+      <p className="rail-note">{TAKE} lượt gần nhất; xem đầy đủ ở thẻ Lịch sử chụp. Ảnh đã chụp quản trị viên trại, quản lý trại và nhân viên được giao kiểm tra hộp xem được.</p>
     </section>
   );
 }

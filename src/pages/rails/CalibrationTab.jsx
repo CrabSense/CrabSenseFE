@@ -113,7 +113,7 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
   return (
     <div className="rail-teach">
       <div className="rail-teach-move">
-        <MovePanel rail={rail} reload={reload} />
+        <MovePanel rail={rail} reload={reload} slots={slots} />
       </div>
       <div className="rail-teach-map">
         <Panel title="Sơ đồ">

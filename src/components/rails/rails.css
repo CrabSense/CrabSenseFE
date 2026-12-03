@@ -181,3 +181,27 @@
 .rail-modal > * { flex-shrink:0; }
 .rail-modal .rail-camera img { max-height:240px; }
 .rail-modal .rail-table { min-width:0; }
+
+/* 2026-12-03 17:30 (+07): khung tiến trình và nhật ký trong Điều khiển khung. */
+.rail-live { display:flex; flex-direction:column; gap:8px; border:1px solid var(--rail-border); border-radius:var(--rail-radius); background:var(--rail-soft); padding:12px; }
+.rail-live-title { margin:0; font-size:13px; font-weight:700; }
+.rail-steps { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.rail-step { display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--rail-muted); }
+.rail-step-done { color:var(--rail-ok); }
+.rail-step-active { color:var(--rail-busy); font-weight:650; }
+.rail-spin { animation:rail-spin 1s linear infinite; }
+@keyframes rail-spin { to { transform:rotate(360deg); } }
+.rail-log { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; }
+.rail-log-row { display:grid; grid-template-columns:150px minmax(0,1fr); gap:2px 10px; padding:6px 0; border-top:1px solid var(--rail-border); font-size:12.5px; }
+.rail-log-row:first-child { border-top:0; }
+.rail-log-time { color:var(--rail-muted); }
+.rail-log-result { grid-column:1 / -1; display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
+@media (prefers-reduced-motion: reduce) { .rail-spin { animation:none; } }
+
+/* 2026-12-03 17:50 (+07): xem ảnh một lượt chụp. */
+.rail-link-button { display:inline-flex; align-items:center; gap:4px; border:0; background:none; padding:0; font:inherit; font-size:12.5px; font-weight:650; color:var(--rail-primary); cursor:pointer; text-decoration:underline; }
+.rail-link-button:focus-visible { outline:2px solid var(--rail-primary); outline-offset:2px; }
+.rail-photo-backdrop { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.6); }
+.rail-photo-box { position:relative; max-width:min(92vw,900px); max-height:90vh; overflow:auto; background:var(--rail-surface, #fff); color:var(--rail-text); border-radius:var(--rail-radius); padding:16px; min-width:200px; }
+.rail-photo-box img { display:block; max-width:100%; max-height:78vh; margin:0 auto; border-radius:6px; }
+.rail-photo-close { position:absolute; top:6px; right:6px; }

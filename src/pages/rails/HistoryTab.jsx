@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { DataTable, LoadState, Panel } from "../../components/rails/RailPanels";
 import railService from "../../services/railService";
+import RunPhoto from "../../components/rails/RunPhoto";
 import useRailData from "../../components/rails/useRailData";
 import { Field, Pill } from "../../components/rails/RailUi";
 import { formatWhen, jobLabel, phaseInfo, PHASES } from "../../components/rails/railModel";
@@ -30,6 +31,8 @@ export default function HistoryTab({ rail, slots }) {
     { key: "phase", label: "Kết quả", render: run => <span className="rail-actions"><Pill tone={phaseInfo(run.phase).tone}>{phaseInfo(run.phase).label}</Pill>{run.gap && run.phase !== "gap" && <Pill tone="warn">Hụt ảnh</Pill>}</span> },
     { key: "attempts", label: "Lần lỗi", render: run => run.attempts },
     { key: "reason", label: "Lý do", render: run => run.reason || "—" },
+    // 2026-12-03 17:50 (+07): xem ảnh của lượt chụp.
+    { key: "photo", label: "Ảnh", render: run => <RunPhoto mediaId={run.mediaAssetId} label={(run.boxCode || "") + " " + formatWhen(run.startedAt)} /> },
   ];
 
   return (
