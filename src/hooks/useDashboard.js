@@ -2,7 +2,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dashboardService from "../services/dashboardService";
 
-export default function useDashboard(farmingAreaId = null) {
+export default function useDashboard(
+  farmingAreaId = null,
+  periodRange = null,
+  crabLotId = null
+) {
   const [overview, setOverview] = useState(null);
 
   const [loading, setLoading] = useState(true);
@@ -10,16 +14,22 @@ export default function useDashboard(farmingAreaId = null) {
   const [error, setError] = useState(null);
 
   const requestIdRef = useRef(0);
-  const loadedAreaRef = useRef(undefined);
+  const loadedScopeRef = useRef(undefined);
 
   const loadDashboard = useCallback(
     async (isRefresh = false) => {
       const requestId = ++requestIdRef.current;
       const areaId = farmingAreaId || null;
+      const scopeKey = JSON.stringify([
+        areaId,
+        crabLotId || null,
+        periodRange?.periodStartUtc || null,
+        periodRange?.periodEndUtc || null,
+      ]);
 
       const canRefresh =
         isRefresh &&
-        loadedAreaRef.current === areaId;
+        loadedScopeRef.current === scopeKey;
 
       if (canRefresh) {
         setRefreshing(true);
@@ -32,12 +42,16 @@ export default function useDashboard(farmingAreaId = null) {
       setError(null);
 
       try {
-        const overviewData = await dashboardService.getOverview(areaId);
+        const overviewData = await dashboardService.getOverview(
+          areaId,
+          periodRange,
+          crabLotId
+        );
 
         if (requestId !== requestIdRef.current) return;
 
         setOverview(overviewData);
-        loadedAreaRef.current = areaId;
+        loadedScopeRef.current = scopeKey;
       } catch (err) {
         if (requestId !== requestIdRef.current) return;
 
@@ -45,7 +59,7 @@ export default function useDashboard(farmingAreaId = null) {
         setError(err?.message || "Unable to load dashboard.");
 
         setOverview(null);
-        loadedAreaRef.current = undefined;
+        loadedScopeRef.current = undefined;
       } finally {
         if (requestId === requestIdRef.current) {
           setLoading(false);
@@ -53,7 +67,7 @@ export default function useDashboard(farmingAreaId = null) {
         }
       }
     },
-    [farmingAreaId]
+    [farmingAreaId, periodRange, crabLotId]
   );
 
   useEffect(() => {
