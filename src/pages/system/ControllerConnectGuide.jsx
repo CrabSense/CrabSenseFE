@@ -1,3 +1,4 @@
+// 2026-12-03 15:20 (+07): thêm Bước 2 mở cổng tường lửa (lệnh sao chép), đánh lại số: nối controller là Bước 3, kiểm tra là Bước 4.
 // 2026-12-03 14:45 (+07): thêm Bước 3 kiểm tra kết nối (lệnh chỉ đọc, IP mạch tự điền từ bảng, sửa được) và chấm tiến độ "Controller đang gửi tín hiệu".
 // 2026-12-02 21:42 (+07): thẻ hướng dẫn nối controller khung ray, có lệnh để sao chép và tự đánh dấu bước đã xong.
 // 2026-12-02 22:15 (+07): thêm nút sao chép một lệnh cài đặt tự động; các bước thủ công gập lại.
@@ -13,7 +14,7 @@ import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import { Copy } from "lucide-react";
 import { Panel } from "../../components/system/SystemChrome";
-import { CONTROLLER_KINDS, DEFAULT_KIOSK_DIR, FIRMWARE, checkScript, firmwareScript, guideSteps, isBackendUrl, isControllerOfKind, isIpv4, isWifiName, isWifiPassword, liveCode, setupScript } from "./controllerGuide";
+import { CONTROLLER_KINDS, DEFAULT_KIOSK_DIR, FIRMWARE, checkScript, openPortScript, firmwareScript, guideSteps, isBackendUrl, isControllerOfKind, isIpv4, isWifiName, isWifiPassword, liveCode, setupScript } from "./controllerGuide";
 
 // 2026-12-02 22:15 (+07): nhớ đường dẫn Kiosk và địa chỉ máy chủ trên trình duyệt này.
 const remembered = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
@@ -53,6 +54,16 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
   const firmwareText = useMemo(() => firmwareScript({ kind, firmwareDir: fwDir }), [kind, fwDir]);
   const scripts = useMemo(() => ({ firmware: firmwareText, kiosk: setupScript({ ...options, part: "kiosk" }), controller: setupScript({ ...options, part: "controller" }) }), [backend, dir, code, wifi, kind, firmwareText]);
   const previews = useMemo(() => ({ kiosk: setupScript({ ...options, part: "kiosk", masked: true }), controller: setupScript({ ...options, part: "controller", masked: true }) }), [backend, dir, code, wifi, kind]);
+  const openPortText = useMemo(() => openPortScript(), []);
+  async function copyOpenPort() {
+    try {
+      await navigator.clipboard.writeText(openPortText);
+      setCopied("openPort");
+      setTimeout(() => setCopied(""), 2000);
+    } catch {
+      setCopied("");
+    }
+  }
   async function copyCheck() {
     try {
       await navigator.clipboard.writeText(checkText);
@@ -84,7 +95,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
   const nextHint = kindInfo.auto ? steps.find(step => step.key !== "register" && !step.done && step.hint)?.hint : "";
   return (
     <Panel title="Cài đặt tự động Kiosk và controller">
-      <p className="text-sm text-[#526f79]">Làm hai bước trên máy chạy Kiosk (máy tính của bạn, không phải máy chủ VPS). Bước 1 tải code, đăng ký và chạy Kiosk. Bước 2 nối controller vào Kiosk đang chạy (với khung ray thì cắm cáp USB vào mạch).</p>
+      <p className="text-sm text-[#526f79]">Làm lần lượt trên máy chạy Kiosk (máy tính của bạn, không phải máy chủ VPS). Bước 1 tải code, đăng ký và chạy Kiosk. Bước 2 mở cổng tường lửa để mạch gửi dữ liệu vào được Kiosk. Bước 3 nối controller vào Kiosk đang chạy (với khung ray thì cắm cáp USB vào mạch). Bước 4 chỉ cần khi controller chưa Trực tuyến.</p>
       <div className="mt-3 grid gap-3 md:grid-cols-3">
         <label className="text-sm">Loại controller
           <select className={field + " mt-1 w-full"} value={kind} onChange={event => setKind(event.target.value)}>
@@ -111,7 +122,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
         <summary className="cursor-pointer text-sm font-semibold text-[#1f3a44]">Bước 0. Nạp firmware cho mạch (chỉ lần đầu, hoặc khi mạch không trả lời lệnh status)</summary>
         {firmware ? (
           <div className="mt-2">
-            <p className="text-xs text-[#526f79]">Dán vào <b>{firmware.where}</b>, cắm cáp USB vào mạch và đóng mọi cửa sổ monitor serial. Lệnh tự tải firmware nhánh <b>{firmware.branch}</b>, build và nạp, mất vài phút. Xong bấm reset mạch rồi làm bước 1 và 2.</p>
+            <p className="text-xs text-[#526f79]">Dán vào <b>{firmware.where}</b>, cắm cáp USB vào mạch và đóng mọi cửa sổ monitor serial. Lệnh tự tải firmware nhánh <b>{firmware.branch}</b>, build và nạp, mất vài phút. Xong bấm reset mạch rồi làm bước 1 đến 3.</p>
             <label className="mt-2 block text-sm">Thư mục firmware trên máy này (không bắt buộc)
               <input className={field + " mt-1 w-full"} value={fwDir} placeholder={"Ví dụ E:\\CrabSense_Repos\\" + firmware.name + ". Để trống: tự tìm hoặc tải về"} onChange={event => setFwDir(event.target.value)} />
             </label>
@@ -137,7 +148,17 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
         <summary className="cursor-pointer text-sm text-[#13796e]">Xem nội dung lệnh Kiosk (mã đăng ký được che)</summary>
         <pre className="mt-2 max-h-72 overflow-auto rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] p-3 text-xs">{previews.kiosk}</pre>
       </details>
-      <h3 className="mt-5 text-sm font-semibold text-[#1f3a44]">Bước 2. Nối controller</h3>
+      <h3 className="mt-5 text-sm font-semibold text-[#1f3a44]">Bước 2. Mở cổng tường lửa cho Kiosk</h3>
+      <p className="mt-1 text-xs text-[#526f79]">Mạch gửi dữ liệu vào cổng 8090 của máy này. Windows thường chặn cổng lạ, nhất là khi Wi-Fi đang ở chế độ Public, nên controller sẽ báo Mất kết nối dù đã duyệt. Lệnh chỉ mở cho máy trong cùng mạng, không mở ra Internet, và chạy lại nhiều lần không sao. Phải mở PowerShell bằng <b>Run as administrator</b> (chuột phải vào PowerShell). Chỉ cần làm một lần cho mỗi máy; dùng Wi-Fi nhà hoặc điện thoại phát Wi-Fi thì an toàn hơn Wi-Fi quán.</p>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <button type="button" className="system-primary-button" onClick={copyOpenPort}><Copy size={14} aria-hidden="true" /> {copied === "openPort" ? "Đã sao chép" : "Sao chép lệnh mở cổng"}</button>
+        <span className="text-xs text-[#526f79]">Đã mở rồi thì lệnh báo "Đã có luật" và bỏ qua.</span>
+      </div>
+      <details className="mt-2">
+        <summary className="cursor-pointer text-sm text-[#13796e]">Xem nội dung lệnh mở cổng</summary>
+        <pre className="mt-2 max-h-72 overflow-auto rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] p-3 text-xs">{openPortText}</pre>
+      </details>
+      <h3 className="mt-5 text-sm font-semibold text-[#1f3a44]">Bước 3. Nối controller</h3>
       <div className="mt-3 grid gap-3 md:grid-cols-3">
         <label className="text-sm">Tên Wi-Fi 2,4 GHz{needsWifi ? " (bắt buộc)" : " (không bắt buộc)"}
           <input className={field + " mt-1 w-full"} value={wifi.name} autoComplete="off" onChange={event => setWifi({ ...wifi, name: event.target.value })} />
@@ -160,7 +181,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
         <summary className="cursor-pointer text-sm text-[#13796e]">Xem nội dung lệnh controller (mật khẩu Wi-Fi được che)</summary>
         <pre className="mt-2 max-h-72 overflow-auto rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] p-3 text-xs">{previews.controller}</pre>
       </details>
-      <h3 className="mt-5 text-sm font-semibold text-[#1f3a44]">Bước 3. Kiểm tra kết nối (khi controller chưa Trực tuyến)</h3>
+      <h3 className="mt-5 text-sm font-semibold text-[#1f3a44]">Bước 4. Kiểm tra kết nối (khi controller chưa Trực tuyến)</h3>
       <p className="mt-1 text-xs text-[#526f79]">Lệnh chỉ đọc, không sửa gì trên máy. Nó kiểm tra Kiosk, loại mạng Wi-Fi và tường lửa, mạch có trỏ đúng Kiosk không, và Kiosk có nhận tín hiệu của controller không, rồi chỉ ra chỗ cần xử lý.</p>
       <div className="mt-2 grid gap-3 md:grid-cols-3">
         <label className="text-sm">{kind === "rail" ? "IP của mạch (tự điền từ bảng, sửa được)" : "IP của mạch (không bắt buộc)"}
@@ -184,7 +205,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
         ))}
       </ul>
       {nextHint && <p role="status" className="mt-2 text-xs text-[#8a5a00]">{nextHint}</p>}
-      <p className="mt-2 text-xs text-[#526f79]">Chạy xong, bấm Làm mới, duyệt controller vừa hiện (nếu vẫn Mất kết nối thì làm Bước 3) rồi vào <Link className="text-[#13796e] underline" to="/system/rails">Khung ray camera</Link> → Đăng ký khung.</p>
+      <p className="mt-2 text-xs text-[#526f79]">Chạy xong, bấm Làm mới, duyệt controller vừa hiện (nếu vẫn Mất kết nối thì làm Bước 4) rồi vào <Link className="text-[#13796e] underline" to="/system/rails">Khung ray camera</Link> → Đăng ký khung.</p>
     </Panel>
   );
 }

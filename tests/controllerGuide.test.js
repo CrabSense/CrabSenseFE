@@ -1,7 +1,7 @@
 // 2026-12-02 21:46 (+07): kiểm tra cách tính bước hướng dẫn nối controller khung ray.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CONTROLLER_KINDS, checkScript, guideSteps, isIpv4, isBackendUrl, isProvisionCode, isRailController, isWifiName, isWifiPassword, kioskCommand, liveCode, MASK, psQuote, setupScript } from "../src/pages/system/controllerGuide.js";
+import { CONTROLLER_KINDS, checkScript, openPortScript, guideSteps, isIpv4, isBackendUrl, isProvisionCode, isRailController, isWifiName, isWifiPassword, kioskCommand, liveCode, MASK, psQuote, setupScript } from "../src/pages/system/controllerGuide.js";
 
 const done = steps => Object.fromEntries(steps.map(step => [step.key, step.done]));
 
@@ -202,7 +202,7 @@ test("approved controller is only linked once it is Online", () => {
   const kiosks = [{ status: "Online", lanIp: "10.0.0.2" }];
   const offline = guideSteps(kiosks, [{ deviceCode: "RailCam-8546", edgeState: "Approved", linkStatus: "Offline" }]);
   assert.equal(done(offline).link, false);
-  assert.match(offline.find(step => step.key === "link").hint, /Bước 3/);
+  assert.match(offline.find(step => step.key === "link").hint, /Bước 4/);
   const online = guideSteps(kiosks, [{ deviceCode: "RailCam-8546", edgeState: "Approved", linkStatus: "Online" }]);
   assert.equal(done(online).link, true);
   assert.equal(online.find(step => step.key === "link").hint, "");
@@ -224,4 +224,24 @@ test("check script rejects an unsafe board address and code", () => {
   assert.match(script, /\$boardIp = ''/);
   assert.equal(isIpv4("192.168.10.10"), true);
   assert.equal(isIpv4("192.168.10.300"), false);
+});
+
+// 2026-12-03 15:20 (+07): Bước 2 mở cổng tường lửa.
+test("open-port script is idempotent, needs admin and only opens the local subnet", () => {
+  const text = openPortScript();
+  assert.match(text, /# CrabSense bước 2: mở cổng 8090/);
+  assert.match(text, /Run as administrator/);
+  assert.match(text, /IsInRole/);
+  assert.match(text, /Get-NetFirewallRule -DisplayName \$rule/);
+  assert.match(text, /New-NetFirewallRule -DisplayName \$rule -Direction Inbound -Protocol TCP -LocalPort \$port -Action Allow/);
+  assert.match(text, /-RemoteAddress LocalSubnet/);
+  assert.match(text, /Remove-NetFirewallRule/);
+  assert.match(text, /\$rule = 'CrabSense Kiosk 8090'/);
+});
+
+test("steps are numbered 1 kiosk, 2 open port, 3 controller, 4 check", () => {
+  assert.match(setupScript({ backendUrl: "http://x", part: "kiosk" }), /bước 1/);
+  assert.match(setupScript({ backendUrl: "http://x", part: "controller" }), /bước 3/);
+  assert.match(checkScript({ kind: "rail" }), /bước 4/);
+  assert.match(setupScript({ backendUrl: "http://x", part: "kiosk" }), /bước 2/);
 });
