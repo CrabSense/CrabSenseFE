@@ -355,3 +355,14 @@ test("camera view rotates in 90 degree steps, flips and ignores bad saved values
   assert.equal(viewSwapsSides({ rot: 90 }), true);
   assert.equal(viewSwapsSides({ rot: 180 }), false);
 });
+
+// 2026-12-03 15:15 (+07): khai báo kích thước vật lý khi đăng ký hoặc sửa khung.
+import { travelBody } from "../src/components/rails/railModel.js";
+test("travel size is empty, or both X and Z above the soft margin", () => {
+  assert.deepEqual(travelBody("", ""), { body: {}, error: "" });
+  assert.deepEqual(travelBody("630", "450"), { body: { maxX: 630, maxZ: 450 }, error: "" });
+  assert.deepEqual(travelBody("630,5", " 450 ").body, { maxX: 630.5, maxZ: 450 });
+  assert.match(travelBody("630", "").error, /đủ cả X và Z/);
+  assert.match(travelBody("10", "450").error, /lớn hơn 20 mm/);
+  assert.match(travelBody("abc", "450").error, /lớn hơn 20 mm/);
+});
