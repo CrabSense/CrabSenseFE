@@ -1,4 +1,4 @@
-import { Gauge, Cpu, MoveHorizontal, Radio, Activity, Brain, HardDrive, DatabaseBackup, Shield, Rocket, ScrollText } from "lucide-react";
+import { Gauge, Cpu, MoveHorizontal, Radio, Activity, Brain, Camera, HardDrive, DatabaseBackup, Shield, Rocket, ScrollText } from "lucide-react";
 
 export const SYSTEM_ADMIN_GROUPS = [
   { labelKey: "nav.systemOverviewGroup", items: [
@@ -15,6 +15,8 @@ export const SYSTEM_ADMIN_GROUPS = [
   ] },
   { labelKey: "nav.systemAiGroup", items: [
     { to: "/system/ai", labelKey: "nav.aiManager", icon: Brain },
+    // 2026-12-03 19:15 (+07): chụp và gán nhãn ảnh huấn luyện cua lột.
+    { to: "/system/ai/training", labelKey: "nav.aiTraining", icon: Camera },
   ] },
   { labelKey: "nav.systemDataGroup", items: [
     { to: "/system/storage", labelKey: "nav.storageManagement", icon: HardDrive },
