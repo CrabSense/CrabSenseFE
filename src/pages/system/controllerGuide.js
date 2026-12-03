@@ -1,3 +1,4 @@
+// 2026-12-03 13:50 (+07): lệnh nối Kiosk và nạp firmware khung ray lấy nhánh main (nhánh feat/rail-device-flow đã gộp vào main, nội dung giống hệt).
 // 2026-12-02 21:40 (+07): các bước nối controller khung ray và cách tự nhận biết bước nào đã xong.
 export const KIOSK_PORT = 8090;
 
@@ -112,7 +113,7 @@ const RAIL_SERIAL = [
     "  } catch { } finally { if ($p.IsOpen) { $p.Close() } }",
     "  if ($found) { break }",
     "}",
-    "if ($found) { Say 'OK' ('Mạch ' + $found.Code + ' ở ' + $found.Port + ', IP ' + $found.Ip + ', Kiosk http://' + $ip + ':8090') } else { foreach ($k in $lastReply.Keys) { $r = ([string]$lastReply[$k]).Trim(); if ($r.Length -gt 200) { $r = $r.Substring(0, 200) }; Say 'CHU Y' ($k + ' trả lời: ' + $(if ($r) { $r } else { '(không có gì)' })) }; Say 'CHU Y' 'Không thấy mạch qua cổng COM nào. Cắm cáp USB, đóng cửa sổ monitor đang giữ cổng, mạch phải chạy firmware feat/rail-device-flow.' }",
+    "if ($found) { Say 'OK' ('Mạch ' + $found.Code + ' ở ' + $found.Port + ', IP ' + $found.Ip + ', Kiosk http://' + $ip + ':8090') } else { foreach ($k in $lastReply.Keys) { $r = ([string]$lastReply[$k]).Trim(); if ($r.Length -gt 200) { $r = $r.Substring(0, 200) }; Say 'CHU Y' ($k + ' trả lời: ' + $(if ($r) { $r } else { '(không có gì)' })) }; Say 'CHU Y' 'Không thấy mạch qua cổng COM nào. Cắm cáp USB, đóng cửa sổ monitor đang giữ cổng, mạch phải chạy firmware main.' }",
     "# 7. Kiểm tra mạch",
     "if ($found -and $found.Ip -match $isIp) {",
     "  try { $s = Invoke-WebRequest ('http://' + $found.Ip + '/api/status') -UseBasicParsing -TimeoutSec 8; Say 'OK' 'Mạch trả lời qua Wi-Fi.' } catch { Say 'CHU Y' 'Máy này chưa gọi được mạch qua Wi-Fi. Kiểm tra cùng mạng Wi-Fi 2,4 GHz.' }",
@@ -204,7 +205,7 @@ export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "
       "Set-Location $dir",
       "# 1. Lấy code mới của Kiosk",
       "git fetch origin 2>&1 | Out-Null",
-      "if (git status --porcelain --untracked-files=no) { Say 'CHU Y' 'Thư mục Kiosk có thay đổi chưa lưu, bỏ qua bước lấy code.' } else { git switch feat/rail-device-flow 2>&1 | Out-Null; git pull --ff-only 2>&1 | Out-Null; Say 'OK' ('Code Kiosk: ' + (git log --oneline -1)) }",
+      "if (git status --porcelain --untracked-files=no) { Say 'CHU Y' 'Thư mục Kiosk có thay đổi chưa lưu, bỏ qua bước lấy code.' } else { git switch main 2>&1 | Out-Null; git pull --ff-only 2>&1 | Out-Null; Say 'OK' ('Code Kiosk: ' + (git log --oneline -1)) }",
       "# 3. Máy chủ",
       "try { $r = Invoke-WebRequest ($be + '/health') -UseBasicParsing -TimeoutSec 15; Say 'OK' ('Máy chủ trả lời: ' + $be) } catch { Say 'LOI' ('Không gọi được máy chủ ' + $be); return }",
       "# 4. Đăng ký Kiosk",
@@ -256,7 +257,7 @@ export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "
 
 // 2026-12-02 22:20 (+07): lệnh nạp firmware cho mạch (chạy trước, một lần), để người dùng máy mới không phải nhớ các bước build và nạp.
 export const FIRMWARE = {
-  rail: { repo: "https://github.com/CrabSense/hardware-rail-camera-controller.git", name: "hardware-rail-camera-controller", branch: "feat/rail-device-flow", marker: "partitions.csv", tool: "idf", where: "ESP-IDF 6.3 PowerShell (menu Start)" },
+  rail: { repo: "https://github.com/CrabSense/hardware-rail-camera-controller.git", name: "hardware-rail-camera-controller", branch: "main", marker: "partitions.csv", tool: "idf", where: "ESP-IDF 6.3 PowerShell (menu Start)" },
   device: { repo: "https://github.com/CrabSense/hardware-device-controller.git", name: "hardware-device-controller", branch: "main", marker: "platformio.ini", tool: "pio", where: "PowerShell có PlatformIO (lệnh pio)" },
   sensor: { repo: "https://github.com/CrabSense/hardware-realtime-sensors.git", name: "hardware-realtime-sensors", branch: "main", marker: "platformio.ini", tool: "pio", where: "PowerShell có PlatformIO (lệnh pio)" },
 };
