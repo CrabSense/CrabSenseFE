@@ -1,7 +1,7 @@
 // 2026-12-02 21:46 (+07): kiểm tra cách tính bước hướng dẫn nối controller khung ray.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CONTROLLER_KINDS, guideSteps, isBackendUrl, isProvisionCode, isRailController, isWifiName, isWifiPassword, kioskCommand, liveCode, MASK, psQuote, setupScript } from "../src/pages/system/controllerGuide.js";
+import { CONTROLLER_KINDS, checkScript, guideSteps, isIpv4, isBackendUrl, isProvisionCode, isRailController, isWifiName, isWifiPassword, kioskCommand, liveCode, MASK, psQuote, setupScript } from "../src/pages/system/controllerGuide.js";
 
 const done = steps => Object.fromEntries(steps.map(step => [step.key, step.done]));
 
@@ -18,7 +18,7 @@ test("only RailCam codes count as rail controllers", () => {
 });
 
 test("nothing is done in an empty area", () => {
-  assert.deepEqual(done(guideSteps([], [])), { kiosk: false, run: false, serial: false, approve: false, register: false });
+  assert.deepEqual(done(guideSteps([], [])), { kiosk: false, run: false, serial: false, approve: false, link: false, register: false });
 });
 
 test("a revoked Kiosk does not count", () => {
@@ -28,7 +28,7 @@ test("a revoked Kiosk does not count", () => {
 test("steps follow the Kiosk and the controller list", () => {
   const kiosks = [{ status: "Online", lanIp: "10.0.0.2" }];
   const waiting = guideSteps(kiosks, [{ deviceCode: "RailCam-8546", edgeState: "Pending" }]);
-  assert.deepEqual(done(waiting), { kiosk: true, run: true, serial: true, approve: false, register: false });
+  assert.deepEqual(done(waiting), { kiosk: true, run: true, serial: true, approve: false, link: false, register: false });
   assert.match(waiting.find(step => step.key === "approve").hint, /RailCam-8546/);
   const ready = guideSteps(kiosks, [{ deviceCode: "RailCam-8546", edgeState: "Approved" }]);
   assert.equal(done(ready).approve, true);
@@ -195,4 +195,33 @@ test("scripts offer to install missing tools instead of stopping", () => {
   assert.match(device, /Python\.Python\.3\.12/);
   assert.match(device, /platformio run -t upload/);
   assert.doesNotMatch(setupScript({ backendUrl: "http://x", part: "controller" }), /winget/);
+});
+
+// 2026-12-03 14:45 (+07): bước "link" và lệnh kiểm tra kết nối.
+test("approved controller is only linked once it is Online", () => {
+  const kiosks = [{ status: "Online", lanIp: "10.0.0.2" }];
+  const offline = guideSteps(kiosks, [{ deviceCode: "RailCam-8546", edgeState: "Approved", linkStatus: "Offline" }]);
+  assert.equal(done(offline).link, false);
+  assert.match(offline.find(step => step.key === "link").hint, /Bước 3/);
+  const online = guideSteps(kiosks, [{ deviceCode: "RailCam-8546", edgeState: "Approved", linkStatus: "Online" }]);
+  assert.equal(done(online).link, true);
+  assert.equal(online.find(step => step.key === "link").hint, "");
+});
+
+test("check script is read-only and carries the controller and board address", () => {
+  const script = checkScript({ kind: "rail", deviceCode: "RailCam-8546", boardIp: "192.168.10.10" });
+  assert.match(script, /\$code = 'RailCam-8546'/);
+  assert.match(script, /\$boardIp = '192\.168\.10\.10'/);
+  assert.match(script, /\/api\/telemetry\/snapshots/);
+  assert.match(script, /Public/);
+  assert.doesNotMatch(script, /Invoke-RestMethod -Method Post|New-NetFirewallRule -DisplayName CrabSenseKiosk -Direction Inbound -Protocol TCP -LocalPort \d+ -Action Allow -RemoteAddress LocalSubnet'?\s*$/m);
+  assert.equal(script.split("\n").filter(line => /^\s*New-NetFirewallRule/.test(line)).length, 0);
+});
+
+test("check script rejects an unsafe board address and code", () => {
+  const script = checkScript({ kind: "rail", deviceCode: "x'; Remove-Item *", boardIp: "1.2.3.4'; calc" });
+  assert.match(script, /\$code = ''/);
+  assert.match(script, /\$boardIp = ''/);
+  assert.equal(isIpv4("192.168.10.10"), true);
+  assert.equal(isIpv4("192.168.10.300"), false);
 });
