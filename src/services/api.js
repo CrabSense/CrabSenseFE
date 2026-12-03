@@ -125,6 +125,10 @@ const fetchAPI = async (endpoint, options = {}, configOptions = {}) => {
     if (!skipAuth && token) {
       headers.Authorization = `Bearer ${token}`;
     }
+    // 2026-12-03 19:10 (+07): gửi tệp (FormData) thì để trình duyệt tự đặt Content-Type kèm boundary.
+    if (typeof FormData !== "undefined" && options.body instanceof FormData) {
+      delete headers["Content-Type"];
+    }
 
     return fetch(url, {
       ...options,
