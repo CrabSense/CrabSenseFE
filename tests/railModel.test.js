@@ -339,3 +339,19 @@ test("corner points round-trip through the controller text", () => {
   assert.deepEqual(decodeCorners(null), {});
   assert.deepEqual(decodeCorners("a,b;1;,2;"), {});
 });
+
+// 2026-12-03 15:00 (+07): xoay và lật hình camera.
+import { flipView, normalizeView, rotateView, viewSwapsSides, viewTransform } from "../src/components/rails/railModel.js";
+test("camera view rotates in 90 degree steps, flips and ignores bad saved values", () => {
+  let view = normalizeView(null);
+  assert.deepEqual(view, { rot: 0, flip: false });
+  for (let i = 0; i < 4; i += 1) view = rotateView(view);
+  assert.equal(view.rot, 0);
+  assert.equal(rotateView({ rot: 270 }).rot, 0);
+  assert.equal(rotateView({ rot: 0 }, -90).rot, 270);
+  assert.equal(flipView({ rot: 90, flip: false }).flip, true);
+  assert.deepEqual(normalizeView({ rot: 45, flip: "yes" }), { rot: 0, flip: false });
+  assert.equal(viewTransform({ rot: 180, flip: true }), "translate(-50%, -50%) rotate(180deg) scaleX(-1)");
+  assert.equal(viewSwapsSides({ rot: 90 }), true);
+  assert.equal(viewSwapsSides({ rot: 180 }), false);
+});

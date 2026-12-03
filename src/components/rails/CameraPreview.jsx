@@ -1,12 +1,16 @@
+// 2026-12-03 15:00 (+07): thêm nút xoay 90 độ và lật ngang hình camera, nhớ theo từng khung trên trình duyệt này.
 // 2026-12-02 15:25 (+07): icon camera thay icon video (khung ray chỉ chụp ảnh).
 // 2026-11-30 23:04 (+07): xem camera của khung đang thấy gì. Hình đi từ mạch qua Kiosk, không được lưu lại.
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { Camera, CameraOff } from "lucide-react";
+import { Camera, CameraOff, FlipHorizontal2, RotateCw } from "lucide-react";
 import railService from "../../services/railService";
-import { formatWhen } from "./railModel";
+import { flipView, formatWhen, normalizeView, rotateView, viewSwapsSides, viewTransform } from "./railModel";
 
 const WAIT_MS = 1000;
+const viewKey = id => "crabsense.rail.camera.view." + id;
+const loadView = id => { try { return normalizeView(JSON.parse(localStorage.getItem(viewKey(id)))); } catch { return normalizeView(null); } };
+const saveView = (id, view) => { try { localStorage.setItem(viewKey(id), JSON.stringify(view)); } catch { /* không lưu được thì bỏ qua */ } };
 
 function hint(rail, frame, live) {
   if (!rail.online) return "Khung đang mất kết nối nên không có hình mới.";
@@ -15,10 +19,20 @@ function hint(rail, frame, live) {
   return frame ? "Đang chờ hình mới..." : "Đang chờ hình từ Kiosk. Quá lâu không có thì kiểm tra Kiosk đã chạy bản mới và cáp camera.";
 }
 
+// Khung vừa với hình sau khi xoay: cao tối đa 420px, rộng tối đa bằng ô chứa.
+function stageStyle(size, view) {
+  const w = size ? (viewSwapsSides(view) ? size.h : size.w) : 4;
+  const h = size ? (viewSwapsSides(view) ? size.w : size.h) : 3;
+  return { aspectRatio: w + " / " + h, width: "min(100%, " + Math.round((420 * w) / h) + "px)" };
+}
+
 function Viewer({ rail }) {
   const [frame, setFrame] = useState(null);
   const [live, setLive] = useState(false);
   const [error, setError] = useState("");
+  const [view, setView] = useState(() => loadView(rail.id));
+  const [size, setSize] = useState(null);
+  const change = next => { setView(next); saveView(rail.id, next); };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -48,7 +62,18 @@ function Viewer({ rail }) {
     <>
       {frame && (
         <figure className={"rail-camera" + (live && rail.online ? "" : " is-old")}>
-          <img src={frame.src} alt="Hình camera của khung đang thấy" />
+          <div className="rail-camera-tools">
+            <button type="button" className="rail-button" onClick={() => change(rotateView(view))}><RotateCw size={14} aria-hidden="true" /> Xoay 90°</button>
+            <button type="button" className="rail-button" aria-pressed={view.flip} onClick={() => change(flipView(view))}><FlipHorizontal2 size={14} aria-hidden="true" /> Lật ngang</button>
+          </div>
+          <div className="rail-camera-stage" style={stageStyle(size, view)}>
+            <img
+              src={frame.src}
+              alt="Hình camera của khung đang thấy"
+              onLoad={event => { const { naturalWidth: w, naturalHeight: h } = event.currentTarget; if (w && h && (size?.w !== w || size?.h !== h)) setSize({ w, h }); }}
+              style={{ transform: viewTransform(view), width: viewSwapsSides(view) ? "100cqh" : "100cqw" }}
+            />
+          </div>
           <figcaption>{live && rail.online ? "Hình lúc " : "Hình cũ, chụp lúc "}{formatWhen(frame.takenAt)}</figcaption>
         </figure>
       )}

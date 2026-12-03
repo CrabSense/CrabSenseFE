@@ -610,3 +610,16 @@ export function encodeCorners(marks) {
   const mm = value => Math.round(Number(value) * 100) / 100;
   return TEACH_POINTS.map(key => (marks[key] ? mm(marks[key].x) + "," + mm(marks[key].z) : "")).join(";");
 }
+
+// 2026-12-03 15:00 (+07): xoay và lật hình camera khi xem (chỉ đổi cách hiển thị trên trình duyệt, không đổi ảnh gốc).
+export const normalizeView = value => {
+  const rot = Number(value?.rot);
+  return { rot: [0, 90, 180, 270].includes(rot) ? rot : 0, flip: value?.flip === true };
+};
+export const rotateView = (view, step = 90) => ({ ...normalizeView(view), rot: (normalizeView(view).rot + step + 360) % 360 });
+export const flipView = view => ({ ...normalizeView(view), flip: !normalizeView(view).flip });
+export const viewTransform = view => {
+  const { rot, flip } = normalizeView(view);
+  return "translate(-50%, -50%) rotate(" + rot + "deg)" + (flip ? " scaleX(-1)" : "");
+};
+export const viewSwapsSides = view => normalizeView(view).rot % 180 === 90;
