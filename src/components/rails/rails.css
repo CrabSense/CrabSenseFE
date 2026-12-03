@@ -158,7 +158,8 @@
 .rail-option:has(input:checked) { background:var(--rail-ok-bg); }
 .rail-option input { accent-color:var(--rail-primary); }
 .rail-legend { display:flex; flex-wrap:wrap; gap:8px; }
-.rail-overlay { position:fixed; inset:0; z-index:150; background:rgba(2,8,5,.62); }
+/* 2026-12-03 15:05 (+07): nền mờ theo xanh đậm của giao diện sáng, bỏ màu đen xanh cũ. */
+.rail-overlay { position:fixed; inset:0; z-index:150; background:rgba(21,59,86,.45); }
 .rail-modal { position:fixed; z-index:151; top:50%; left:50%; transform:translate(-50%,-50%); width:min(560px,calc(100vw - 32px)); max-height:90vh; overflow-y:auto; display:flex; flex-direction:column; gap:14px; padding:20px; border-radius:18px; border:1px solid var(--rail-border); background:var(--rail-surface); color:var(--rail-text); box-shadow:0 20px 60px rgba(0,0,0,.3); }
 .rail-modal-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .rail-modal-head h2 { margin:0; font-size:17px; font-weight:700; }
