@@ -395,6 +395,17 @@ const DEFAULT_STOPS = {
 // 2026-12-01 18:40 (+07): bảng trên đánh số tầng, cột từ 1 còn ô của khung đánh số từ 0; trước đây điền nhầm ô và bỏ sót.
 export const defaultStop = (tier, column) => DEFAULT_STOPS[(tier + 1) + "," + (column + 1)] || null;
 
+// 2026-12-03 16:55 (+07): chia lưới tự động. Bảng DEFAULT_STOPS ở trên chỉ đúng khung 630 × 450; hàm này chia theo kích thước khung thật.
+// Tâm mỗi ô của lưới đều nhau: cột 1 ở X nhỏ (bên trái sơ đồ), tầng 1 ở Z lớn (trên cùng).
+export function gridStop(tier, column, tiers, columns, sizeX, sizeZ) {
+  if (!(tiers > 0 && columns > 0 && sizeX > 0 && sizeZ > 0)) return null;
+  const round = value => Math.round(value * 10) / 10;
+  return {
+    x: round(sizeX * (column + 0.5) / columns),
+    z: round(sizeZ * (1 - (tier + 0.5) / tiers)),
+  };
+}
+
 /** Đủ 4 điểm thì vùng chạy là hình chữ nhật từ gốc tới max X và max Z. */
 export function zoneFromPoints(marks) {
   const points = TEACH_POINTS.map(key => marks[key]).filter(Boolean);

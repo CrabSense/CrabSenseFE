@@ -6,7 +6,7 @@ import {
   daysText, minuteToTime, railErrorMessage, railState, speedMm, speedText, timeToMinute, jobLabel, padMoves, machineJog, viewMm, viewPose, zoneFromCorners, zoneFromPoints, planeExtent, planeDot,
   JOG_STEP_MIN, JOG_STEP_MAX, JOG_UNHOMED_MAX, jogStepCap, motionFailReason,
   jogBlockReason, jogPastFrame, motorMode, crabText, slotList, boxLegs, boxMoveBlockReason, driveToBox, jogWaitMs, aiCameraOptions, idleBoards, railFaultHelp, railStatusNotes,
-  moveBlockReason, checkTarget, railSummary, DEFAULT_ZONE_MARKS, defaultStop, runNowBlockReason, decodeCorners, encodeCorners,
+  moveBlockReason, checkTarget, railSummary, DEFAULT_ZONE_MARKS, defaultStop, gridStop, runNowBlockReason, decodeCorners, encodeCorners,
 } from "../src/components/rails/railModel.js";
 
 test("schedule time and weekdays", () => {
@@ -365,4 +365,13 @@ test("travel size is empty, or both X and Z above the soft margin", () => {
   assert.match(travelBody("630", "").error, /đủ cả X và Z/);
   assert.match(travelBody("10", "450").error, /lớn hơn 20 mm/);
   assert.match(travelBody("abc", "450").error, /lớn hơn 20 mm/);
+});
+
+// 2026-12-03 16:55 (+07): chia lưới tự động theo kích thước khung thật.
+test("gridStop chia đều khung 320 × 457 thành 3 tầng 2 cột, tầng 1 ở Z lớn, cột 1 ở X nhỏ", () => {
+  assert.deepEqual(gridStop(0, 0, 3, 2, 320, 457), { x: 80, z: 380.8 });
+  assert.deepEqual(gridStop(0, 1, 3, 2, 320, 457), { x: 240, z: 380.8 });
+  assert.deepEqual(gridStop(2, 1, 3, 2, 320, 457), { x: 240, z: 76.2 });
+  assert.equal(gridStop(0, 0, 0, 2, 320, 457), null);
+  assert.equal(gridStop(0, 0, 3, 2, 0, 457), null);
 });

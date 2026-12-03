@@ -1,3 +1,4 @@
+// 2026-12-03 16:55 (+07): thêm nút Chia lưới tự động ở tab Điểm hộp (chia đều theo kích thước khung thật, thay cho bảng mặc định 630 × 450).
 // 2026-12-03 15:30 (+07): thêm nút Đến ở bảng Bốn góc và Điểm hộp: đưa camera tới điểm đã ghi (cần đã đặt gốc và khung đang rảnh).
 // 2026-12-01 15:42 (+07): một thẻ Hiệu chuẩn. Dưới cùng bấm chuyển bốn góc / điểm hộp.
 import { useCallback, useState } from "react";
@@ -8,7 +9,7 @@ import useRailData, { useRailAction } from "../../components/rails/useRailData";
 import { ActionMessage, ConfirmModal } from "../../components/rails/RailUi";
 import RailPlane from "../../components/rails/RailPlane";
 // 2026-12-01 19:25 (+07): tên ô lấy theo chỗ hộp nằm thật.
-import { buildGrid, checkStop, crabText, DEFAULT_ZONE_MARKS, decodeCorners, defaultStop, encodeCorners, formatMm, TEACH_POINTS, viewPose, zoneFromPoints } from "../../components/rails/railModel";
+import { buildGrid, checkStop, crabText, DEFAULT_ZONE_MARKS, decodeCorners, defaultStop, encodeCorners, formatMm, gridStop, TEACH_POINTS, viewPose, zoneFromPoints } from "../../components/rails/railModel";
 import MovePanel from "./MovePanel";
 import { tabProps } from "./railProps";
 
@@ -110,6 +111,22 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
     }, "Đã điền điểm mặc định và xếp hộp vào ô.");
   };
 
+  // 2026-12-03 16:55 (+07): ghi điểm cho mọi hộp đã xếp, chia đều trong vùng chạy (4 góc nếu đã có, không thì kích thước khung).
+  const autoGrid = async () => {
+    const sizeX = zone ? zone.x : Number(rail.maxX);
+    const sizeZ = zone ? zone.z : Number(rail.maxZ);
+    const placed = cells.filter(cell => cell.slot);
+    await save.run(async () => {
+      for (const cell of placed) {
+        const stop = gridStop(cell.tier, cell.column, rail.tiers, rail.columns, sizeX, sizeZ);
+        if (!stop) throw new Error("Chưa biết kích thước khung hoặc số tầng, số cột.");
+        const problem = checkStop(stop.x, stop.z, rail.maxX, rail.maxZ);
+        if (problem) throw new Error(problem);
+        await railService.saveStop(rail.id, cell.slot.boxId, stop.x, stop.z);
+      }
+    }, "Đã chia lưới cho " + placed.length + " hộp. Bấm Đến để kiểm tra, rồi chỉnh tay từng hộp nếu lệch.");
+  };
+
   return (
     <div className="rail-teach">
       <div className="rail-teach-move">
@@ -128,6 +145,8 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
             <button type="button" className={"rail-button" + (which === "boxes" ? " rail-button-primary" : "")}
               onClick={() => setWhich("boxes")}>Điểm hộp</button>
             <button type="button" className="rail-button" disabled={save.busy} onClick={fillDefaults}>Điền mặc định</button>
+            <button type="button" className="rail-button rail-button-primary" disabled={save.busy || !cells.some(cell => cell.slot)}
+              title="Chia đều điểm các hộp đã xếp theo kích thước khung" onClick={autoGrid}>Chia lưới tự động</button>
           </div>
           {which === "zone" ? (
             <>
