@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  LABELS, TARGET, base64ToBytes, cleanNote, fileName, frameProblem, isJpeg, needMore, progress,
+  LABELS, TARGET, TARGETS, base64ToBytes, cleanNote, fileName, frameProblem, isJpeg, needMore, progress,
 } from "../src/pages/system/trainingCaptureModel.js";
 
 test("the target is 300 pictures per label", () => assert.equal(TARGET, 300));
@@ -19,8 +19,12 @@ test("file names carry the folder, local time and note", () => {
   assert.equal(fileName("normal", when, "BOX 84"), "binh_thuong_20261203-180509-007_BOX-84.jpg");
   assert.equal(fileName("normal", when, "", 2), "binh_thuong_20261203-180509-007-2.jpg");
   assert.equal(LABELS.molt.folder, "lot");
-  assert.equal(LABELS.molt.title, "Cua lột");
-  assert.equal(LABELS.normal.title, "Không lột");
+  assert.equal(LABELS.molt.title, "Cua đã lột");
+  assert.equal(LABELS.normal.title, "Bình thường");
+  // 2026-12-03 19:35 (+07): nhãn thứ 3
+  assert.equal(LABELS.none.title, "Không thấy cua");
+  assert.equal(fileName("none", when), "khong_cua_20261203-180509-007.jpg");
+  assert.equal(TARGETS.none, 150);
 });
 
 test("progress stops at 100 percent and counts what is left", () => {

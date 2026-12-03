@@ -2,13 +2,16 @@
 // 2026-12-03 19:10 (+07): chuyển sang System Admin; nhãn hiện là "Cua lột" và "Không lột"; ảnh lưu lên Drive qua BE.
 
 export const TARGET = 300;
+// 2026-12-03 19:35 (+07): thêm nhãn "Không thấy cua" (khung rỗng), mục tiêu 150 ảnh.
+export const TARGETS = { normal: 300, molt: 300, none: 150 };
 
 /** Hai nhãn, mỗi nhãn một thư mục con trong thư mục người dùng chọn. */
 export const LABELS = {
-  normal: { id: "normal", folder: "binh_thuong", title: "Không lột", key: "n" },
-  molt: { id: "molt", folder: "lot", title: "Cua lột", key: "m" },
+  normal: { id: "normal", folder: "binh_thuong", title: "Bình thường", key: "n" },
+  molt: { id: "molt", folder: "lot", title: "Cua đã lột", key: "m" },
+  none: { id: "none", folder: "khong_cua", title: "Không thấy cua", key: "k" },
 };
-export const LABEL_LIST = [LABELS.normal, LABELS.molt];
+export const LABEL_LIST = [LABELS.molt, LABELS.normal, LABELS.none];
 
 /** Ghi chú đi vào tên file: chỉ chữ, số, gạch; tối đa 24 ký tự. Rỗng thì bỏ. */
 export function cleanNote(text) {

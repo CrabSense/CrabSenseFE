@@ -1,5 +1,5 @@
 // 2026-12-03 19:15 (+07): Quản trị hệ thống chụp ảnh huấn luyện AI nhận diện cua lột: mở camera khung ray,
-// bấm "Cua lột" hoặc "Không lột" để lưu hình đang thấy lên Drive (thư mục 11_DuLieuHuanLuyen), xem danh sách,
+// 2026-12-03 19:35 (+07): 3 nhãn: "Cua đã lột", "Bình thường", "Không thấy cua"; bấm để lưu hình đang thấy lên Drive (thư mục 11_DuLieuHuanLuyen), xem danh sách,
 // đổi nhãn, xóa, và nút test model khi đã nối dịch vụ AI.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
@@ -11,7 +11,7 @@ import { formatWhen } from "../../components/rails/railModel";
 import railService from "../../services/railService";
 import trainingImageService from "../../services/trainingImageService";
 import {
-  LABEL_LIST, LABELS, base64ToBytes, cleanNote, frameProblem, isJpeg, needMore, progress,
+  LABEL_LIST, LABELS, TARGETS, base64ToBytes, cleanNote, frameProblem, isJpeg, needMore, progress,
 } from "./trainingCaptureModel";
 import "./training-capture.css";
 
@@ -69,7 +69,7 @@ function Thumb({ image, onOpen }) {
 Thumb.propTypes = { image: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired };
 
 function CountButton({ label, count, highlight, busy, disabled, onSave }) {
-  const info = progress(count);
+  const info = progress(count, TARGETS[label.id]); // 2026-12-03 19:35: mỗi nhãn một mục tiêu riêng
   return (
     <button type="button" className={"tc-save tc-save-" + label.id + (highlight ? " is-next" : "")} onClick={() => onSave(label.id)}
       disabled={busy || disabled} aria-label={"Lưu hình hiện tại là " + label.title}>
@@ -103,6 +103,7 @@ export default function TrainingCapture() {
   const [list, setList] = useState({ items: [], loading: true, error: "" });
   const [viewing, setViewing] = useState("");
   const [confirm, setConfirm] = useState(null);
+  const [relabelTo, setRelabelTo] = useState("");
   const [acting, setActing] = useState({ busy: false, error: "" });
 
   const refresh = useCallback(() => { setVersion(value => value + 1); summary.reload(); }, [summary]);
@@ -114,7 +115,7 @@ export default function TrainingCapture() {
     return () => controller.abort();
   }, [filter, take, version]);
 
-  const counts = useMemo(() => ({ normal: summary.data?.normal ?? 0, molt: summary.data?.molt ?? 0 }), [summary.data]);
+  const counts = useMemo(() => ({ normal: summary.data?.normal ?? 0, molt: summary.data?.molt ?? 0, none: summary.data?.none ?? 0 }), [summary.data]);
   const next = needMore(counts);
   const currentRail = (rails.data || []).find(item => item.id === railId) || rails.data?.[0];
 
@@ -140,7 +141,7 @@ export default function TrainingCapture() {
     }
   }, [frame, note, refresh]);
 
-  // Phím tắt: M = cua lột, N = không lột (không áp dụng khi đang gõ hoặc đang mở hộp thoại).
+  // Phím tắt: M = cua đã lột, N = bình thường, K = không thấy cua (không áp dụng khi đang gõ hoặc đang mở hộp thoại).
   useEffect(() => {
     const onKey = event => {
       if (event.ctrlKey || event.metaKey || event.altKey || viewing || confirm) return;
@@ -199,7 +200,7 @@ export default function TrainingCapture() {
           <Panel title="Gán nhãn và lưu">
             <div className="tc-stack">
               <div className="tc-saves">
-                {[LABELS.molt, LABELS.normal].map(item => (
+                {LABEL_LIST.map(item => (
                   <CountButton key={item.id} label={item} count={counts[item.id]} highlight={next === item.id}
                     busy={busy} disabled={!fresh} onSave={save} />
                 ))}
@@ -218,11 +219,11 @@ export default function TrainingCapture() {
           </Panel>
         </div>
 
-        <Panel title={"Ảnh đã lưu (" + (counts.molt + counts.normal) + ")"}>
+        <Panel title={"Ảnh đã lưu (" + (counts.molt + counts.normal + counts.none) + ")"}>
           <div className="tc-stack">
             <div className="tc-toolbar">
               <nav className="rail-tabs" aria-label="Lọc theo nhãn">
-                {[["", "Tất cả"], ["molt", "Cua lột"], ["normal", "Không lột"]].map(([id, text]) => (
+                {[["", "Tất cả"], ...LABEL_LIST.map(item => [item.id, item.title])].map(([id, text]) => (
                   <button key={id || "all"} type="button" aria-current={filter === id ? "page" : undefined}
                     onClick={() => { setFilter(id); setTake(PAGE); setList(old => ({ ...old, loading: true })); }}>{text}</button>
                 ))}
@@ -236,7 +237,7 @@ export default function TrainingCapture() {
                 <li key={image.id} className="tc-card">
                   <Thumb image={image} onOpen={setViewing} />
                   <div className="tc-card-info">
-                    <Pill tone={image.label === "molt" ? "warn" : "ok"}>{LABELS[image.label].title}</Pill>
+                    <Pill tone={image.label === "molt" ? "warn" : image.label === "none" ? "neutral" : "ok"}>{LABELS[image.label].title}</Pill>
                     <small>{formatWhen(image.createdAt)}{image.note ? " · " + image.note : ""}</small>
                   </div>
                   <div className="rail-actions">
@@ -278,11 +279,19 @@ export default function TrainingCapture() {
         </ConfirmModal>
       )}
       {confirm?.kind === "relabel" && (() => {
-        const other = confirm.image.label === "molt" ? "normal" : "molt";
+        // 2026-12-03 19:35 (+07): có 3 nhãn nên cho chọn nhãn đích (mặc định nhãn đầu tiên khác nhãn hiện tại).
+        const options = LABEL_LIST.filter(item => item.id !== confirm.image.label);
+        const other = options.some(item => item.id === relabelTo) ? relabelTo : options[0].id;
         return (
           <ConfirmModal title="Đổi nhãn ảnh?" theme="light" confirmLabel={"Đổi sang " + LABELS[other].title} busy={acting.busy} error={acting.error}
             onClose={() => setConfirm(null)} onConfirm={() => act(() => trainingImageService.relabel(confirm.image.id, other), "Đã đổi nhãn sang " + LABELS[other].title + ".")}>
-            Chuyển ảnh từ &ldquo;{LABELS[confirm.image.label].title}&rdquo; sang &ldquo;{LABELS[other].title}&rdquo;. Ảnh được chuyển sang thư mục tương ứng trên Drive.
+            Chuyển ảnh từ &ldquo;{LABELS[confirm.image.label].title}&rdquo; sang nhãn khác. Ảnh được chuyển sang thư mục tương ứng trên Drive.
+            <nav className="rail-tabs" aria-label="Nhãn mới">
+              {options.map(item => (
+                <button key={item.id} type="button" aria-current={other === item.id ? "page" : undefined}
+                  onClick={() => setRelabelTo(item.id)}>{item.title}</button>
+              ))}
+            </nav>
           </ConfirmModal>
         );
       })()}
