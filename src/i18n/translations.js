@@ -178,6 +178,7 @@ export const translations = {
       moltingRate: "Molting Rate",
       harvestRate: "Harvest Rate",
       aliveCrabs: "alive crabs",
+      survivalCrabs: "survived or harvested crabs",
       harvestedCrabs: "harvested crabs",
       moltedCrabs: "molted crabs",
       operationalEfficiencyDescription: "Operational efficiency",
@@ -201,24 +202,27 @@ export const translations = {
       noMoltingData: "No molting data available",
       noMoltingBreakdown:
         "No molting breakdown was returned for the selected farming area.",
-      moltingRateDescription: "Based on the reported molting data.",
+      moltingRateDescription:
+        "Successful molt events in the cohort divided by the cohort size.",
       totalCrabs: "Total Crabs",
       molting: "Molting",
       molted: "Molted",
+      moltingAmongHarvestedRate: "Molted before harvest",
 
       // Efficiency Panel
       operationsCategory: "OPERATIONS",
       operationalEfficiency: "Operational Efficiency",
-      efficiencyDescription: "Performance within the selected date range.",
+      efficiencyDescription:
+        "Survival, molting, harvest and mortality rates use the same cohort and event formulas as Dashboard KPI.",
       aliveRate: "Alive Rate",
       mortalityRate: "Mortality Rate",
 
       // Survival Panel
-      survivalCategory: "SURVIVAL",
-      populationOutcome: "Population Outcome",
+      survivalCategory: "POPULATION",
+      populationOutcome: "Population Counts",
       populationDescription:
-        "Survival, mortality and harvest outcomes for the selected cohort.",
-      survival: "Survival",
+        "Counts for the selected cohort. Rates are shown in the KPI and operational efficiency sections.",
+      survival: "Alive or harvested",
       mortality: "Mortality",
       harvested: "Harvested",
       total: "Total",
@@ -232,7 +236,7 @@ export const translations = {
       retry: "Try again",
       retrying: "Retrying...",
       dateRangeNote:
-        "Date range applies to Survival and Operational Efficiency reports.",
+        "Date range filters Harvest, Survival, Molting and Operational Efficiency reports. Inventory is a current snapshot.",
       reportsAria: "Analytics reports",
     },
 
@@ -978,6 +982,7 @@ export const translations = {
       moltingRate: "Tỷ lệ lột xác",
       harvestRate: "Tỷ lệ thu hoạch",
       aliveCrabs: "con cua còn sống",
+      survivalCrabs: "con cua còn sống hoặc đã thu hoạch",
       harvestedCrabs: "con cua đã thu hoạch",
       moltedCrabs: "con cua đã lột xác",
       operationalEfficiencyDescription: "Hiệu quả vận hành",
@@ -1000,24 +1005,27 @@ export const translations = {
       overallMoltingDescription: "Tình hình lột xác trên toàn trang trại",
       noMoltingData: "Chưa có dữ liệu lột xác",
       noMoltingBreakdown: "Không có dữ liệu lột xác cho khu vực nuôi đã chọn.",
-      moltingRateDescription: "Dựa trên dữ liệu lột xác đã ghi nhận.",
+      moltingRateDescription:
+        "Số cua lột thành công trong cohort chia cho tổng số cua của cohort.",
       totalCrabs: "Tổng số cua",
       molting: "Đang lột xác",
       molted: "Đã lột xác",
+      moltingAmongHarvestedRate: "Đã lột trước khi thu hoạch",
 
       // Efficiency Panel
       operationsCategory: "VẬN HÀNH",
       operationalEfficiency: "Hiệu quả vận hành",
-      efficiencyDescription: "Hiệu suất trong khoảng thời gian đã chọn.",
+      efficiencyDescription:
+        "Tỷ lệ sống, lột xác, thu hoạch và tử vong dùng cùng cohort và công thức sự kiện như KPI Dashboard.",
       aliveRate: "Tỷ lệ còn sống",
       mortalityRate: "Tỷ lệ tử vong",
 
       // Survival Panel
-      survivalCategory: "TỶ LỆ SỐNG",
-      populationOutcome: "Tình trạng quần thể cua",
+      survivalCategory: "QUẦN THỂ",
+      populationOutcome: "Số lượng cua theo trạng thái",
       populationDescription:
-        "Kết quả sống, tử vong và thu hoạch của nhóm cua được chọn.",
-      survival: "Còn sống",
+        "Số lượng của nhóm cua được chọn. Các tỷ lệ đã hiển thị trong KPI và phần hiệu quả vận hành.",
+      survival: "Còn sống hoặc đã thu hoạch",
       mortality: "Tử vong",
       harvested: "Đã thu hoạch",
       total: "Tổng số",
@@ -1031,7 +1039,7 @@ export const translations = {
       retrying: "Đang thử lại...",
 
       dateRangeNote:
-        "Khoảng thời gian được áp dụng cho báo cáo Tỷ lệ sống và Hiệu quả vận hành.",
+        "Khoảng thời gian lọc báo cáo Thu hoạch, Tỷ lệ sống, Lột xác và Hiệu quả vận hành. Tồn kho là ảnh chụp hiện tại.",
       reportsAria: "Các báo cáo phân tích",
     },
 

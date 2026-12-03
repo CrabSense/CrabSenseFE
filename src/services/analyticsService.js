@@ -34,11 +34,23 @@ function formatDateForApi(value) {
   throw new Error(`Invalid analytics date format: ${dateString}`);
 }
 
-const buildDateParams = ({ fromDate, toDate, areaId } = {}) => {
+const buildDateParams = ({
+  fromDate,
+  toDate,
+  areaId,
+  farmingAreaId,
+  crabLotId,
+} = {}) => {
   const params = new URLSearchParams();
 
   if (areaId) {
     params.set("areaId", areaId);
+  }
+  if (farmingAreaId) {
+    params.set("farmingAreaId", farmingAreaId);
+  }
+  if (crabLotId) {
+    params.set("crabLotId", crabLotId);
   }
 
   if (fromDate) {
@@ -53,8 +65,22 @@ const buildDateParams = ({ fromDate, toDate, areaId } = {}) => {
 };
 
 const analyticsService = {
-  getHarvestReport: async () => {
-    const response = await fetchAPI("/reports/harvest");
+  getHarvestReport: async ({
+    farmingAreaId = null,
+    fromDate = null,
+    toDate = null,
+    crabLotId = null,
+  } = {}) => {
+    const params = buildDateParams({
+      farmingAreaId,
+      fromDate,
+      toDate,
+      crabLotId,
+    });
+    const query = params.toString();
+    const response = await fetchAPI(
+      `/reports/harvest${query ? `?${query}` : ""}`,
+    );
 
     /*
      * Harvest endpoint khác các report còn lại:
@@ -64,8 +90,12 @@ const analyticsService = {
     return response;
   },
 
-  getInventoryReport: async () => {
-    const response = await fetchAPI("/reports/inventory");
+  getInventoryReport: async ({ farmingAreaId = null, crabLotId = null } = {}) => {
+    const params = buildDateParams({ farmingAreaId, crabLotId });
+    const query = params.toString();
+    const response = await fetchAPI(
+      `/reports/inventory${query ? `?${query}` : ""}`,
+    );
 
     return unwrapWrappedReport(response, "Unable to load inventory report.");
   },
@@ -74,11 +104,13 @@ const analyticsService = {
     areaId = null,
     fromDate = null,
     toDate = null,
+    crabLotId = null,
   } = {}) => {
     const params = buildDateParams({
       areaId,
       fromDate,
       toDate,
+      crabLotId,
     });
 
     const response = await fetchAPI(
@@ -88,19 +120,34 @@ const analyticsService = {
     return unwrapWrappedReport(response, "Unable to load survival report.");
   },
 
-  getMoltingReport: async () => {
-    const response = await fetchAPI("/reports/molting");
+  getMoltingReport: async ({
+    areaId = null,
+    fromDate = null,
+    toDate = null,
+    crabLotId = null,
+  } = {}) => {
+    const params = buildDateParams({ areaId, fromDate, toDate, crabLotId });
+    const query = params.toString();
+    const response = await fetchAPI(
+      `/reports/molting${query ? `?${query}` : ""}`,
+    );
 
     return unwrapWrappedReport(response, "Unable to load molting report.");
   },
 
-  getOperationalEfficiency: async ({ fromDate = null, toDate = null, farmingAreaId = null } = {}) => {
+  getOperationalEfficiency: async ({
+    fromDate = null,
+    toDate = null,
+    farmingAreaId = null,
+    crabLotId = null,
+  } = {}) => {
     const params = buildDateParams({
       fromDate,
       toDate,
+      farmingAreaId,
+      crabLotId,
     });
 
-    if (farmingAreaId) params.set("farmingAreaId", farmingAreaId);
     const response = await fetchAPI(
       `/reports/operational-efficiency?${params.toString()}`,
     );
