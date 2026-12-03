@@ -1,9 +1,10 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import {useEffect,useId,useRef,useState} from "react";
 import waterBench from "../../services/waterBenchService";
 import {requireId} from "./operationModel";
 import {verifyReview} from "../../services/waterBenchModel";
-const field="w-full rounded-lg border border-[#38513B] bg-[#050806] px-3 py-2 text-sm";
-const btn="rounded-lg border border-[#38513B] px-3 py-2 text-sm disabled:opacity-40";
+const field="w-full rounded-lg border border-[#c9dfd9] bg-[#edf6f5] px-3 py-2 text-sm";
+const btn="rounded-lg border border-[#c9dfd9] px-3 py-2 text-sm disabled:opacity-40";
 const items=v=>Array.isArray(v)?v:[];
 function Input({label,value,onChange,type="text",...rest}){return <label className="block text-sm">{label}<input className={field} type={type} value={value} onChange={e=>onChange(e.target.value)} {...rest}/></label>;}
 function useQuery(fn,deps){
@@ -40,7 +41,7 @@ function RoiEditor({mediaId,roi,onRoi,onSize,language}){
  const rect=(a,b)=>({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x),height:Math.abs(a.y-b.y)});
  return <div className="space-y-2">
  {error&&<p role="alert">{error}</p>}
- <div className="flex flex-wrap gap-2">{["sample","reference","anchor"].map(k=><button key={k} type="button" aria-pressed={kind===k} className={btn+(kind===k?" bg-[#77FF00]/20":"")} onClick={()=>setKind(k)}>{k}</button>)}</div>
+ <div className="flex flex-wrap gap-2">{["sample","reference","anchor"].map(k=><button key={k} type="button" aria-pressed={kind===k} className={btn+(kind===k?" bg-[#147e75]/20":"")} onClick={()=>setKind(k)}>{k}</button>)}</div>
  <p className="text-xs">{language==="en"?"Drag on the image, or edit exact pixel coordinates.":"Kéo vùng trên ảnh hoặc chỉnh tọa độ pixel."}</p>
  {url&&<div className="relative inline-block max-w-full">
  <img src={url} alt="Calibration reference image" className="block max-w-full" onError={()=>{setError("Cannot decode calibration image");setSize(null);onSize(null);}} onLoad={e=>{const v={width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight};setSize(v);onSize(v);}}/>
@@ -48,7 +49,7 @@ function RoiEditor({mediaId,roi,onRoi,onSize,language}){
  onPointerDown={e=>{start.current=point(e);e.currentTarget.setPointerCapture(e.pointerId);}}
  onPointerMove={e=>{if(start.current)onRoi(kind,rect(start.current,point(e)));}}
  onPointerUp={e=>{if(start.current)onRoi(kind,rect(start.current,point(e)));start.current=null;}} onPointerCancel={()=>{start.current=null;}}>
- {Object.entries(roi).map(([k,r])=><rect key={k} data-testid={"roi-"+k} {...r} fill="none" stroke={k==="sample"?"#77ff00":k==="reference"?"#00cfff":"#ffbf47"} strokeWidth="2" vectorEffect="non-scaling-stroke"/>)}
+ {Object.entries(roi).map(([k,r])=><rect key={k} data-testid={"roi-"+k} {...r} fill="none" stroke={k==="sample"?"#147e75":k==="reference"?"#00cfff":"#ad7100"} strokeWidth="2" vectorEffect="non-scaling-stroke"/>)}
  </svg>}
  </div>}
  {["sample","reference","anchor"].map(k=><div key={k} className="grid grid-cols-2 sm:grid-cols-4 gap-2"><p className="col-span-full text-sm">{k}</p>{["x","y","width","height"].map(f=><Input key={f} label={k+" "+f} type="number" min={0} value={roi[k]?.[f]??""} onChange={v=>onRoi(k,{...roi[k],[f]:v===""?"":Number(v)})}/>)}</div>)}
@@ -95,7 +96,7 @@ export function CalibrationWizard({areaId,language,submit}){
  <Input label="Reagent lot" value={lot} onChange={setLot}/><Input label="Kit revision" value={revision} onChange={setRevision}/><Input label="Valid until" type="datetime-local" value={expiry} onChange={setExpiry}/></div>
  {camera&&<><MediaPicker key={camera+"preview"} areaId={areaId} camera={camera} value={preview} label="ROI image" testId="roi-image-picker" onChange={v=>{setPreview(v);setSize(null);setRoi({sample:{},reference:{},anchor:{}});}}/>
  <RoiEditor mediaId={preview} roi={roi} onRoi={(k,r)=>setRoi(x=>({...x,[k]:r}))} onSize={setSize} language={language}/>
- {standards.map((s,i)=><div key={i} className="border border-[#38513B] p-2">{sample(s,v=>setStandards(x=>x.map((y,j)=>i===j?v:y)),"Standard "+(i+1))}</div>)}
+ {standards.map((s,i)=><div key={i} className="border border-[#c9dfd9] p-2">{sample(s,v=>setStandards(x=>x.map((y,j)=>i===j?v:y)),"Standard "+(i+1))}</div>)}
  <button type="button" className={btn} disabled={standards.length>=12} onClick={()=>setStandards(x=>[...x,standard()])}>+ Standard</button>
  <button type="button" className={btn} disabled={standards.length<=3} onClick={()=>setStandards(x=>x.slice(0,-1))}>− Standard</button>
  {sample(validation,setValidation,"Independent holdout")}
@@ -134,7 +135,7 @@ export function ReviewPanel({areaId,batch,analyte,assessmentId,unit,language}){
  },p=>waterBench.submitReview(areaId,batch,analyte,p));
  const publish=()=>run("publish",()=>{if(!publishReason.trim())throw new Error("Publication reason required");return {requestId:crypto.randomUUID(),reason:publishReason.trim()};},p=>waterBench.publish(areaId,batch,analyte,p));
  const status=q.value?.status;
- return <section data-testid={"review-panel-"+analyte} className="space-y-2 border border-[#38513B] rounded p-3">
+ return <section data-testid={"review-panel-"+analyte} className="space-y-2 border border-[#c9dfd9] rounded p-3">
  <h4 className="font-semibold">{analyte} · {t("Duyệt và công bố hồ sơ","Review and publish record")}</h4>
  {q.loading&&<p role="status">Loading…</p>}{q.error&&<p role="alert">{q.error}</p>}{error&&<p role="alert">{error}</p>}
  <fieldset disabled={busy||q.loading||!!q.error} className="space-y-2">
@@ -143,6 +144,6 @@ export function ReviewPanel({areaId,batch,analyte,assessmentId,unit,language}){
  <button className={btn} type="button" onClick={review}>{t("Lưu quyết định","Record review")}</button></>}
  {q.value?.review&&<p>{q.value.review.decision} · {q.value.review.referenceValue??"—"} {q.value.review.referenceUnit??""}</p>}
  {status==="approved"&&<><Input label="Publication reason" value={publishReason} onChange={setPublishReason}/><button className={btn} type="button" onClick={()=>{if(window.confirm(t("Công bố hồ sơ đối chứng, không ghi dữ liệu sensor?","Publish reviewed reference record, not sensor data?")))publish();}}>{t("Công bố hồ sơ","Publish record")}</button></>}
- {status==="published"&&<p className="text-[#77FF00]">{t("Đã công bố hồ sơ WaterBench","Published WaterBench record")}: {q.value.publication.value} {q.value.publication.unit}</p>}
+ {status==="published"&&<p className="text-[#147e75]">{t("Đã công bố hồ sơ WaterBench","Published WaterBench record")}: {q.value.publication.value} {q.value.publication.unit}</p>}
  </fieldset><p className="text-xs text-amber-300">{t("Không tự xác thực hóa học hoặc ghi vào dữ liệu cảm biến.","Not automatic chemical validation or sensor publication.")}</p></section>;
 }

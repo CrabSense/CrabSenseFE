@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect,useMemo,useState } from "react";
 import { FlaskConical,RefreshCw } from "lucide-react";
 import useSelectedArea from "../hooks/useSelectedArea";
@@ -6,8 +7,8 @@ import waterBench from "../services/waterBenchService";
 import { batchKey,channels,verifySnapshot,verifyEstimates } from "../services/waterBenchModel";
 import { StationOperations, BatchOperations } from "./waterBench/Operations";
 
-const panel="rounded-xl border border-[#24382A] bg-[#0D1510] p-5";
-const field="rounded-lg border border-[#38513B] bg-[#050806] px-3 py-2 text-sm text-[#F4F7F4]";
+const panel="rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5";
+const field="rounded-lg border border-[#c9dfd9] bg-[#edf6f5] px-3 py-2 text-sm text-[#153b56]";
 const display=(v)=>v===null||v===undefined?"—":String(v);
 const states={
   not_attempted:["Chưa phân tích","Not attempted"],inference_running:["Đang phân tích","Inference running"],
@@ -67,7 +68,7 @@ function ScopeWorkspace({areaId,language}) {
   return <div className="space-y-5">
     <div className="flex flex-wrap justify-between gap-3">
       <div><h2 className="text-lg font-semibold">{tr("Trạm và phiên phân tích","Station and batches")}</h2>
-        <p className="text-sm text-[#98AA9A]">{tr("Tra cứu 50 phiên gần nhất trong khu đã chọn.","Latest 50 batches in the selected area.")}</p></div>
+        <p className="text-sm text-[#526f79]">{tr("Tra cứu 50 phiên gần nhất trong khu đã chọn.","Latest 50 batches in the selected area.")}</p></div>
       <button className={field+" flex items-center gap-2"} onClick={()=>{setStationRevision(n=>n+1);setBatchRevision(n=>n+1);}} disabled={overview.refreshing||detail.loading}><RefreshCw size={16}/>{tr("Tải lại","Refresh")}</button>
     </div>
     {overview.loading&&<p role="status">{tr("Đang tải…","Loading…")}</p>}
@@ -123,9 +124,9 @@ export default function WaterBenchWorkspace() {
   const {language}=useTranslation();
   const en=language==="en";
   const area=areas.find(x=>x.id===selectedAreaId);
-  return <div className="space-y-5 text-[#E3ECE4]">
-    <header className="flex items-center gap-3"><FlaskConical className="text-[#77FF00]"/><h1 className="text-2xl font-semibold">{en?"Water analysis":"Phân tích nước"}</h1></header>
-    <p className="text-sm text-[#98AA9A]">{en?"Manage station, schedule and AI assessments. No dosing or publication commands.":"Quản lý trạm, lịch và đánh giá AI; không phát lệnh hóa chất hoặc công bố kết quả."}</p>
+  return <div className="space-y-5 text-[#244b60]">
+    <header className="flex items-center gap-3"><FlaskConical className="text-[#147e75]"/><h1 className="text-2xl font-semibold">{en?"Water analysis":"Phân tích nước"}</h1></header>
+    <p className="text-sm text-[#526f79]">{en?"Manage station, schedule and AI assessments. No dosing or publication commands.":"Quản lý trạm, lịch và đánh giá AI; không phát lệnh hóa chất hoặc công bố kết quả."}</p>
     <label className="block" htmlFor="bench-area">{en?"Farm area":"Khu nuôi"}</label>
     <select id="bench-area" className={field+" w-full max-w-md"} value={area?.id??""} onChange={e=>setSelectedAreaId(e.target.value||null)} disabled={areasLoading}>
       <option value="">{en?"Select area":"Chọn khu nuôi"}</option>

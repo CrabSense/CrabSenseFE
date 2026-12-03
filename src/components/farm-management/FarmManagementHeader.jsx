@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Boxes, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -36,8 +37,8 @@ function FarmManagementHeader({ refreshing = false, onRefresh }) {
       className={[
         "relative mb-6 flex min-w-0 flex-col",
         "gap-6 overflow-hidden rounded-2xl",
-        "border border-[#77FF00]/10",
-        "bg-[#0D1510] p-6",
+        "border border-[#147e75]/10",
+        "bg-[#ffffff] p-6",
         "xl:flex-row xl:items-center",
         "xl:justify-between",
       ].join(" ")}
@@ -47,7 +48,7 @@ function FarmManagementHeader({ refreshing = false, onRefresh }) {
          ============================ */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#77FF00]/[0.035] blur-3xl"
+        className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#147e75]/[0.035] blur-3xl"
       />
 
       {/* ============================
@@ -59,11 +60,11 @@ function FarmManagementHeader({ refreshing = false, onRefresh }) {
           variant="outline"
           className={[
             "mb-4 w-fit gap-1.5",
-            "border-[#77FF00]/20",
-            "bg-[#77FF00]/[0.06]",
+            "border-[#147e75]/20",
+            "bg-[#147e75]/[0.06]",
             "px-2.5 py-1",
             "text-[10px] font-bold",
-            "tracking-[0.12em] text-[#77FF00]",
+            "tracking-[0.12em] text-[#147e75]",
           ].join(" ")}
         >
           <Boxes size={12} aria-hidden="true" />
@@ -72,16 +73,16 @@ function FarmManagementHeader({ refreshing = false, onRefresh }) {
         </Badge>
 
         {/* PAGE TITLE */}
-        <h1 className="text-2xl font-semibold tracking-tight text-[#F4F7F4] sm:text-[28px]">
+        <h1 className="text-2xl font-semibold tracking-tight text-[#153b56] sm:text-[28px]">
           {t("farm.managementTitle")}
         </h1>
 
         {/* DESCRIPTION */}
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#8C9A90]">
+        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#526f79]">
           {selectedArea ? (
             <>
               {t("farm.managementDescriptionPrefix")}{" "}
-              <strong className="font-semibold text-[#DCE7DE]">
+              <strong className="font-semibold text-[#244b60]">
                 {areaName}
               </strong>
               .
@@ -102,9 +103,9 @@ function FarmManagementHeader({ refreshing = false, onRefresh }) {
           disabled={refreshing || typeof onRefresh !== "function"}
           className={[
             "h-10 gap-2 rounded-lg px-5",
-            "bg-[#77FF00] font-semibold",
-            "text-[#050806]",
-            "hover:bg-[#63E600]",
+            "bg-[#147e75] font-semibold",
+            "text-white",
+            "hover:bg-[#106a62]",
             "disabled:opacity-60",
           ].join(" ")}
         >

@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,12 +9,12 @@ import useTranslation from "@/hooks/useTranslation";
 // SHARED INPUT STYLES
 // ============================
 const inputStyles = [
-  "border-[#24382A]",
-  "bg-[#0D1510]",
-  "text-[#DCE4DE]",
-  "placeholder:text-[#647466]",
-  "focus-visible:border-[#77FF00]/40",
-  "focus-visible:ring-[#77FF00]/15",
+  "border-[#dcebe8]",
+  "bg-[#ffffff]",
+  "text-[#244b60]",
+  "placeholder:text-[#64818b]",
+  "focus-visible:border-[#147e75]/40",
+  "focus-visible:ring-[#147e75]/15",
 ].join(" ");
 
 function AreaForm({ form, onChange, disabled = false }) {
@@ -33,9 +34,9 @@ function AreaForm({ form, onChange, disabled = false }) {
           AREA NAME
          ============================ */}
       <div className="space-y-2">
-        <Label htmlFor="area-name" className="text-xs text-[#ACB9AE]">
+        <Label htmlFor="area-name" className="text-xs text-[#416573]">
           {t("farmAreas.areaName")}
-          <span className="ml-1 text-[#77FF00]" aria-hidden="true">
+          <span className="ml-1 text-[#147e75]" aria-hidden="true">
             *
           </span>
         </Label>
@@ -60,7 +61,7 @@ function AreaForm({ form, onChange, disabled = false }) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* LOCATION */}
         <div className="space-y-2">
-          <Label htmlFor="area-location" className="text-xs text-[#ACB9AE]">
+          <Label htmlFor="area-location" className="text-xs text-[#416573]">
             {t("farm.location")}
           </Label>
 
@@ -78,7 +79,7 @@ function AreaForm({ form, onChange, disabled = false }) {
 
         {/* REGION */}
         <div className="space-y-2">
-          <Label htmlFor="area-region" className="text-xs text-[#ACB9AE]">
+          <Label htmlFor="area-region" className="text-xs text-[#416573]">
             {t("farm.region")}
           </Label>
 
@@ -99,7 +100,7 @@ function AreaForm({ form, onChange, disabled = false }) {
           ADDRESS
          ============================ */}
       <div className="space-y-2">
-        <Label htmlFor="area-address" className="text-xs text-[#ACB9AE]">
+        <Label htmlFor="area-address" className="text-xs text-[#416573]">
           {t("farm.address")}
         </Label>
 
@@ -121,10 +122,10 @@ function AreaForm({ form, onChange, disabled = false }) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* AREA SIZE */}
         <div className="space-y-2">
-          <Label htmlFor="area-size" className="text-xs text-[#ACB9AE]">
+          <Label htmlFor="area-size" className="text-xs text-[#416573]">
             {t("farm.areaSize")}
 
-            <span className="ml-1 text-[#738477]">(m²)</span>
+            <span className="ml-1 text-[#64818b]">(m²)</span>
           </Label>
 
           <Input
@@ -143,7 +144,7 @@ function AreaForm({ form, onChange, disabled = false }) {
 
         {/* ESTABLISHED DATE */}
         <div className="space-y-2">
-          <Label htmlFor="area-established" className="text-xs text-[#ACB9AE]">
+          <Label htmlFor="area-established" className="text-xs text-[#416573]">
             {t("farm.established")}
           </Label>
 
@@ -163,7 +164,7 @@ function AreaForm({ form, onChange, disabled = false }) {
           DESCRIPTION
          ============================ */}
       <div className="space-y-2">
-        <Label htmlFor="area-description" className="text-xs text-[#ACB9AE]">
+        <Label htmlFor="area-description" className="text-xs text-[#416573]">
           {t("farm.descriptionLabel")}
         </Label>
 

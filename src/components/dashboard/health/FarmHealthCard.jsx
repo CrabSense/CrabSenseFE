@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 
 import {
   Card,
@@ -16,19 +17,19 @@ import useAnimatedHealthValue from "@/hooks/useAnimatedHealthValue";
 
 const toneStyles = {
   good: {
-    text: "text-[#77FF00]",
-    badge: "border-[#77FF00]/20 bg-[#77FF00]/10 text-[#77FF00]",
-    indicator: "[&>div]:bg-[#77FF00]",
+    text: "text-[#147e75]",
+    badge: "border-[#147e75]/20 bg-[#147e75]/10 text-[#147e75]",
+    indicator: "[&>div]:bg-[#147e75]",
   },
   warning: {
-    text: "text-[#FBBF24]",
-    badge: "border-amber-500/20 bg-amber-500/10 text-[#FBBF24]",
-    indicator: "[&>div]:bg-[#FBBF24]",
+    text: "text-[#b7791f]",
+    badge: "border-amber-500/20 bg-amber-500/10 text-[#b7791f]",
+    indicator: "[&>div]:bg-[#b7791f]",
   },
   danger: {
-    text: "text-[#FF7777]",
-    badge: "border-red-500/20 bg-red-500/10 text-[#FF7777]",
-    indicator: "[&>div]:bg-[#FF7777]",
+    text: "text-[#b93838]",
+    badge: "border-red-500/20 bg-red-500/10 text-[#b93838]",
+    indicator: "[&>div]:bg-[#b93838]",
   },
 };
 
@@ -108,19 +109,19 @@ function FarmHealthCard({ metrics }) {
       className={[
         "h-full min-w-0 gap-6",
         "rounded-2xl border",
-        "border-[#24382A]",
-        "bg-[#0D1510]",
+        "border-[#dcebe8]",
+        "bg-[#ffffff]",
         "shadow-none",
       ].join(" ")}
     >
       <CardHeader className="gap-3 px-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-1.5">
-            <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#77FF00]">
+            <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#147e75]">
               {t("dashboard.farmHealthCategory")}
             </p>
 
-            <CardTitle className="text-lg font-semibold tracking-tight text-[#F4F7F4]">
+            <CardTitle className="text-lg font-semibold tracking-tight text-[#153b56]">
               {t("dashboard.overallHealth")}
             </CardTitle>
           </div>
@@ -167,7 +168,7 @@ function FarmHealthCard({ metrics }) {
             </span>
           </strong>
 
-          <span className="text-base text-[#8C9A90]">
+          <span className="text-base text-[#526f79]">
             / 100
           </span>
         </div>
@@ -178,14 +179,14 @@ function FarmHealthCard({ metrics }) {
           aria-label={t("dashboard.overallHealthScore")}
           className={[
             "h-2.5 w-full rounded-full",
-            "bg-[#1B2A1F]",
+            "bg-[#edf6f3]",
             "[&>div]:transition-none",
             styles.indicator,
           ].join(" ")}
         />
 
         {metrics.explanation && (
-          <p className="text-sm leading-relaxed text-[#8C9A90]">
+          <p className="text-sm leading-relaxed text-[#526f79]">
             {metrics.explanation}
           </p>
         )}

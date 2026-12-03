@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect, useRef } from "react";
 
 import { AlertTriangle, Circle, Eraser, Pencil } from "lucide-react";
@@ -10,14 +11,14 @@ import useTranslation from "@/hooks/useTranslation";
 import { translateFarmStatus } from "@/utils/farmTranslations";
 
 const statusStyles = {
-  empty: "text-[#8C9A90] border-[#8C9A90]/20 bg-[#8C9A90]/[0.06]",
-  active: "text-[#77FF00] border-[#77FF00]/20 bg-[#77FF00]/[0.06]",
-  occupied: "text-[#77FF00] border-[#77FF00]/20 bg-[#77FF00]/[0.06]",
-  molting: "text-[#8EE7FF] border-[#8EE7FF]/20 bg-[#8EE7FF]/[0.06]",
-  quarantine: "text-[#FF7B7B] border-[#FF7B7B]/20 bg-[#FF7B7B]/[0.06]",
-  maintenance: "text-[#A8A8A8] border-[#A8A8A8]/20 bg-[#A8A8A8]/[0.06]",
-  harvested: "text-[#BD9CFF] border-[#BD9CFF]/20 bg-[#BD9CFF]/[0.06]",
-  watch: "text-[#E4B85D] border-[#E4B85D]/20 bg-[#E4B85D]/[0.06]",
+  empty: "text-[#526f79] border-[#526f79]/20 bg-[#526f79]/[0.06]",
+  active: "text-[#147e75] border-[#147e75]/20 bg-[#147e75]/[0.06]",
+  occupied: "text-[#147e75] border-[#147e75]/20 bg-[#147e75]/[0.06]",
+  molting: "text-[#1b7ea8] border-[#1b7ea8]/20 bg-[#1b7ea8]/[0.06]",
+  quarantine: "text-[#b93838] border-[#b93838]/20 bg-[#b93838]/[0.06]",
+  maintenance: "text-[#64818b] border-[#64818b]/20 bg-[#64818b]/[0.06]",
+  harvested: "text-[#6b4fc4] border-[#6b4fc4]/20 bg-[#6b4fc4]/[0.06]",
+  watch: "text-[#b7791f] border-[#b7791f]/20 bg-[#b7791f]/[0.06]",
 };
 
 // Keep exported: BoxTable uses this business rule.
@@ -73,8 +74,8 @@ function BoxRow({
   return (
     <TableRow
       className={[
-        "border-[#24382A]",
-        "hover:bg-white/[0.025]",
+        "border-[#dcebe8]",
+        "hover:bg-[#e8f5ef]",
         animateOnMount ? "farm-box-row-reveal" : "",
       ].join(" ")}
       style={
@@ -84,18 +85,18 @@ function BoxRow({
       {/* BOX CODE AND NAME */}
       <TableCell className="py-3">
         <div className="min-w-[125px]">
-          <strong className="block text-xs font-semibold text-[#F4F7F4]">
+          <strong className="block text-xs font-semibold text-[#153b56]">
             {box.code || "—"}
           </strong>
 
-          <span className="mt-1 block max-w-[180px] truncate text-[11px] text-[#738477]">
+          <span className="mt-1 block max-w-[180px] truncate text-[11px] text-[#64818b]">
             {box.displayName || box.rowName || t("farm.farmBoxFallback")}
           </span>
         </div>
       </TableCell>
 
       {/* FARMING ROW */}
-      <TableCell className="text-xs text-[#ACB9AE]">
+      <TableCell className="text-xs text-[#416573]">
         {box.rowCode || box.rowName || "—"}
       </TableCell>
 
@@ -117,12 +118,12 @@ function BoxRow({
       </TableCell>
 
       {/* CRAB COUNT */}
-      <TableCell className="text-xs tabular-nums text-[#DCE7DE]">
+      <TableCell className="text-xs tabular-nums text-[#244b60]">
         {box.crabCount ?? 0}
       </TableCell>
 
       {/* CRAB TAG */}
-      <TableCell className="text-xs text-[#ACB9AE]">
+      <TableCell className="text-xs text-[#416573]">
         {box.crabTag || "—"}
       </TableCell>
 
@@ -146,7 +147,7 @@ function BoxRow({
             variant="ghost"
             size="sm"
             onClick={() => onEdit?.(box)}
-            className="h-8 gap-1 px-2 text-xs text-[#ACB9AE] hover:bg-[#77FF00]/10 hover:text-[#77FF00]"
+            className="h-8 gap-1 px-2 text-xs text-[#416573] hover:bg-[#147e75]/10 hover:text-[#147e75]"
           >
             <Pencil size={13} aria-hidden="true" />
 
@@ -161,7 +162,7 @@ function BoxRow({
             onClick={() => onClear?.(box)}
             disabled={cannotClear}
             title={clearTooltip}
-            className="h-8 gap-1 px-2 text-xs text-[#E4B85D] hover:bg-[#E4B85D]/10 hover:text-[#F3CB7B] disabled:opacity-30"
+            className="h-8 gap-1 px-2 text-xs text-[#b7791f] hover:bg-[#b7791f]/10 hover:text-[#b7791f] disabled:opacity-30"
           >
             <Eraser size={13} aria-hidden="true" />
 

@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -160,28 +161,28 @@ function HarvestTrendChart({ data = [] }) {
     <Card
       className={[
         "h-full min-w-0 gap-0 overflow-hidden",
-        "rounded-2xl border border-[#24382A]",
-        "bg-[#0D1510] py-0 shadow-none",
+        "rounded-2xl border border-[#dcebe8]",
+        "bg-[#ffffff] py-0 shadow-none",
       ].join(" ")}
     >
       {/* HEADER */}
       <CardHeader className="p-6 pb-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#77FF00]">
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#147e75]">
               {t("analytics.harvestCategory")}
             </p>
 
-            <CardTitle className="text-lg font-semibold text-[#F4F7F4]">
+            <CardTitle className="text-lg font-semibold text-[#153b56]">
               {t("analytics.harvestTrend")}
             </CardTitle>
 
-            <p className="mt-2 text-xs leading-relaxed text-[#8C9A90]">
+            <p className="mt-2 text-xs leading-relaxed text-[#526f79]">
               {t("analytics.harvestTrendDescription")}
             </p>
           </div>
 
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#77FF00]/15 bg-[#77FF00]/[0.06] text-[#77FF00]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#147e75]/15 bg-[#147e75]/[0.06] text-[#147e75]">
             <ChartNoAxesCombined size={19} aria-hidden="true" />
           </div>
         </div>
@@ -192,9 +193,9 @@ function HarvestTrendChart({ data = [] }) {
         {!hasMeasurements ? (
           // EMPTY STATE
           <div className="flex h-[300px] flex-col items-center justify-center gap-3 text-center">
-            <Inbox size={28} className="text-[#647466]" aria-hidden="true" />
+            <Inbox size={28} className="text-[#64818b]" aria-hidden="true" />
 
-            <p className="text-sm text-[#8C9A90]">
+            <p className="text-sm text-[#526f79]">
               {t("analytics.noHarvestData")}
             </p>
           </div>
@@ -218,7 +219,7 @@ function HarvestTrendChart({ data = [] }) {
                 >
                   {/* GRID */}
                   <CartesianGrid
-                    stroke="#24382A"
+                    stroke="#dcebe8"
                     strokeOpacity={0.65}
                     strokeDasharray="3 4"
                     vertical={false}
@@ -228,7 +229,7 @@ function HarvestTrendChart({ data = [] }) {
                   <XAxis
                     dataKey="date"
                     tick={{
-                      fill: "#8C9A90",
+                      fill: "#526f79",
                       fontSize: 10,
                     }}
                     tickLine={false}
@@ -241,7 +242,7 @@ function HarvestTrendChart({ data = [] }) {
                     yAxisId="weight"
                     orientation="left"
                     tick={{
-                      fill: "#77FF00",
+                      fill: "#147e75",
                       fontSize: 10,
                     }}
                     tickLine={false}
@@ -256,7 +257,7 @@ function HarvestTrendChart({ data = [] }) {
                     yAxisId="quantity"
                     orientation="right"
                     tick={{
-                      fill: "#A1AFA4",
+                      fill: "#526f79",
                       fontSize: 10,
                     }}
                     tickLine={false}
@@ -278,19 +279,19 @@ function HarvestTrendChart({ data = [] }) {
                       name,
                     ]}
                     contentStyle={{
-                      background: "#111C15",
-                      border: "1px solid #24382A",
+                      background: "#f7fbfa",
+                      border: "1px solid #dcebe8",
                       borderRadius: 12,
-                      color: "#F4F7F4",
+                      color: "#153b56",
                       fontSize: 12,
                     }}
                     labelStyle={{
-                      color: "#F4F7F4",
+                      color: "#153b56",
                       fontWeight: 600,
                       marginBottom: 8,
                     }}
                     itemStyle={{
-                      color: "#DCE7DE",
+                      color: "#244b60",
                     }}
                   />
 
@@ -301,7 +302,7 @@ function HarvestTrendChart({ data = [] }) {
                     iconType="circle"
                     wrapperStyle={{
                       fontSize: 11,
-                      color: "#8C9A90",
+                      color: "#526f79",
                     }}
                   />
 
@@ -311,12 +312,12 @@ function HarvestTrendChart({ data = [] }) {
                     type="monotone"
                     dataKey="weightKg"
                     name={t("analytics.weightKg")}
-                    stroke="#77FF00"
+                    stroke="#147e75"
                     strokeWidth={2.5}
                     dot={false}
                     activeDot={{
                       r: 5,
-                      fill: "#77FF00",
+                      fill: "#147e75",
                     }}
                     connectNulls={false}
                     isAnimationActive={shouldAnimate}
@@ -334,12 +335,12 @@ function HarvestTrendChart({ data = [] }) {
                     type="monotone"
                     dataKey="quantity"
                     name={t("analytics.quantityCrabs")}
-                    stroke="#A1AFA4"
+                    stroke="#526f79"
                     strokeWidth={2}
                     dot={false}
                     activeDot={{
                       r: 4,
-                      fill: "#A1AFA4",
+                      fill: "#526f79",
                     }}
                     connectNulls={false}
                     isAnimationActive={shouldAnimate}

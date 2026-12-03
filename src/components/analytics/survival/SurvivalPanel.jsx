@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { HeartPulse } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,9 +40,9 @@ function formatCount(value, language) {
 }
 
 const rateStyles = {
-  good: "[&_[data-slot=progress-indicator]]:bg-[#77FF00]",
-  danger: "[&_[data-slot=progress-indicator]]:bg-[#FF7777]",
-  bio: "[&_[data-slot=progress-indicator]]:bg-[#65B8FF]",
+  good: "[&_[data-slot=progress-indicator]]:bg-[#147e75]",
+  danger: "[&_[data-slot=progress-indicator]]:bg-[#b93838]",
+  bio: "[&_[data-slot=progress-indicator]]:bg-[#1f6fb5]",
 };
 
 // ============================================
@@ -70,10 +71,10 @@ function SurvivalRateRow({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3 text-xs">
-        <span className="font-medium text-[#8C9A90]">{label}</span>
+        <span className="font-medium text-[#526f79]">{label}</span>
 
         <strong
-          className="font-semibold tabular-nums text-[#F4F7F4]"
+          className="font-semibold tabular-nums text-[#153b56]"
           aria-label={finalRate}
         >
           <span aria-hidden="true">{displayRate}</span>
@@ -85,7 +86,7 @@ function SurvivalRateRow({
         max={100}
         aria-label={`${label}: ${finalRate}`}
         className={[
-          "h-2 bg-[#1B2A1F]",
+          "h-2 bg-[#edf6f3]",
           "[&_[data-slot=progress-indicator]]:transition-none",
           rateStyles[tone],
         ].join(" ")}
@@ -113,16 +114,16 @@ function PopulationItem({ label, value, language, index = 0 }) {
     <div
       className={[
         "flex min-w-0 flex-col gap-2",
-        "rounded-xl bg-[#111C15] p-3",
+        "rounded-xl bg-[#f7fbfa] p-3",
         isRevealActive ? "operation-item-reveal" : "",
       ].join(" ")}
       style={{
         animationDelay: `${350 + index * 80}ms`,
       }}
     >
-      <span className="text-[10px] font-medium text-[#8C9A90]">{label}</span>
+      <span className="text-[10px] font-medium text-[#526f79]">{label}</span>
 
-      <strong className="text-lg font-semibold tabular-nums text-[#F4F7F4]">
+      <strong className="text-lg font-semibold tabular-nums text-[#153b56]">
         <AnimatedKpiValue
           value={formatCount(value, language)}
           numericValue={validNumber ? value : null}
@@ -185,28 +186,28 @@ function SurvivalPanel({ report }) {
     <Card
       className={[
         "h-full min-w-0 gap-0 rounded-2xl",
-        "border border-[#24382A]",
-        "bg-[#0D1510] py-0 shadow-none",
+        "border border-[#dcebe8]",
+        "bg-[#ffffff] py-0 shadow-none",
       ].join(" ")}
     >
       {/* HEADER */}
       <CardHeader className="p-6 pb-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#77FF00]">
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#147e75]">
               {t("analytics.survivalCategory")}
             </p>
 
-            <CardTitle className="text-lg font-semibold text-[#F4F7F4]">
+            <CardTitle className="text-lg font-semibold text-[#153b56]">
               {t("analytics.populationOutcome")}
             </CardTitle>
 
-            <p className="mt-2 text-xs leading-relaxed text-[#8C9A90]">
+            <p className="mt-2 text-xs leading-relaxed text-[#526f79]">
               {t("analytics.populationDescription")}
             </p>
           </div>
 
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#77FF00]/15 bg-[#77FF00]/[0.06] text-[#77FF00]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#147e75]/15 bg-[#147e75]/[0.06] text-[#147e75]">
             <HeartPulse size={19} aria-hidden="true" />
           </div>
         </div>
@@ -229,7 +230,7 @@ function SurvivalPanel({ report }) {
         </div>
 
         {/* POPULATION SUMMARY */}
-        <div className="grid grid-cols-2 gap-3 border-t border-[#24382A] pt-5 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 border-t border-[#dcebe8] pt-5 sm:grid-cols-4">
           {population.map((item, index) => (
             <PopulationItem
               key={item.key}

@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 
 import { Progress } from "@/components/ui/progress";
 import useAnimatedHealthValue from "@/hooks/useAnimatedHealthValue";
@@ -34,12 +35,12 @@ function HealthProgress({
   return (
     <div className="flex w-full flex-col gap-2.5">
       <div className="flex items-center justify-between gap-4">
-        <span className="text-sm font-medium text-[#8C9A90]">
+        <span className="text-sm font-medium text-[#526f79]">
           {label}
         </span>
 
         <strong
-          className="text-sm font-semibold tabular-nums text-[#F4F7F4]"
+          className="text-sm font-semibold tabular-nums text-[#153b56]"
           aria-label={
             hasValidValue
               ? `${safeValue}%`
@@ -60,8 +61,8 @@ function HealthProgress({
         aria-label={label}
         className={[
           "h-2 w-full",
-          "rounded-full bg-[#1B2A1F]",
-          "[&>div]:bg-[#77FF00]",
+          "rounded-full bg-[#edf6f3]",
+          "[&>div]:bg-[#147e75]",
           "[&>div]:transition-none",
         ].join(" ")}
       />

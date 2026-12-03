@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -19,22 +20,22 @@ import rasService from "../services/rasService";
 import useSelectedArea from "../hooks/useSelectedArea";
 
 const panel =
-  "rounded-xl border border-[#24382A] bg-[#0D1510] p-5";
+  "rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5";
 
 const field =
-  "w-full rounded-lg border border-[#38513B] bg-[#050806] " +
-  "px-3 py-2 text-sm text-[#F4F7F4] outline-none " +
-  "focus:border-[#77FF00] disabled:opacity-50";
+  "w-full rounded-lg border border-[#c9dfd9] bg-[#edf6f5] " +
+  "px-3 py-2 text-sm text-[#153b56] outline-none " +
+  "focus:border-[#147e75] disabled:opacity-50";
 
 const button =
   "inline-flex items-center justify-center gap-2 rounded-lg " +
-  "border border-[#38513B] px-3 py-2 text-sm text-[#E3ECE4] " +
-  "hover:border-[#77FF00] disabled:cursor-not-allowed disabled:opacity-40";
+  "border border-[#c9dfd9] px-3 py-2 text-sm text-[#244b60] " +
+  "hover:border-[#147e75] disabled:cursor-not-allowed disabled:opacity-40";
 
 const primaryButton =
   "inline-flex items-center justify-center gap-2 rounded-lg " +
-  "bg-[#77FF00] px-4 py-2 text-sm font-semibold text-[#050806] " +
-  "hover:bg-[#63E600] disabled:cursor-not-allowed disabled:opacity-40";
+  "bg-[#147e75] px-4 py-2 text-sm font-semibold text-white " +
+  "hover:bg-[#106a62] disabled:cursor-not-allowed disabled:opacity-40";
 
 const emptyRelay = {
   relayDeviceId: "",
@@ -493,16 +494,16 @@ export default function RasManagement() {
   };
 
   return (
-    <main className="mx-auto max-w-[1500px] space-y-5 text-[#F4F7F4]">
+    <main className="mx-auto max-w-[1500px] space-y-5 text-[#153b56]">
       {/* HEADER */}
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-3 text-2xl font-semibold">
-            <Waves size={26} className="text-[#77FF00]" />
+            <Waves size={26} className="text-[#147e75]" />
             RAS Management
           </h1>
 
-          <p className="mt-2 text-sm text-[#91A394]">
+          <p className="mt-2 text-sm text-[#526f79]">
             Quản lý hệ thống tuần hoàn nước theo Farming Area.
           </p>
         </div>
@@ -543,7 +544,7 @@ export default function RasManagement() {
           </select>
         </label>
 
-        <p className="mt-3 text-xs text-[#91A394]">
+        <p className="mt-3 text-xs text-[#526f79]">
           Theo Backend hiện tại, lần đọc RAS đầu tiên có thể
           tự tạo WaterSystem và pipeline mặc định.
         </p>
@@ -562,7 +563,7 @@ export default function RasManagement() {
       {notice && (
         <div
           role="status"
-          className="rounded-lg border border-[#77FF00]/40 bg-[#77FF00]/5 p-4 text-sm text-[#77FF00]"
+          className="rounded-lg border border-[#147e75]/40 bg-[#147e75]/5 p-4 text-sm text-[#147e75]"
         >
           {notice}
         </div>
@@ -590,7 +591,7 @@ export default function RasManagement() {
                 "RAS Flow"}
             </h2>
 
-            <div className="mt-3 flex flex-wrap gap-4 text-sm text-[#91A394]">
+            <div className="mt-3 flex flex-wrap gap-4 text-sm text-[#526f79]">
               <span>{nodes.length} nodes</span>
               <span>{flows.length} flows</span>
               <span>
@@ -605,13 +606,13 @@ export default function RasManagement() {
               <h2 className="text-lg font-semibold">
                 RAS Components
               </h2>
-              <span className="text-sm text-[#91A394]">
+              <span className="text-sm text-[#526f79]">
                 {nodes.length} nodes
               </span>
             </div>
 
             {orderedNodes.length === 0 ? (
-              <p className="text-sm text-[#91A394]">
+              <p className="text-sm text-[#526f79]">
                 No RAS nodes available.
               </p>
             ) : (
@@ -619,19 +620,19 @@ export default function RasManagement() {
                 {orderedNodes.map((node) => (
                   <article
                     key={node.id}
-                    className="rounded-xl border border-[#38513B] bg-[#071009] p-4"
+                    className="rounded-xl border border-[#c9dfd9] bg-[#f7fbfa] p-4"
                   >
                     <div className="flex justify-between gap-3">
                       <div>
                         <h3 className="font-semibold">
                           {nodeName(node)}
                         </h3>
-                        <p className="mt-1 text-xs text-[#91A394]">
+                        <p className="mt-1 text-xs text-[#526f79]">
                           {node.code} · {displayValue(node.type)}
                         </p>
                       </div>
 
-                      <span className="text-xs text-[#91A394]">
+                      <span className="text-xs text-[#526f79]">
                         {displayValue(node.status)}
                       </span>
                     </div>
@@ -644,26 +645,26 @@ export default function RasManagement() {
                       </p>
 
                       {node.tempC != null && (
-                        <p className="text-[#91A394]">
+                        <p className="text-[#526f79]">
                           Temperature: {node.tempC} °C
                         </p>
                       )}
 
                       {node.flowLph != null && (
-                        <p className="text-[#91A394]">
+                        <p className="text-[#526f79]">
                           Flow: {node.flowLph} L/h
                         </p>
                       )}
                     </div>
 
                     {/* RELAY STATUS */}
-                    <div className="mt-4 border-t border-[#24382A] pt-4">
+                    <div className="mt-4 border-t border-[#dcebe8] pt-4">
                       <h4 className="mb-2 flex items-center gap-2 text-sm font-medium">
                         <Cable size={15} />
                         Relay Configuration
                       </h4>
 
-                      <div className="space-y-1 text-xs text-[#91A394]">
+                      <div className="space-y-1 text-xs text-[#526f79]">
                         <p>
                           Controller:{" "}
                           {displayValue(node.relayDeviceId)}
@@ -721,7 +722,7 @@ export default function RasManagement() {
 
                     {/* DEVICE COMMANDS */}
                     {node.hasRelay && (
-                      <div className="mt-4 border-t border-[#24382A] pt-4">
+                      <div className="mt-4 border-t border-[#dcebe8] pt-4">
                         <h4 className="mb-3 flex items-center gap-2 text-sm font-medium">
                           <Power size={15} />
                           Device Control
@@ -749,7 +750,7 @@ export default function RasManagement() {
                       </div>
                     )}
 
-                    <div className="mt-4 border-t border-[#24382A] pt-4">
+                    <div className="mt-4 border-t border-[#dcebe8] pt-4">
                       <button
                         type="button"
                         className="inline-flex items-center gap-2 text-xs text-red-400 disabled:opacity-40"
@@ -772,12 +773,12 @@ export default function RasManagement() {
             <section className={`${panel} space-y-5`}>
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h2 className="flex items-center gap-2 text-lg font-semibold text-[#77FF00]">
+                  <h2 className="flex items-center gap-2 text-lg font-semibold text-[#147e75]">
                     <Cable size={20} />
                     Relay Assignment
                   </h2>
 
-                  <p className="mt-1 text-sm text-[#91A394]">
+                  <p className="mt-1 text-sm text-[#526f79]">
                     {nodeName(editingRelayNode)}
                   </p>
                 </div>
@@ -831,7 +832,7 @@ export default function RasManagement() {
                   </label>
                 </div>
 
-                <p className="text-xs text-[#91A394]">
+                <p className="text-xs text-[#526f79]">
                   Nhập Device ID hoặc Device Code.
                   Backend ưu tiên Device ID nếu có.
                 </p>
@@ -910,7 +911,7 @@ export default function RasManagement() {
                 RAS Node Display Order
               </h2>
 
-              <p className="mt-2 text-sm text-[#91A394]">
+              <p className="mt-2 text-sm text-[#526f79]">
                 Di chuyển node lên hoặc xuống.
                 Backend chỉ thay đổi Position,
                 không thay đổi Water Flow.
@@ -918,7 +919,7 @@ export default function RasManagement() {
             </div>
 
             {orderedNodes.length === 0 ? (
-              <p className="text-sm text-[#91A394]">
+              <p className="text-sm text-[#526f79]">
                 No nodes available.
               </p>
             ) : (
@@ -926,10 +927,10 @@ export default function RasManagement() {
                 {orderedNodes.map((node, index) => (
                   <div
                     key={node.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-[#304736] bg-[#071009] p-3"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[#c9dfd9] bg-[#f7fbfa] p-3"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#77FF00]/10 font-semibold text-[#77FF00]">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#147e75]/10 font-semibold text-[#147e75]">
                         {index + 1}
                       </div>
 
@@ -938,7 +939,7 @@ export default function RasManagement() {
                           {nodeName(node)}
                         </p>
 
-                        <p className="text-xs text-[#91A394]">
+                        <p className="text-xs text-[#526f79]">
                           {node.code} · {displayValue(node.type)}
                         </p>
                       </div>
@@ -988,7 +989,7 @@ export default function RasManagement() {
             </h2>
 
             {flows.length === 0 ? (
-              <p className="text-sm text-[#91A394]">
+              <p className="text-sm text-[#526f79]">
                 No connections found.
               </p>
             ) : (
@@ -1007,7 +1008,7 @@ export default function RasManagement() {
                   return (
                     <div
                       key={flow.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#24382A] p-3 text-sm"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#dcebe8] p-3 text-sm"
                     >
                       <div>
                         <span>
@@ -1016,7 +1017,7 @@ export default function RasManagement() {
                             : nodeName(from)}
                         </span>
 
-                        <span className="mx-3 text-[#77FF00]">
+                        <span className="mx-3 text-[#147e75]">
                           →
                         </span>
 

@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,12 +9,12 @@ import useTranslation from "@/hooks/useTranslation";
 // SHARED INPUT STYLES
 // ============================
 const inputStyles = [
-  "border-[#24382A]",
-  "bg-[#0D1510]",
-  "text-[#DCE4DE]",
-  "placeholder:text-[#647466]",
-  "focus-visible:border-[#77FF00]/40",
-  "focus-visible:ring-[#77FF00]/15",
+  "border-[#dcebe8]",
+  "bg-[#ffffff]",
+  "text-[#244b60]",
+  "placeholder:text-[#64818b]",
+  "focus-visible:border-[#147e75]/40",
+  "focus-visible:ring-[#147e75]/15",
   "disabled:cursor-not-allowed",
   "disabled:opacity-50",
 ].join(" ");
@@ -39,10 +40,10 @@ function RowForm({ form, onChange, disabled = false }) {
           ROW NAME
          ============================ */}
       <div className="space-y-2">
-        <Label htmlFor="row-name" className="text-xs text-[#ACB9AE]">
+        <Label htmlFor="row-name" className="text-xs text-[#416573]">
           {t("farmRows.rowName")}
 
-          <span className="ml-1 text-[#77FF00]" aria-hidden="true">
+          <span className="ml-1 text-[#147e75]" aria-hidden="true">
             *
           </span>
         </Label>
@@ -65,7 +66,7 @@ function RowForm({ form, onChange, disabled = false }) {
           ROW LOCATION
          ============================ */}
       <div className="space-y-2">
-        <Label htmlFor="row-location" className="text-xs text-[#ACB9AE]">
+        <Label htmlFor="row-location" className="text-xs text-[#416573]">
           {t("farm.location")}
         </Label>
 
@@ -87,7 +88,7 @@ function RowForm({ form, onChange, disabled = false }) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* CAPACITY */}
         <div className="space-y-2">
-          <Label htmlFor="row-capacity" className="text-xs text-[#ACB9AE]">
+          <Label htmlFor="row-capacity" className="text-xs text-[#416573]">
             {t("farm.capacity")}
           </Label>
 
@@ -107,7 +108,7 @@ function RowForm({ form, onChange, disabled = false }) {
 
           <p
             id="row-capacity-hint"
-            className="text-[11px] leading-relaxed text-[#738477]"
+            className="text-[11px] leading-relaxed text-[#64818b]"
           >
             {t("farmRows.capacityHint")}
           </p>
@@ -115,7 +116,7 @@ function RowForm({ form, onChange, disabled = false }) {
 
         {/* SORT ORDER */}
         <div className="space-y-2">
-          <Label htmlFor="row-sort-order" className="text-xs text-[#ACB9AE]">
+          <Label htmlFor="row-sort-order" className="text-xs text-[#416573]">
             {t("farm.sortOrder")}
           </Label>
 
@@ -135,7 +136,7 @@ function RowForm({ form, onChange, disabled = false }) {
 
           <p
             id="row-sort-order-hint"
-            className="text-[11px] leading-relaxed text-[#738477]"
+            className="text-[11px] leading-relaxed text-[#64818b]"
           >
             {t("farmRows.sortOrderHint")}
           </p>
@@ -146,7 +147,7 @@ function RowForm({ form, onChange, disabled = false }) {
           DESCRIPTION
          ============================ */}
       <div className="space-y-2">
-        <Label htmlFor="row-description" className="text-xs text-[#ACB9AE]">
+        <Label htmlFor="row-description" className="text-xs text-[#416573]">
           {t("farm.descriptionLabel")}
         </Label>
 

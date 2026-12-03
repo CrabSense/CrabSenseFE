@@ -1,7 +1,8 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Skeleton } from "@/components/ui/skeleton";
 import useTranslation from "../../hooks/useTranslation";
 
-const skeletonColor = "bg-[#1B2A1F]";
+const skeletonColor = "bg-[#edf6f3]";
 
 function AnalyticsLoading() {
   const { t } = useTranslation();
@@ -14,7 +15,7 @@ function AnalyticsLoading() {
       className="mx-auto w-full min-w-0 max-w-[1600px] space-y-6"
     >
       {/* ANALYTICS HEADER */}
-      <section className="rounded-2xl border border-[#24382A] bg-[#0D1510] p-6">
+      <section className="rounded-2xl border border-[#dcebe8] bg-[#ffffff] p-6">
         <Skeleton className={`mb-4 h-6 w-36 ${skeletonColor}`} />
 
         <Skeleton className={`mb-3 h-9 w-full max-w-md ${skeletonColor}`} />
@@ -27,7 +28,7 @@ function AnalyticsLoading() {
         {Array.from({ length: 2 }).map((_, index) => (
           <div
             key={index}
-            className="w-full rounded-xl border border-[#24382A] bg-[#0D1510] p-4 sm:w-44"
+            className="w-full rounded-xl border border-[#dcebe8] bg-[#ffffff] p-4 sm:w-44"
           >
             <Skeleton className={`mb-3 h-3 w-16 ${skeletonColor}`} />
 
@@ -41,7 +42,7 @@ function AnalyticsLoading() {
         {Array.from({ length: 4 }).map((_, index) => (
           <div
             key={index}
-            className="flex min-h-[180px] flex-col justify-between rounded-2xl border border-[#24382A] bg-[#0D1510] p-5"
+            className="flex min-h-[180px] flex-col justify-between rounded-2xl border border-[#dcebe8] bg-[#ffffff] p-5"
           >
             <Skeleton className={`h-11 w-11 rounded-xl ${skeletonColor}`} />
 
@@ -61,7 +62,7 @@ function AnalyticsLoading() {
         {Array.from({ length: 4 }).map((_, index) => (
           <div
             key={index}
-            className="min-w-0 rounded-2xl border border-[#24382A] bg-[#0D1510] p-6"
+            className="min-w-0 rounded-2xl border border-[#dcebe8] bg-[#ffffff] p-6"
           >
             <div className="mb-7 space-y-3">
               <Skeleton className={`h-3 w-20 ${skeletonColor}`} />

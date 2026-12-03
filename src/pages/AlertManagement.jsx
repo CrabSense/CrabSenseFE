@@ -1,12 +1,13 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 
 import { useCallback, useEffect, useState } from "react";
 import { BellRing, RefreshCw } from "lucide-react";
 import alertService from "../services/alertService";
 import useSelectedArea from "../hooks/useSelectedArea";
 
-const panel = "rounded-xl border border-[#24382A] bg-[#0D1510] p-5";
-const button = "rounded-lg border border-[#38513B] px-3 py-2 text-sm text-[#E3ECE4] hover:border-[#77FF00] disabled:opacity-40";
-const field = "w-full rounded-lg border border-[#38513B] bg-[#050806] px-3 py-2 text-sm text-white";
+const panel = "rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5";
+const button = "rounded-lg border border-[#c9dfd9] px-3 py-2 text-sm text-[#244b60] hover:border-[#147e75] disabled:opacity-40";
+const field = "w-full rounded-lg border border-[#c9dfd9] bg-[#edf6f5] px-3 py-2 text-sm text-[#153b56]";
 
 function formatDate(value) {
   return value ? new Date(value).toLocaleString("vi-VN") : "—";
@@ -93,14 +94,14 @@ export default function AlertManagement() {
   };
 
   return (
-    <main className="mx-auto max-w-[1500px] space-y-5 text-[#F4F7F4]">
+    <main className="mx-auto max-w-[1500px] space-y-5 text-[#153b56]">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-semibold">
-            <BellRing className="text-[#77FF00]" />
+            <BellRing className="text-[#147e75]" />
             Alert Management
           </h1>
-          <p className="mt-2 text-sm text-[#91A394]">
+          <p className="mt-2 text-sm text-[#526f79]">
             Theo dõi và xử lý cảnh báo từ Backend CrabSense.
           </p>
         </div>
@@ -118,7 +119,7 @@ export default function AlertManagement() {
       <div className="flex flex-wrap items-center gap-3">
         <button
           className={`${button} ${
-            tab === "active" ? "border-[#77FF00] text-[#77FF00]" : ""
+            tab === "active" ? "border-[#147e75] text-[#147e75]" : ""
           }`}
           onClick={() => setTab("active")}
         >
@@ -127,7 +128,7 @@ export default function AlertManagement() {
 
         <button
           className={`${button} ${
-            tab === "history" ? "border-[#77FF00] text-[#77FF00]" : ""
+            tab === "history" ? "border-[#147e75] text-[#147e75]" : ""
           }`}
           onClick={() => setTab("history")}
         >
@@ -148,7 +149,7 @@ export default function AlertManagement() {
       </div>
 
       {selectedAreaId && (
-        <p className="text-xs text-[#91A394]">
+        <p className="text-xs text-[#526f79]">
           Đang sử dụng bộ lọc Farming Area từ Header.
           Theo logic BE hiện tại, cảnh báo không gắn SensorId
           vẫn có thể xuất hiện khi lọc theo khu.
@@ -162,7 +163,7 @@ export default function AlertManagement() {
       )}
 
       {notice && (
-        <div role="status" className="rounded-lg border border-[#77FF00]/40 p-3 text-[#77FF00]">
+        <div role="status" className="rounded-lg border border-[#147e75]/40 p-3 text-[#147e75]">
           {notice}
         </div>
       )}
@@ -171,7 +172,7 @@ export default function AlertManagement() {
         {loading ? (
           <p>Loading alerts...</p>
         ) : alerts.length === 0 ? (
-          <p className="text-[#91A394]">
+          <p className="text-[#526f79]">
             Không có cảnh báo trong phạm vi đang xem.
           </p>
         ) : (
@@ -179,7 +180,7 @@ export default function AlertManagement() {
             {alerts.map((alert) => (
               <article
                 key={alert.id}
-                className="rounded-xl border border-[#24382A] bg-[#09100B] p-4"
+                className="rounded-xl border border-[#dcebe8] bg-[#f7fbfa] p-4"
               >
                 <div className="flex flex-wrap justify-between gap-4">
                   <div className="flex-1">
@@ -187,11 +188,11 @@ export default function AlertManagement() {
                       {alert.title || alert.message}
                     </h2>
 
-                    <p className="mt-2 text-sm text-[#A1B0A4]">
+                    <p className="mt-2 text-sm text-[#244b60]">
                       {alert.description || alert.message}
                     </p>
 
-                    <p className="mt-3 text-xs text-[#91A394]">
+                    <p className="mt-3 text-xs text-[#526f79]">
                       {alert.farmingAreaName ||
                         alert.locationLabel ||
                         "System"}
@@ -200,13 +201,13 @@ export default function AlertManagement() {
                     </p>
 
                     {alert.sensorCode && (
-                      <p className="mt-1 text-xs text-[#91A394]">
+                      <p className="mt-1 text-xs text-[#526f79]">
                         Sensor: {alert.sensorCode} {alert.sensorId&&<a className="ml-2 underline" href={"#/environmental-thresholds?sensorId="+encodeURIComponent(alert.sensorId)}>Xem ngưỡng</a>}
                       </p>
                     )}
 
                     {alert.aiRecommendation && (
-                      <p className="mt-3 rounded-lg border border-[#24382A] p-3 text-sm text-[#B9D3C0]">
+                      <p className="mt-3 rounded-lg border border-[#dcebe8] p-3 text-sm text-[#244b60]">
                         Recommendation: {alert.aiRecommendation}
                       </p>
                     )}
@@ -275,7 +276,7 @@ export default function AlertManagement() {
 
                 {resolveId === alert.id && (
                   <form
-                    className="mt-4 space-y-3 rounded-lg border border-[#38513B] p-4"
+                    className="mt-4 space-y-3 rounded-lg border border-[#c9dfd9] p-4"
                     onSubmit={(e) => {
                       e.preventDefault();
                       execute(alert.id, "resolve");
@@ -336,7 +337,7 @@ export default function AlertManagement() {
                     <div className="flex gap-2">
                       <button
                         type="submit"
-                        className="rounded-lg bg-[#77FF00] px-4 py-2 font-semibold text-black"
+                        className="rounded-lg bg-[#147e75] px-4 py-2 font-semibold text-black"
                         disabled={busy}
                       >
                         Confirm Resolve

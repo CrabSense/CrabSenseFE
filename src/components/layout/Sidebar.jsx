@@ -1,23 +1,23 @@
+// 2026-12-03 01:40 (+07): sidebar trang trại cấu trúc giống System Admin: logo giữa to, nhóm menu có tiêu đề, footer gradient; bỏ thẻ không gian làm việc.
+// 2026-12-03 00:50 (+07): icon menu: Quản lý trang trại = Warehouse, Khung ray = MoveHorizontal (cùng icon với System Admin).
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import PropTypes from "prop-types";
-import { SYSTEM_ADMIN_GROUPS } from "./systemAdminNav";
 import {
   BarChart3,
-  Boxes,
+  Warehouse,
   Gauge,
   MonitorDot,
   Settings,
   ChevronsLeft,
   X,
-  ShieldCheck,
   Activity,
-  ChevronRight,
   UsersRound,
   Waves,
   BellRing,
   SlidersHorizontal,
   ClipboardList,
   FlaskConical,
-  Grid3x3,
+  MoveHorizontal,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -26,84 +26,31 @@ import logo from "../../assets/LOGO2.png";
 import SidebarNavItem from "./SidebarNavItem.jsx";
 import useTranslation from "../../hooks/useTranslation";
 import authService from "../../services/authService";
-import { isSystemAdministratorRole } from "../../constants/roles";
 
-const MAIN_NAV_ITEMS = [
-  {
-    to: "/dashboard",
-    labelKey: "nav.dashboard",
-    icon: Gauge,
-  },
-  {
-    to: "/monitoring",
-    labelKey: "nav.monitoring",
-    icon: MonitorDot,
-  },
-  {
-    to: "/analytics",
-    labelKey: "nav.analytics",
-    icon: BarChart3,
-  },
-  {
-    to: "/farm-management",
-    labelKey: "nav.farmManagement",
-    icon: Boxes,
-  },
-  // 2026-11-30 00:25 (+07): Quản trị viên trại xếp hộp vào ô khung ray.
-  // 2026-11-30 23:52 (+07): cũng là nơi thiết lập và điều khiển khung.
-  {
-    to: "/rail-setup",
-    labelKey: "nav.railSetup",
-    icon: Grid3x3,
-    adminOnly: true,
-  },
-  {
-    to: "/farm-users",
-    labelKey: "nav.employeeManagement",
-    icon: UsersRound,
-    adminOnly: true,
-  },
-  {
-    to: "/ras-management",
-    labelKey: "nav.rasManagement",
-    icon: Waves,
-    adminOnly: true,
-  },
-  {
-    to: "/water-bench",
-    labelKey: "nav.waterBench",
-    icon: FlaskConical,
-    adminOnly: true,
-  },
-  {
-    to: "/alerts",
-    labelKey: "nav.alertManagement",
-    icon: BellRing,
-    adminOnly: true,
-  },
-  {
-    to: "/environmental-thresholds",
-    labelKey: "nav.environmentalThresholds",
-    icon: SlidersHorizontal,
-    adminOnly: true,
-  },
-  {
-    to: "/operational-reports",
-    labelKey: "nav.operationalReports",
-    icon: ClipboardList,
-    adminOnly: true,
-  },
+const NAV = {
+  dashboard: { to: "/dashboard", labelKey: "nav.dashboard", icon: Gauge },
+  monitoring: { to: "/monitoring", labelKey: "nav.monitoring", icon: MonitorDot },
+  analytics: { to: "/analytics", labelKey: "nav.analytics", icon: BarChart3 },
+  waterBench: { to: "/water-bench", labelKey: "nav.waterBench", icon: FlaskConical, adminOnly: true },
+  farmManagement: { to: "/farm-management", labelKey: "nav.farmManagement", icon: Warehouse },
+  // 2026-11-30 00:25 (+07): Quản trị viên trại xếp hộp vào ô khung ray; cũng là nơi thiết lập và điều khiển khung.
+  railSetup: { to: "/rail-setup", labelKey: "nav.railSetup", icon: MoveHorizontal, adminOnly: true },
+  users: { to: "/farm-users", labelKey: "nav.employeeManagement", icon: UsersRound, adminOnly: true },
+  ras: { to: "/ras-management", labelKey: "nav.rasManagement", icon: Waves, adminOnly: true },
+  alerts: { to: "/alerts", labelKey: "nav.alertManagement", icon: BellRing, adminOnly: true },
+  thresholds: { to: "/environmental-thresholds", labelKey: "nav.environmentalThresholds", icon: SlidersHorizontal, adminOnly: true },
+  reports: { to: "/operational-reports", labelKey: "nav.operationalReports", icon: ClipboardList, adminOnly: true },
+  settings: { to: "/settings", labelKey: "nav.settings", icon: Settings },
+};
+
+// Nhóm menu giống System Admin (tiêu đề nhóm + các mục).
+const FARM_GROUPS = [
+  { labelKey: "nav.farmGroupOverview", items: [NAV.dashboard] },
+  { labelKey: "nav.farmGroupMonitoring", items: [NAV.monitoring, NAV.analytics, NAV.waterBench] },
+  { labelKey: "nav.farmGroupOperations", items: [NAV.farmManagement, NAV.railSetup, NAV.ras, NAV.users] },
+  { labelKey: "nav.farmGroupAlerts", items: [NAV.alerts, NAV.thresholds, NAV.reports] },
+  { labelKey: "nav.farmGroupPreferences", items: [NAV.settings] },
 ];
-
-const SYSTEM_NAV_ITEMS = [
-  {
-    to: "/settings",
-    labelKey: "nav.settings",
-    icon: Settings,
-  },
-];
-
-
 
 function Sidebar({
   collapsed = false,
@@ -113,7 +60,6 @@ function Sidebar({
 }) {
   const { t } = useTranslation();
   const user = authService.getStoredUser();
-  const isSystemAdmin = isSystemAdministratorRole(user?.role);
 
   // Hide text immediately when collapsing.
   // Reveal it only after the sidebar has
@@ -148,8 +94,7 @@ function Sidebar({
           onClick={onCloseMobile}
           className={[
             "fixed inset-0 z-[90]",
-            "bg-[#020503]/80",
-            "backdrop-blur-sm",
+            "bg-[#153b56]/40",
             "min-[901px]:hidden",
           ].join(" ")}
         />
@@ -159,26 +104,27 @@ function Sidebar({
         id="crabsense-sidebar"
         aria-label={t("nav.mainNavigation")}
         className={[
-          "fixed inset-y-0 left-0 z-[100]",
-          "flex h-dvh flex-col",
+          // 2026-12-03 00:58 (+07): sidebar nổi dạng thẻ bo tròn, giống System Admin.
+          "fixed inset-y-3 left-3 z-[100]",
+          "flex h-[calc(100dvh-24px)] flex-col",
           "overflow-visible",
 
-          "border-r border-[#77FF00]/10",
-          "bg-[#080D09]",
-          "shadow-[12px_0_40px_rgba(0,0,0,0.25)]",
+          "rounded-[24px] border border-white",
+          "bg-[#fffffa]",
+          "shadow-[0_8px_30px_rgba(22,72,80,0.1)]",
 
           "transition-[width,transform]",
           "duration-[320ms]",
           "ease-[cubic-bezier(0.22,1,0.36,1)]",
           "motion-reduce:transition-none",
 
-          collapsed ? "min-[901px]:w-[80px]" : "min-[901px]:w-[272px]",
+          collapsed ? "min-[901px]:w-[80px]" : "min-[901px]:w-[258px]",
 
-          "max-[900px]:w-[272px]",
+          "max-[900px]:w-[258px]",
 
           mobileOpen
             ? "max-[900px]:translate-x-0"
-            : "max-[900px]:-translate-x-full",
+            : "max-[900px]:-translate-x-[110%]",
         ].join(" ")}
       >
         {/* FLOATING TOGGLE */}
@@ -198,21 +144,21 @@ function Sidebar({
             "flex h-9 w-7 shrink-0",
             "items-center justify-center rounded-lg",
 
-            "border border-[#37523B]",
-            "bg-[#142319] text-[#A4C99A]",
-            "shadow-[3px_4px_14px_rgba(0,0,0,0.4)]",
+            "border border-[#edf6f3]",
+            "bg-[#f7fbfa] text-[#244b60]",
+            "shadow-[0_4px_14px_rgba(22,72,80,0.12)]",
 
             "transition-[background-color,border-color,box-shadow,transform]",
             "duration-200 ease-out",
 
             "hover:scale-105",
-            "hover:border-[#77FF00]/60",
-            "hover:bg-[#203A24]",
-            "hover:text-[#77FF00]",
+            "hover:border-[#147e75]/60",
+            "hover:bg-[#edf6f3]",
+            "hover:text-[#147e75]",
             "active:scale-95",
 
             "focus-visible:ring-2",
-            "focus-visible:ring-[#77FF00]/40",
+            "focus-visible:ring-[#147e75]/40",
             "max-[900px]:hidden",
           ].join(" ")}
         >
@@ -230,80 +176,32 @@ function Sidebar({
           />
         </Button>
 
-        {/* BRAND HEADER */}
-        <div className="shrink-0 border-b border-white/[0.06] px-3 py-5">
-          <div className="relative flex h-[49px] items-center">
-            {/* LOGO MOVEMENT */}
-            <div
-              className={[
-                "absolute top-1/2",
-                "flex h-12 w-12",
-                "items-center justify-center",
-                "-translate-y-1/2",
+        {/* BRAND HEADER — giống System Admin: logo giữa, tên, mô tả, vai trò */}
+        <div className="relative shrink-0 rounded-t-[24px] border-b border-[#e2eeeb] px-4 pb-4 pt-5 text-center">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onCloseMobile}
+            aria-label={t("nav.closeNavigation")}
+            className="absolute right-2 top-2 hidden h-9 w-9 rounded-lg text-[#244b60] hover:bg-[#edf6f3] max-[900px]:inline-flex"
+          >
+            <X size={19} />
+          </Button>
 
-                "rounded-xl",
-                "border border-[#77FF00]/15",
-                "bg-[#77FF00]/[0.05]",
+          {/* Thu gọn: chỉ logo nhỏ */}
+          <div className={collapsed ? "hidden min-[901px]:block max-[900px]:hidden" : "hidden"}>
+            <img src={logo} alt="CrabSense" className="mx-auto h-11 w-11 object-contain" />
+          </div>
 
-                "transition-[left,transform]",
-                "duration-[320ms]",
-                "ease-[cubic-bezier(0.22,1,0.36,1)]",
-                "motion-reduce:transition-none",
-
-                collapsed
-                  ? [
-                      "min-[901px]:left-1/2",
-                      "min-[901px]:-translate-x-1/2",
-                    ].join(" ")
-                  : ["min-[901px]:left-0", "min-[901px]:translate-x-0"].join(
-                      " ",
-                    ),
-
-                "max-[900px]:left-0",
-                "max-[900px]:translate-x-0",
-              ].join(" ")}
-            >
-              <img
-                src={logo}
-                alt="CrabSense"
-                className="h-11 w-11 object-contain"
-              />
-            </div>
-
-            {/* BRAND TEXT */}
-            <div
-              className={[
-                "ml-[60px] min-w-0 flex-1",
-                "overflow-hidden whitespace-nowrap",
-                textMotion,
-              ].join(" ")}
-            >
-              <strong className="block truncate text-[17px] font-bold tracking-[-0.4px] text-[#F4F7F4]">
-                CrabSense
-              </strong>
-
-              <span className="mt-1 block truncate text-[9px] font-semibold uppercase tracking-[0.11em] text-[#8B9B8E]">
-                {isSystemAdmin ? t("nav.systemRole") : t("nav.adminPortal")}
-              </span>
-            </div>
-
-            {/* MOBILE CLOSE */}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={onCloseMobile}
-              aria-label={t("nav.closeNavigation")}
-              className={[
-                "ml-auto hidden h-9 w-9 shrink-0",
-                "rounded-lg text-[#98A99B]",
-                "hover:bg-white/5",
-                "hover:text-[#F4F7F4]",
-                "max-[900px]:inline-flex",
-              ].join(" ")}
-            >
-              <X size={19} />
-            </Button>
+          {/* Mở rộng */}
+          <div className={collapsed ? "min-[901px]:hidden" : ""}>
+            <img src={logo} alt="CrabSense" className="mx-auto h-[76px] w-auto max-w-full object-contain" />
+            <div className="mt-1 text-[26px] font-extrabold tracking-tight text-[#153b56]">CrabSense</div>
+            <p className="mt-1 text-[11px] font-medium leading-snug text-[#526f79]">{t("login.farmTitle")}</p>
+            <p className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-[#138779]">
+              {t("nav.farmAdminRole")}
+            </p>
           </div>
         </div>
 
@@ -312,7 +210,7 @@ function Sidebar({
           className={[
             "min-h-0 flex-1",
             "overflow-y-auto overflow-x-hidden",
-            "px-3 py-5",
+            "p-3",
 
             // Prevent scrollbar flash.
             "[scrollbar-width:none]",
@@ -320,186 +218,52 @@ function Sidebar({
             "[&::-webkit-scrollbar]:hidden",
           ].join(" ")}
         >
-          {/* WORKSPACE CARD */}
-          <div
-            className={[
-              "overflow-hidden rounded-xl",
-              "border border-[#77FF00]/10",
-              "bg-[#77FF00]/[0.035]",
-
-              "transition-[max-height,margin,padding,border-color,opacity]",
-              "duration-[320ms]",
-              "ease-in-out",
-              "motion-reduce:transition-none",
-
-              collapsed
-                ? [
-                    "min-[901px]:max-h-0",
-                    "min-[901px]:mb-0",
-                    "min-[901px]:p-0",
-                    "min-[901px]:opacity-0",
-                    "min-[901px]:border-transparent",
-                  ].join(" ")
-                : [
-                    "min-[901px]:max-h-[130px]",
-                    "min-[901px]:mb-7",
-                    "min-[901px]:p-3.5",
-                    "min-[901px]:opacity-100",
-                  ].join(" "),
-
-              "max-[900px]:mb-7",
-              "max-[900px]:max-h-[130px]",
-              "max-[900px]:p-3.5",
-              "max-[900px]:opacity-100",
-            ].join(" ")}
-          >
-            <div className={textMotion}>
-              <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#77FF00]/10">
-                  <Activity
-                    size={15}
-                    aria-hidden="true"
-                    className="text-[#77FF00]"
-                  />
-                </div>
-
-                <strong className="min-w-0 flex-1 truncate text-[11px] font-semibold text-[#E4EFE5]">
-                  {isSystemAdmin ? t("nav.systemWorkspace") : t("nav.farmWorkspace")}
-                </strong>
-
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#77FF00]"
-                />
-              </div>
-
-              <p className="mt-2.5 text-[10px] leading-[1.7] text-[#8D9D90]">
-                {isSystemAdmin
-                  ? t("nav.systemWorkspaceDescription")
-                  : t("nav.workspaceDescription")}
-              </p>
-            </div>
-          </div>
-
-          {(isSystemAdmin
-            ? SYSTEM_ADMIN_GROUPS
-            : [
-                { labelKey: "nav.mainMenu", items: MAIN_NAV_ITEMS },
-                { labelKey: "nav.systemMenu", items: SYSTEM_NAV_ITEMS },
-              ]
-          ).map((group, index) => (
-            <div key={group.labelKey || "overview"} className={index ? "mt-5" : ""}>
-              {index > 0 ? <div className="mb-5 h-px bg-white/[0.07]" /> : null}
-              {group.labelKey ? (
-                <div
+          {FARM_GROUPS.map((group) => {
+            const items = group.items.filter(
+              (item) => !item.adminOnly || user?.role === "FarmAdministrator",
+            );
+            if (!items.length) return null;
+            return (
+              <section key={group.labelKey} className="mb-4 last:mb-0">
+                <h2
                   className={[
-                    "overflow-hidden",
-                    "text-[10px] font-bold uppercase",
-                    "tracking-[0.16em] text-[#728575]",
-                    "transition-[max-height,margin,opacity]",
-                    "duration-[320ms]",
-                    "ease-in-out",
-                    "motion-reduce:transition-none",
+                    "overflow-hidden px-3 text-[10px] font-bold uppercase tracking-wider text-[#64818b]",
+                    "transition-[max-height,margin,opacity] duration-[320ms] ease-in-out motion-reduce:transition-none",
                     collapsed
                       ? "min-[901px]:mb-0 min-[901px]:max-h-0 min-[901px]:opacity-0"
-                      : "min-[901px]:mb-3 min-[901px]:max-h-8 min-[901px]:opacity-100",
-                    "mb-3 max-h-8 max-[900px]:opacity-100",
+                      : "min-[901px]:mb-1.5 min-[901px]:max-h-8 min-[901px]:opacity-100",
+                    "mb-1.5 max-h-8 max-[900px]:opacity-100",
                   ].join(" ")}
                 >
-                  <span className={["block whitespace-nowrap px-3", textMotion].join(" ")}>
-                    {t(group.labelKey)}
-                  </span>
-                </div>
-              ) : null}
-              <nav className="flex flex-col gap-1.5">
-              {group.items.filter((item) => ! item.adminOnly || user?.role === "FarmAdministrator").map((item) => (
-                  <div key={item.to} className={item.child ? (collapsed ? "max-[900px]:ml-4" : "ml-4") : ""}>
-                  <SidebarNavItem
-                    to={item.to}
-                    icon={item.icon}
-                    label={t(item.labelKey)}
-                    collapsed={collapsed}
-                    multiline={isSystemAdmin}
-                    onClick={onCloseMobile}
-                  />
-                  </div>
-                ))}
-              </nav>
-            </div>
-          ))}
+                  <span className={["block whitespace-nowrap", textMotion].join(" ")}>{t(group.labelKey)}</span>
+                </h2>
+                <nav className="flex flex-col gap-1">
+                  {items.map((item) => (
+                    <SidebarNavItem
+                      key={item.to}
+                      to={item.to}
+                      icon={item.icon}
+                      label={t(item.labelKey)}
+                      collapsed={collapsed}
+                      onClick={onCloseMobile}
+                    />
+                  ))}
+                </nav>
+              </section>
+            );
+          })}
         </div>
 
-        {/* FOOTER */}
-        <div className="shrink-0 border-t border-white/[0.06] p-3">
-          <div
-            className={[
-              "relative flex h-[64px]",
-              "items-center overflow-hidden rounded-xl",
-              "border border-[#77FF00]/10",
-              "bg-[#111C13]",
-            ].join(" ")}
-          >
-            {/* FOOTER ICON */}
-            <div
-              className={[
-                "absolute top-1/2",
-                "flex h-10 w-10",
-                "items-center justify-center",
-                "-translate-y-1/2",
-                "rounded-xl",
-                "border border-[#77FF00]/15",
-                "bg-[#77FF00]/[0.08]",
-
-                "transition-[left,transform]",
-                "duration-[320ms]",
-                "ease-[cubic-bezier(0.22,1,0.36,1)]",
-                "motion-reduce:transition-none",
-
-                collapsed
-                  ? [
-                      "min-[901px]:left-1/2",
-                      "min-[901px]:-translate-x-1/2",
-                    ].join(" ")
-                  : ["min-[901px]:left-2", "min-[901px]:translate-x-0"].join(
-                      " ",
-                    ),
-
-                "max-[900px]:left-2",
-                "max-[900px]:translate-x-0",
-              ].join(" ")}
-            >
-              <ShieldCheck
-                size={20}
-                aria-hidden="true"
-                className="text-[#77FF00]"
-              />
-            </div>
-
-            {/* FOOTER TEXT */}
-            <div
-              className={[
-                "ml-[60px] min-w-0 flex-1",
-                "overflow-hidden whitespace-nowrap",
-                textMotion,
-              ].join(" ")}
-            >
-              <strong className="block truncate text-[11px] font-semibold text-[#E3EDE5]">
-                {isSystemAdmin ? t("nav.systemRole") : t("nav.platform")}
-              </strong>
-
-              <span className="mt-1 block truncate text-[10px] text-[#8D9D90]">
-                {isSystemAdmin
-                  ? user?.email || user?.username || t("nav.systemAdministration")
-                  : t("nav.systemAdministration")}
-              </span>
-            </div>
-
-            <ChevronRight
-              size={15}
-              aria-hidden="true"
-              className={["mr-2 shrink-0 text-[#657F68]", textMotion].join(" ")}
-            />
+        {/* FOOTER — thẻ gradient giống System Admin */}
+        <div className="relative shrink-0 overflow-hidden rounded-b-[24px] border-t border-[#dceee8] bg-gradient-to-br from-[#e9f7ef] to-[#bce5d5] px-4 py-4">
+          <div aria-hidden="true" className="absolute -bottom-16 -right-16 h-40 w-48 rounded-[50%] border-8 border-white/50" />
+          <div className={["relative flex items-center gap-2 text-[#13796e]", collapsed ? "min-[901px]:justify-center" : ""].join(" ")}>
+            <Activity size={19} />
+            <span className={["text-xs font-bold", textMotion, collapsed ? "min-[901px]:hidden" : ""].join(" ")}>CrabSense</span>
           </div>
+          <p className={["relative mt-1 text-[11px] leading-relaxed text-[#416d69]", collapsed ? "min-[901px]:hidden" : ""].join(" ")}>
+            {t("login.tagline")}
+          </p>
         </div>
       </aside>
     </>

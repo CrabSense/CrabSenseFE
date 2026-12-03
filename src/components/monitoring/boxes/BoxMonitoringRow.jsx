@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect, useRef, useState } from "react";
 
 import { AlertTriangle, Wifi, WifiOff, CircleHelp } from "lucide-react";
@@ -101,8 +102,8 @@ function BoxMonitoringRow({
     <TableRow
       ref={rowRef}
       className={[
-        "border-[#24382A]/70",
-        "hover:bg-white/[0.025]",
+        "border-[#dcebe8]/70",
+        "hover:bg-[#e8f5ef]",
 
         "monitoring-table-row-reveal",
         isVisible ? "is-visible" : "",
@@ -118,11 +119,11 @@ function BoxMonitoringRow({
       {/* BOX */}
       <TableCell className="px-4 py-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <strong className="text-sm font-semibold text-[#F4F7F4]">
+          <strong className="text-sm font-semibold text-[#153b56]">
             {box.code || "—"}
           </strong>
 
-          <span className="text-xs text-[#8C9A90]">
+          <span className="text-xs text-[#526f79]">
             {box.areaName || box.farmName || "—"}
 
             {" / "}
@@ -139,7 +140,7 @@ function BoxMonitoringRow({
           className={[
             "w-fit rounded-full px-2.5 py-1",
             "text-[10px] font-semibold",
-            "border-white/10 bg-white/5 text-[#8C9A90]",
+            "border-[#dcebe8] bg-[#edf6f3] text-[#526f79]",
           ].join(" ")}
         >
           {statusLabel}
@@ -147,24 +148,24 @@ function BoxMonitoringRow({
       </TableCell>
 
       {/* Water is referenced from the area's RAS, not measured per box. */}
-      <TableCell className="px-4 py-4 text-xs text-[#8C9A90]">
+      <TableCell className="px-4 py-4 text-xs text-[#526f79]">
         Tham chiếu nước chung khu
       </TableCell>
 
       {/* DEVICE */}
       <TableCell className="px-4 py-4">
         {deviceOnline === true ? (
-          <div className="flex items-center gap-2 text-xs font-medium text-[#77FF00]">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#147e75]">
             <Wifi size={15} aria-hidden="true" />
             {t("monitoring.online")}
           </div>
         ) : deviceOnline === false ? (
-          <div className="flex items-center gap-2 text-xs font-medium text-[#8C9A90]">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#526f79]">
             <WifiOff size={15} aria-hidden="true" />
             {t("monitoring.offline")}
           </div>
         ) : (
-          <div className="flex items-center gap-2 text-xs text-[#8C9A90]">
+          <div className="flex items-center gap-2 text-xs text-[#526f79]">
             <CircleHelp size={15} aria-hidden="true" />
             {t("monitoring.unknown")}
           </div>
@@ -178,7 +179,7 @@ function BoxMonitoringRow({
             "flex items-center gap-2",
             "text-xs font-semibold",
 
-            alertCount > 0 ? "text-[#FF7777]" : "text-[#8C9A90]",
+            alertCount > 0 ? "text-[#b93838]" : "text-[#526f79]",
           ].join(" ")}
         >
           {alertCount > 0 && <AlertTriangle size={15} aria-hidden="true" />}

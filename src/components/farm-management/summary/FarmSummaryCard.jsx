@@ -1,5 +1,5 @@
-import { ArrowUpRight } from "lucide-react";
-
+// 2026-12-03 02:40 (+07): thẻ tóm tắt bố cục ngang giống Dashboard (icon trái, nhãn + số phải), bỏ mũi tên trang trí.
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Card, CardContent } from "@/components/ui/card";
 
 import { useRevealActive } from "@/components/ui/PageReveal";
@@ -14,15 +14,15 @@ import useTranslation from "@/hooks/useTranslation";
 
 const toneStyles = {
   default: {
-    border: "border-[#24382A]",
-    value: "text-[#F4F7F4]",
-    icon: "border-[#77FF00]/10 bg-[#77FF00]/[0.06] text-[#77FF00]",
+    border: "border-[#dcebe8]",
+    value: "text-[#153b56]",
+    icon: "border-[#147e75]/10 bg-[#147e75]/[0.06] text-[#147e75]",
   },
 
   bio: {
-    border: "border-[#77FF00]/20",
-    value: "text-[#77FF00]",
-    icon: "border-[#77FF00]/20 bg-[#77FF00]/10 text-[#77FF00]",
+    border: "border-[#147e75]/20",
+    value: "text-[#147e75]",
+    icon: "border-[#147e75]/20 bg-[#147e75]/10 text-[#147e75]",
   },
 };
 
@@ -77,13 +77,13 @@ function FarmSummaryCard({
 
         "group h-full min-w-0 gap-0",
         "overflow-hidden rounded-2xl",
-        "bg-[#0D1510] py-0 shadow-none",
+        "bg-[#ffffff] py-0 shadow-none",
 
         "transition-[border-color,background-color,box-shadow]",
         "duration-[220ms] ease-out",
 
-        "hover:border-[#77FF00]/30",
-        "hover:bg-[#111C15]",
+        "hover:border-[#147e75]/30",
+        "hover:bg-[#f7fbfa]",
         "hover:shadow-[0_10px_30px_rgba(0,0,0,0.15)]",
 
         styles.border,
@@ -92,43 +92,23 @@ function FarmSummaryCard({
         animationDelay: `${cardDelay}ms`,
       }}
     >
-      <CardContent className="flex h-full flex-col justify-between gap-5 p-5">
-        {/* ====================================
-            CARD HEADER
-           ==================================== */}
-
-        <div className="flex items-start justify-between gap-3">
-          {/* SUMMARY ICON */}
-          <div
-            className={[
-              "flex h-11 w-11 shrink-0",
-              "items-center justify-center",
-              "rounded-xl border",
-              styles.icon,
-            ].join(" ")}
-          >
-            {Icon && <Icon size={20} strokeWidth={1.8} aria-hidden="true" />}
-          </div>
-
-          {/* ARROW ICON */}
-          <ArrowUpRight
-            size={16}
-            aria-hidden="true"
-            className={[
-              "text-[#647466]",
-              "transition-colors duration-200",
-              "group-hover:text-[#77FF00]",
-            ].join(" ")}
-          />
+      <CardContent className="flex h-full items-center gap-4 p-5">
+        {/* SUMMARY ICON */}
+        <div
+          className={[
+            "flex h-12 w-12 shrink-0",
+            "items-center justify-center",
+            "rounded-xl border",
+            styles.icon,
+          ].join(" ")}
+        >
+          {Icon && <Icon size={22} strokeWidth={1.8} aria-hidden="true" />}
         </div>
 
-        {/* ====================================
-            SUMMARY CONTENT
-           ==================================== */}
-
-        <div className="min-w-0">
+        {/* SUMMARY CONTENT */}
+        <div className="min-w-0 flex-1">
           {/* TRANSLATED LABEL */}
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.1em] text-[#8C9A90]">
+          <p className="mb-1.5 text-[13px] font-semibold text-[#526f79]">
             {displayLabel}
           </p>
 

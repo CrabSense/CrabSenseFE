@@ -1,4 +1,7 @@
+// 2026-12-03 02:30 (+07): lưới KPI 2 hàng (3 + 2 thẻ rộng); vòng % hộp hoạt động và thanh mức IoT tính từ số liệu thật; nút xem chi tiết cảnh báo.
 
+import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import {
   Box,
   Activity,
@@ -37,6 +40,38 @@ function percentageDisplay(value) {
     : "—";
 }
 
+function RingGauge({ percent }) {
+  const p = Math.max(0, Math.min(100, Number(percent) || 0));
+  const r = 30;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg width="76" height="76" viewBox="0 0 76 76" role="img" aria-label={`${Math.round(p)}%`}>
+      <circle cx="38" cy="38" r={r} fill="none" stroke="#e4f1ed" strokeWidth="8" />
+      <circle
+        cx="38" cy="38" r={r} fill="none" stroke="#147e75" strokeWidth="8" strokeLinecap="round"
+        strokeDasharray={`${(p / 100) * c} ${c}`} transform="rotate(-90 38 38)"
+      />
+      <text x="38" y="43" textAnchor="middle" fontSize="15" fontWeight="700" fill="#153b56">{Math.round(p)}%</text>
+    </svg>
+  );
+}
+
+function LevelBars({ percent }) {
+  const total = 12;
+  const filled = Math.round((Math.max(0, Math.min(100, Number(percent) || 0)) / 100) * total);
+  return (
+    <div className="flex h-12 items-end gap-1" aria-hidden="true">
+      {Array.from({ length: total }, (_, i) => (
+        <span
+          key={i}
+          className={["w-1.5 rounded-sm", i < filled ? "bg-[#147e75]" : "bg-[#dcebe8]"].join(" ")}
+          style={{ height: `${28 + (i / (total - 1)) * 72}%` }}
+        />
+      ))}
+    </div>
+  );
+}
+
 function StatsGrid({ overview }) {
   const { t } = useTranslation();
 
@@ -60,9 +95,9 @@ function StatsGrid({ overview }) {
       className={[
         "mb-6 grid min-w-0 gap-5",
         "grid-cols-1",
-        "sm:grid-cols-2",
-        "xl:grid-cols-3",
-        "2xl:grid-cols-5",
+        "md:grid-cols-6",
+        "[&>*]:md:col-span-3 [&>*]:xl:col-span-2",
+        "[&>*:nth-child(n+4)]:xl:col-span-3",
       ].join(" ")}
     >
       {/* 1. TOTAL BOXES */}
@@ -110,6 +145,11 @@ function StatsGrid({ overview }) {
         description={t("dashboard.activeBoxesDescription")}
         icon={Boxes}
         tone="success"
+        visual={
+          validNumber(overview.activeBoxes) && Number(overview.totalBoxes) > 0 ? (
+            <RingGauge percent={(Number(overview.activeBoxes) / Number(overview.totalBoxes)) * 100} />
+          ) : null
+        }
         index={2}
       />
 
@@ -135,6 +175,17 @@ function StatsGrid({ overview }) {
               ? t("dashboard.action")
               : t("dashboard.clear")
         }
+        action={
+          alertCount > 0 ? (
+            <Link
+              to="/alerts"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#f0bcbc] bg-white px-3.5 py-1.5 text-xs font-bold text-[#b93838] no-underline hover:bg-[#fff1f1]"
+            >
+              {t("dashboard.viewDetails")}
+              <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          ) : null
+        }
         index={3}
       />
 
@@ -151,6 +202,7 @@ function StatsGrid({ overview }) {
         description={t("dashboard.connectedDevices")}
         icon={Wifi}
         tone="bio"
+        visual={validNumber(overview.iotOnlinePercentage) ? <LevelBars percent={overview.iotOnlinePercentage} /> : null}
         index={4}
       />
     </section>

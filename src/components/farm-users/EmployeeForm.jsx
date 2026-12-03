@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
@@ -25,14 +26,14 @@ function managersOfArea(managers, areaId) {
 }
 
 const inputClass =
-  "w-full rounded-xl border border-white/10 " +
-  "bg-[#0B120D] px-4 py-3 text-sm text-[#F4F7F4] " +
-  "placeholder:text-[#718376] outline-none " +
-  "transition-colors focus:border-[#77FF00]/60 " +
+  "w-full rounded-xl border border-[#dcebe8] " +
+  "bg-[#f7fbfa] px-4 py-3 text-sm text-[#153b56] " +
+  "placeholder:text-[#64818b] outline-none " +
+  "transition-colors focus:border-[#147e75]/60 " +
   "disabled:cursor-not-allowed disabled:opacity-50";
 
 const labelClass =
-  "mb-1.5 block text-xs font-semibold text-[#B7C8B9]";
+  "mb-1.5 block text-xs font-semibold text-[#244b60]";
 
 export default function EmployeeForm({
   employee = null,
@@ -163,8 +164,8 @@ export default function EmployeeForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
-      <div className="flex items-center gap-3 border-b border-white/10 pb-4">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#77FF00]/20 bg-[#77FF00]/10 text-[#77FF00]">
+      <div className="flex items-center gap-3 border-b border-[#dcebe8] pb-4">
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#147e75]/20 bg-[#147e75]/10 text-[#147e75]">
           {isEdit ? (
             <UserRoundCog size={22} />
           ) : (
@@ -173,10 +174,10 @@ export default function EmployeeForm({
         </div>
 
         <div>
-          <h2 className="text-lg font-bold text-[#F4F7F4]">
+          <h2 className="text-lg font-bold text-[#153b56]">
             {isEdit ? "Edit Employee" : "Create Employee"}
           </h2>
-          <p className="text-xs text-[#91A395]">
+          <p className="text-xs text-[#64818b]">
             {isEdit
               ? "Update employee information."
               : "Create a Farm Manager or Farm Staff account."}
@@ -277,7 +278,7 @@ export default function EmployeeForm({
             required
             disabled={loading}
           />
-          <p className="mt-1.5 text-xs text-[#8C9F90]">
+          <p className="mt-1.5 text-xs text-[#64818b]">
             Minimum 8 characters. Share credentials securely.
           </p>
         </div>
@@ -372,12 +373,12 @@ export default function EmployeeForm({
         </p>
       )}
 
-      <div className="flex justify-end gap-3 border-t border-white/10 pt-4">
+      <div className="flex justify-end gap-3 border-t border-[#dcebe8] pt-4">
         <button
           type="button"
           onClick={onCancel}
           disabled={loading}
-          className="rounded-xl border border-white/15 px-4 py-2.5 text-sm text-[#C0CFC2] hover:bg-white/5 disabled:opacity-50"
+          className="rounded-xl border border-[#dcebe8] px-4 py-2.5 text-sm text-[#244b60] hover:bg-[#edf6f3] disabled:opacity-50"
         >
           Cancel
         </button>
@@ -385,7 +386,7 @@ export default function EmployeeForm({
         <button
           type="submit"
           disabled={loading || (needsManager && Boolean(form.farmingAreaId) && !areaManagers.length)}
-          className="flex items-center gap-2 rounded-xl bg-[#77FF00] px-5 py-2.5 text-sm font-bold text-[#101B11] hover:bg-[#91FF37] disabled:opacity-50"
+          className="flex items-center gap-2 rounded-xl bg-[#147e75] px-5 py-2.5 text-sm font-bold text-[#f7fbfa] hover:bg-[#13796e] disabled:opacity-50"
         >
           {loading && (
             <LoaderCircle size={16} className="animate-spin" />

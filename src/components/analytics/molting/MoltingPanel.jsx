@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Activity, Waves, Inbox } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -56,16 +57,16 @@ function MoltingStatItem({ label, value, language, index }) {
     <div
       className={[
         "flex min-w-0 flex-col gap-2",
-        "rounded-xl bg-[#111C15] p-4",
+        "rounded-xl bg-[#f7fbfa] p-4",
         isRevealActive ? "operation-item-reveal" : "",
       ].join(" ")}
       style={{
         animationDelay: `${220 + index * 80}ms`,
       }}
     >
-      <span className="text-[10px] font-medium text-[#8C9A90]">{label}</span>
+      <span className="text-[10px] font-medium text-[#526f79]">{label}</span>
 
-      <strong className="text-xl font-semibold tabular-nums text-[#F4F7F4]">
+      <strong className="text-xl font-semibold tabular-nums text-[#153b56]">
         <AnimatedKpiValue
           value={displayValue}
           numericValue={hasValidValue ? value : null}
@@ -133,8 +134,8 @@ function MoltingPanel({ report }) {
     <Card
       className={[
         "h-full min-w-0 gap-0 overflow-hidden",
-        "rounded-2xl border border-[#24382A]",
-        "bg-[#0D1510] py-0 shadow-none",
+        "rounded-2xl border border-[#dcebe8]",
+        "bg-[#ffffff] py-0 shadow-none",
       ].join(" ")}
     >
       {/* ======================================
@@ -144,15 +145,15 @@ function MoltingPanel({ report }) {
       <CardHeader className="p-6 pb-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#77FF00]">
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#147e75]">
               {t("analytics.moltingCategory")}
             </p>
 
-            <CardTitle className="text-lg font-semibold text-[#F4F7F4]">
+            <CardTitle className="text-lg font-semibold text-[#153b56]">
               {t("analytics.moltingPerformance")}
             </CardTitle>
 
-            <p className="mt-2 text-xs leading-relaxed text-[#8C9A90]">
+            <p className="mt-2 text-xs leading-relaxed text-[#526f79]">
               {selectedAreaId
                 ? `${t("analytics.selectedAreaDescription")} ${
                     selectedArea?.name ?? t("analytics.selectedFarmingArea")
@@ -161,7 +162,7 @@ function MoltingPanel({ report }) {
             </p>
           </div>
 
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#77FF00]/15 bg-[#77FF00]/[0.06] text-[#77FF00]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#147e75]/15 bg-[#147e75]/[0.06] text-[#147e75]">
             <Waves size={19} aria-hidden="true" />
           </div>
         </div>
@@ -175,13 +176,13 @@ function MoltingPanel({ report }) {
         {!data ? (
           // EMPTY STATE
           <div className="flex min-h-[220px] flex-col items-center justify-center gap-3 text-center">
-            <Inbox size={28} className="text-[#647466]" aria-hidden="true" />
+            <Inbox size={28} className="text-[#64818b]" aria-hidden="true" />
 
-            <p className="text-sm font-medium text-[#F4F7F4]">
+            <p className="text-sm font-medium text-[#153b56]">
               {t("analytics.noMoltingData")}
             </p>
 
-            <p className="max-w-xs text-xs leading-relaxed text-[#8C9A90]">
+            <p className="max-w-xs text-xs leading-relaxed text-[#526f79]">
               {t("analytics.noMoltingBreakdown")}
             </p>
           </div>
@@ -191,11 +192,11 @@ function MoltingPanel({ report }) {
                 MOLTING RATE
                ================================== */}
 
-            <div className="rounded-xl border border-[#77FF00]/10 bg-[#77FF00]/[0.035] p-5">
-              <div className="mb-3 flex items-center gap-2 text-xs font-medium text-[#8C9A90]">
+            <div className="rounded-xl border border-[#147e75]/10 bg-[#147e75]/[0.035] p-5">
+              <div className="mb-3 flex items-center gap-2 text-xs font-medium text-[#526f79]">
                 <Activity
                   size={15}
-                  className="text-[#77FF00]"
+                  className="text-[#147e75]"
                   aria-hidden="true"
                 />
 
@@ -206,7 +207,7 @@ function MoltingPanel({ report }) {
                 className={[
                   "block text-4xl font-semibold",
                   "tracking-tight tabular-nums",
-                  "text-[#77FF00]",
+                  "text-[#147e75]",
                   "sm:text-[44px]",
                 ].join(" ")}
               >
@@ -219,7 +220,7 @@ function MoltingPanel({ report }) {
                 />
               </strong>
 
-              <p className="mt-3 text-xs text-[#647466]">
+              <p className="mt-3 text-xs text-[#64818b]">
                 {t("analytics.moltingRateDescription")}
               </p>
             </div>

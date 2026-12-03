@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect, useState } from "react";
 
 import {
@@ -32,10 +33,10 @@ import useTranslation from "../hooks/useTranslation";
 import PageReveal from "../components/ui/PageReveal";
 
 const inputClassName = [
-  "border-[#24382A]",
-  "bg-[#050806] text-[#F4F7F4]",
-  "focus-visible:border-[#77FF00]/40",
-  "focus-visible:ring-[#77FF00]/15",
+  "border-[#dcebe8]",
+  "bg-[#edf6f5] text-[#153b56]",
+  "focus-visible:border-[#147e75]/40",
+  "focus-visible:ring-[#147e75]/15",
 ].join(" ");
 
 function Settings() {
@@ -128,7 +129,7 @@ function Settings() {
   // ============================================
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-[1600px] space-y-6 text-[#F4F7F4]">
+    <main className="mx-auto w-full min-w-0 max-w-[1600px] space-y-6 text-[#153b56]">
       {/* ======================================
           1. SETTINGS HEADER
           Delay: 0ms
@@ -137,7 +138,7 @@ function Settings() {
       <PageReveal delay={0}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="mb-2 flex items-center gap-2 text-[#77FF00]">
+            <div className="mb-2 flex items-center gap-2 text-[#147e75]">
               <Settings2 size={15} />
 
               <span className="text-[10px] font-bold uppercase tracking-[0.15em]">
@@ -145,17 +146,17 @@ function Settings() {
               </span>
             </div>
 
-            <h1 className="text-2xl font-semibold tracking-tight text-[#F4F7F4] sm:text-3xl">
+            <h1 className="text-2xl font-semibold tracking-tight text-[#153b56] sm:text-3xl">
               {t("settings.title")}
             </h1>
 
-            <p className="mt-2 text-sm text-[#8C9A90]">
+            <p className="mt-2 text-sm text-[#526f79]">
               {t("settings.description")}
             </p>
           </div>
 
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#77FF00]/20 bg-[#77FF00]/5">
-            <Settings2 size={20} className="text-[#77FF00]" />
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#147e75]/20 bg-[#147e75]/5">
+            <Settings2 size={20} className="text-[#147e75]" />
           </div>
         </div>
       </PageReveal>
@@ -171,19 +172,19 @@ function Settings() {
            ==================================== */}
 
         <PageReveal delay={90} className="h-full">
-          <Card className="h-full gap-0 border-[#24382A] bg-[#0D1510] py-0 text-[#F4F7F4] shadow-none">
-            <CardHeader className="border-b border-[#24382A] px-5 py-5">
+          <Card className="h-full gap-0 border-[#dcebe8] bg-[#ffffff] py-0 text-[#153b56] shadow-none">
+            <CardHeader className="border-b border-[#dcebe8] px-5 py-5">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#77FF00]/10">
-                  <Monitor size={19} className="text-[#77FF00]" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#147e75]/10">
+                  <Monitor size={19} className="text-[#147e75]" />
                 </div>
 
                 <div className="min-w-0">
-                  <CardTitle className="text-base text-[#F4F7F4]">
+                  <CardTitle className="text-base text-[#153b56]">
                     {t("settings.display")}
                   </CardTitle>
 
-                  <CardDescription className="mt-1 text-xs text-[#8C9A90]">
+                  <CardDescription className="mt-1 text-xs text-[#526f79]">
                     {t("settings.displayDescription")}
                   </CardDescription>
                 </div>
@@ -195,18 +196,18 @@ function Settings() {
                 <div className="flex items-start gap-3">
                   <Languages
                     size={17}
-                    className="mt-0.5 shrink-0 text-[#77FF00]"
+                    className="mt-0.5 shrink-0 text-[#147e75]"
                   />
 
                   <div className="min-w-0">
                     <Label
                       htmlFor="settings-language"
-                      className="text-[#DCE4DE]"
+                      className="text-[#244b60]"
                     >
                       {t("settings.language")}
                     </Label>
 
-                    <p className="mt-1 text-xs text-[#8C9A90]">
+                    <p className="mt-1 text-xs text-[#526f79]">
                       {t("settings.languageDescription")}
                     </p>
                   </div>
@@ -220,14 +221,14 @@ function Settings() {
                   }
                   className={[
                     "h-10 w-full rounded-lg",
-                    "border border-[#24382A]",
-                    "bg-[#050806] px-3",
-                    "text-sm text-[#F4F7F4]",
+                    "border border-[#dcebe8]",
+                    "bg-[#edf6f5] px-3",
+                    "text-sm text-[#153b56]",
                     "outline-none",
                     "transition-[border-color,box-shadow]",
                     "duration-200",
-                    "focus:border-[#77FF00]/40",
-                    "focus:ring-2 focus:ring-[#77FF00]/15",
+                    "focus:border-[#147e75]/40",
+                    "focus:ring-2 focus:ring-[#147e75]/15",
                   ].join(" ")}
                 >
                   <option value="vi">Tiếng Việt</option>
@@ -245,19 +246,19 @@ function Settings() {
            ==================================== */}
 
         <PageReveal delay={170} className="h-full">
-          <Card className="h-full gap-0 border-[#24382A] bg-[#0D1510] py-0 text-[#F4F7F4] shadow-none">
-            <CardHeader className="border-b border-[#24382A] px-5 py-5">
+          <Card className="h-full gap-0 border-[#dcebe8] bg-[#ffffff] py-0 text-[#153b56] shadow-none">
+            <CardHeader className="border-b border-[#dcebe8] px-5 py-5">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#77FF00]/10">
-                  <Activity size={19} className="text-[#77FF00]" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#147e75]/10">
+                  <Activity size={19} className="text-[#147e75]" />
                 </div>
 
                 <div className="min-w-0">
-                  <CardTitle className="text-base text-[#F4F7F4]">
+                  <CardTitle className="text-base text-[#153b56]">
                     {t("settings.monitoring")}
                   </CardTitle>
 
-                  <CardDescription className="mt-1 text-xs text-[#8C9A90]">
+                  <CardDescription className="mt-1 text-xs text-[#526f79]">
                     {t("settings.monitoringDescription")}
                   </CardDescription>
                 </div>
@@ -270,18 +271,18 @@ function Settings() {
                 <div className="flex items-start gap-3">
                   <RefreshCw
                     size={17}
-                    className="mt-0.5 shrink-0 text-[#77FF00]"
+                    className="mt-0.5 shrink-0 text-[#147e75]"
                   />
 
                   <div className="min-w-0">
                     <Label
                       htmlFor="settings-refresh"
-                      className="text-[#DCE4DE]"
+                      className="text-[#244b60]"
                     >
                       {t("settings.refreshInterval")}
                     </Label>
 
-                    <p className="mt-1 text-xs text-[#8C9A90]">
+                    <p className="mt-1 text-xs text-[#526f79]">
                       {t("settings.refreshDescription")}
                     </p>
                   </div>
@@ -301,25 +302,25 @@ function Settings() {
                     className={`${inputClassName} pr-20`}
                   />
 
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#8C9A90]">
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#526f79]">
                     {t("settings.seconds")}
                   </span>
                 </div>
               </div>
 
-              <div className="h-px bg-[#24382A]" />
+              <div className="h-px bg-[#dcebe8]" />
 
               {/* ALERTS - TEMPORARILY DISABLED */}
               <div className="flex items-center justify-between gap-4 opacity-60">
                 <div className="flex items-start gap-3">
-                  <Bell size={17} className="mt-0.5 shrink-0 text-[#77FF00]" />
+                  <Bell size={17} className="mt-0.5 shrink-0 text-[#147e75]" />
 
                   <div className="min-w-0">
-                    <Label htmlFor="settings-alerts" className="text-[#DCE4DE]">
+                    <Label htmlFor="settings-alerts" className="text-[#244b60]">
                       {t("settings.alerts")}
                     </Label>
 
-                    <p className="mt-1 text-xs text-[#8C9A90]">
+                    <p className="mt-1 text-xs text-[#526f79]">
                       {t("settings.alertsDescription")}
                     </p>
                   </div>
@@ -332,7 +333,7 @@ function Settings() {
                   checked={Boolean(settings.alertsEnabled)}
                   disabled
                   readOnly
-                  className="h-4 w-4 shrink-0 accent-[#77FF00]"
+                  className="h-4 w-4 shrink-0 accent-[#147e75]"
                 />
               </div>
             </CardContent>
@@ -355,9 +356,9 @@ function Settings() {
 
               message.type === "success"
                 ? [
-                    "border-[#77FF00]/25",
-                    "bg-[#77FF00]/5",
-                    "text-[#77FF00]",
+                    "border-[#147e75]/25",
+                    "bg-[#147e75]/5",
+                    "text-[#147e75]",
                   ].join(" ")
                 : ["border-red-500/30", "bg-red-500/5", "text-red-400"].join(
                     " ",
@@ -381,8 +382,8 @@ function Settings() {
          ====================================== */}
 
       <PageReveal delay={250}>
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#24382A] bg-[#0D1510] p-4">
-          <span className="text-xs text-[#8C9A90]">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#dcebe8] bg-[#ffffff] p-4">
+          <span className="text-xs text-[#526f79]">
             {hasChanges ? t("settings.unsaved") : t("settings.upToDate")}
           </span>
 
@@ -395,12 +396,12 @@ function Settings() {
               onClick={handleCancel}
               className={[
                 "gap-2",
-                "border-[#24382A]",
-                "bg-[#050806]",
-                "text-[#DCE4DE]",
+                "border-[#dcebe8]",
+                "bg-[#edf6f5]",
+                "text-[#244b60]",
                 "transition-colors duration-200",
-                "hover:bg-[#17251B]",
-                "hover:text-white",
+                "hover:bg-[#e8f5ef]",
+                "hover:text-[#153b56]",
               ].join(" ")}
             >
               <RotateCcw size={15} />
@@ -414,13 +415,13 @@ function Settings() {
               onClick={handleSave}
               className={[
                 "gap-2",
-                "bg-[#77FF00]",
+                "bg-[#147e75]",
                 "font-semibold",
-                "text-[#050806]",
+                "text-white",
                 "transition-[background-color,box-shadow]",
                 "duration-200",
-                "hover:bg-[#63E600]",
-                "hover:shadow-[0_0_16px_rgba(119,255,0,0.15)]",
+                "hover:bg-[#106a62]",
+                "hover:shadow-[0_0_16px_rgba(20,126,117,0.15)]",
               ].join(" ")}
             >
               <Save size={15} />

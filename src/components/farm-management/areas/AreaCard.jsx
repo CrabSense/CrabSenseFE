@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Boxes, Grid3X3, Pencil, Shell, PowerOff, Check } from "lucide-react";
 
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -48,16 +49,16 @@ function AreaStatItem({
     <div
       className={[
         "min-w-0 rounded-lg",
-        "border border-[#24382A]/70",
-        "bg-[#050806]/35 p-2.5",
+        "border border-[#dcebe8]/70",
+        "bg-[#edf6f5]/35 p-2.5",
       ].join(" ")}
     >
-      <Icon size={15} className="mb-2 text-[#77FF00]" aria-hidden="true" />
+      <Icon size={15} className="mb-2 text-[#147e75]" aria-hidden="true" />
 
       <strong
         className={[
           "block text-base font-semibold",
-          "tabular-nums text-[#E8EDE9]",
+          "tabular-nums text-[#244b60]",
         ].join(" ")}
       >
         <AnimatedKpiValue
@@ -69,7 +70,7 @@ function AreaStatItem({
         />
       </strong>
 
-      <span className="text-[10px] text-[#8C9A90]">{label}</span>
+      <span className="text-[10px] text-[#526f79]">{label}</span>
     </div>
   );
 }
@@ -133,7 +134,7 @@ function AreaCard({
     <Card
       className={[
         "group min-w-0 gap-0 overflow-hidden",
-        "rounded-xl bg-[#0D1510] py-0 shadow-none",
+        "rounded-xl bg-[#ffffff] py-0 shadow-none",
 
         // Safe reveal: never hide cards by default.
         isRevealActive ? "farm-area-card-reveal" : "",
@@ -146,14 +147,14 @@ function AreaCard({
 
         selected
           ? [
-              "border-[#77FF00]/40",
-              "bg-[#77FF00]/[0.035]",
-              "shadow-[0_0_0_1px_rgba(119,255,0,0.07)]",
+              "border-[#147e75]/40",
+              "bg-[#147e75]/[0.035]",
+              "shadow-[0_0_0_1px_rgba(20,126,117,0.07)]",
             ].join(" ")
           : [
-              "border-[#24382A]",
+              "border-[#dcebe8]",
               "hover:-translate-y-0.5",
-              "hover:border-[#77FF00]/25",
+              "hover:border-[#147e75]/25",
               "hover:shadow-[0_8px_24px_rgba(0,0,0,0.12)]",
             ].join(" "),
       ].join(" ")}
@@ -173,19 +174,19 @@ function AreaCard({
             "focus-visible:outline-none",
             "focus-visible:ring-2",
             "focus-visible:ring-inset",
-            "focus-visible:ring-[#77FF00]/60",
+            "focus-visible:ring-[#147e75]/60",
           ].join(" ")}
         >
           {/* AREA INFORMATION */}
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               {/* AREA CODE */}
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-[#738477]">
+              <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-[#64818b]">
                 {area.code || t("farm.farmingArea")}
               </p>
 
               {/* AREA NAME */}
-              <h3 className="truncate text-sm font-semibold text-[#F4F7F4]">
+              <h3 className="truncate text-sm font-semibold text-[#153b56]">
                 {area.name}
               </h3>
             </div>
@@ -202,14 +203,14 @@ function AreaCard({
 
                 isActive
                   ? [
-                      "border-[#77FF00]/20",
-                      "bg-[#77FF00]/10",
-                      "text-[#77FF00]",
+                      "border-[#147e75]/20",
+                      "bg-[#147e75]/10",
+                      "text-[#147e75]",
                     ].join(" ")
                   : [
-                      "border-[#7B867E]/20",
-                      "bg-white/[0.04]",
-                      "text-[#9CA89F]",
+                      "border-[#64818b]/20",
+                      "bg-[#edf6f3]",
+                      "text-[#244b60]",
                     ].join(" "),
               ].join(" ")}
             >
@@ -233,7 +234,7 @@ function AreaCard({
 
           {/* SELECTED AREA INDICATOR */}
           {selected && (
-            <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-[#77FF00]">
+            <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-[#147e75]">
               <Check size={13} aria-hidden="true" />
 
               {t("farmAreas.selectedMessage")}
@@ -246,7 +247,7 @@ function AreaCard({
           AREA ACTIONS
          ====================================== */}
 
-      <CardFooter className="flex items-center justify-end gap-2 border-t border-[#24382A] px-3 py-2.5">
+      <CardFooter className="flex items-center justify-end gap-2 border-t border-[#dcebe8] px-3 py-2.5">
         {/* EDIT AREA */}
         <Button
           type="button"
@@ -255,10 +256,10 @@ function AreaCard({
           onClick={() => onEdit?.(area)}
           className={[
             "h-8 gap-1.5 text-xs",
-            "text-[#ACB9AE]",
+            "text-[#416573]",
             "transition-colors duration-200",
-            "hover:bg-[#77FF00]/10",
-            "hover:text-[#77FF00]",
+            "hover:bg-[#147e75]/10",
+            "hover:text-[#147e75]",
           ].join(" ")}
         >
           <Pencil size={13} aria-hidden="true" />
@@ -274,10 +275,10 @@ function AreaCard({
           onClick={() => onDeactivate?.(area)}
           className={[
             "h-8 gap-1.5 text-xs",
-            "text-[#E4B85D]",
+            "text-[#b7791f]",
             "transition-colors duration-200",
-            "hover:bg-[#E4B85D]/10",
-            "hover:text-[#F3CB7B]",
+            "hover:bg-[#b7791f]/10",
+            "hover:text-[#b7791f]",
           ].join(" ")}
         >
           <PowerOff size={13} aria-hidden="true" />

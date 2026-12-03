@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Archive, AlertTriangle, RefreshCw, FolderArchive } from "lucide-react";
@@ -212,15 +213,15 @@ function ArchivedRowList({ activeAreas = [], onRowsChanged, refreshKey = 0 }) {
         {/* HEADER */}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[#E4B85D]">
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[#b7791f]">
               {t("farmRows.archivedCategory")}
             </p>
 
-            <h2 className="text-xl font-semibold tracking-tight text-[#F4F7F4]">
+            <h2 className="text-xl font-semibold tracking-tight text-[#153b56]">
               {t("farmRows.archivedTitle")}
             </h2>
 
-            <p className="mt-2 text-xs text-[#8C9A90]">
+            <p className="mt-2 text-xs text-[#526f79]">
               {t("farmRows.archivedDescription")}
             </p>
           </div>
@@ -234,7 +235,7 @@ function ArchivedRowList({ activeAreas = [], onRowsChanged, refreshKey = 0 }) {
               onClick={() => loadArchivedRows()}
               disabled={loading}
               aria-label={t("farm.refresh")}
-              className="gap-2 border-[#24382A] bg-[#0D1510] text-[#ACB9AE] hover:bg-[#17251B] hover:text-white"
+              className="gap-2 border-[#dcebe8] bg-[#ffffff] text-[#416573] hover:bg-[#e8f5ef] hover:text-[#153b56]"
             >
               <RefreshCw
                 size={14}
@@ -245,11 +246,11 @@ function ArchivedRowList({ activeAreas = [], onRowsChanged, refreshKey = 0 }) {
               {t("farm.refresh")}
             </Button>
 
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E4B85D]/15 bg-[#E4B85D]/[0.05]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#b7791f]/15 bg-[#b7791f]/[0.05]">
               <Archive
                 size={17}
                 aria-hidden="true"
-                className="text-[#E4B85D]"
+                className="text-[#b7791f]"
               />
             </div>
           </div>
@@ -264,7 +265,7 @@ function ArchivedRowList({ activeAreas = [], onRowsChanged, refreshKey = 0 }) {
             aria-busy="true"
           >
             {[1, 2, 3].map((item) => (
-              <Skeleton key={item} className="h-56 rounded-xl bg-[#17251B]" />
+              <Skeleton key={item} className="h-56 rounded-xl bg-[#e8f5ef]" />
             ))}
           </div>
         ) : displayLoadError ? (
@@ -295,19 +296,19 @@ function ArchivedRowList({ activeAreas = [], onRowsChanged, refreshKey = 0 }) {
           /* ============================
               EMPTY STATE
              ============================ */
-          <Card className="border-dashed border-[#24382A] bg-[#0D1510] shadow-none">
+          <Card className="border-dashed border-[#dcebe8] bg-[#ffffff] shadow-none">
             <CardContent className="flex flex-col items-center px-6 py-10 text-center">
               <FolderArchive
                 size={25}
                 aria-hidden="true"
-                className="mb-4 text-[#738477]"
+                className="mb-4 text-[#64818b]"
               />
 
-              <h3 className="text-sm font-semibold text-[#F4F7F4]">
+              <h3 className="text-sm font-semibold text-[#153b56]">
                 {t("farmRows.archivedEmpty")}
               </h3>
 
-              <p className="mt-2 text-xs text-[#8C9A90]">
+              <p className="mt-2 text-xs text-[#526f79]">
                 {t("farmRows.archivedEmptyDescription")}
               </p>
             </CardContent>

@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useCallback, useEffect, useState } from "react";
 
 import useSelectedArea from "../hooks/useSelectedArea";
@@ -100,7 +101,7 @@ function FarmManagement() {
 
   if (loading) {
     return (
-      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#F4F7F4]">
+      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#153b56]">
         <FarmManagementLoading />
       </main>
     );
@@ -108,14 +109,14 @@ function FarmManagement() {
 
   if (error) {
     return (
-      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#F4F7F4]">
+      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#153b56]">
         <FarmManagementError message={error} onRetry={reload} />
       </main>
     );
   }
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-[1600px] space-y-6 text-[#F4F7F4]">
+    <main className="mx-auto w-full min-w-0 max-w-[1600px] space-y-6 text-[#153b56]">
       {/* HEADER */}
       <PageReveal delay={0}>
         <FarmManagementHeader refreshing={refreshing} onRefresh={reload} />

@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useCallback, useState } from "react";
 
 import { Plus, RotateCcw, Grid3X3, AlertTriangle } from "lucide-react";
@@ -211,15 +212,15 @@ function RowList({
            ============================ */}
         <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[#77FF00]">
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[#147e75]">
               {t("farmRows.category")}
             </p>
 
-            <h2 className="text-xl font-semibold tracking-tight text-[#F4F7F4]">
+            <h2 className="text-xl font-semibold tracking-tight text-[#153b56]">
               {t("farmRows.structure")}
             </h2>
 
-            <p className="mt-2 text-xs leading-relaxed text-[#8C9A90]">
+            <p className="mt-2 text-xs leading-relaxed text-[#526f79]">
               {selectedArea
                 ? formatFarmMessage(t("farmRows.manageInArea"), {
                     area: selectedArea.name,
@@ -238,7 +239,7 @@ function RowList({
                 type="button"
                 variant="outline"
                 onClick={() => onSelectRow?.(null)}
-                className="gap-2 border-[#24382A] bg-[#0D1510] text-[#ACB9AE] hover:bg-[#17251B] hover:text-[#F4F7F4]"
+                className="gap-2 border-[#dcebe8] bg-[#ffffff] text-[#416573] hover:bg-[#e8f5ef] hover:text-[#153b56]"
               >
                 <RotateCcw size={14} aria-hidden="true" />
 
@@ -259,7 +260,7 @@ function RowList({
                       t("farm.farmingArea"),
                     )
               }
-              className="gap-2 bg-[#77FF00] font-semibold text-[#050806] hover:bg-[#63E600] disabled:opacity-40"
+              className="gap-2 bg-[#147e75] font-semibold text-white hover:bg-[#106a62] disabled:opacity-40"
             >
               <Plus size={15} aria-hidden="true" />
 
@@ -272,19 +273,19 @@ function RowList({
             NO SELECTED AREA
            ============================ */}
         {!selectedAreaId ? (
-          <Card className="border-dashed border-[#77FF00]/15 bg-[#77FF00]/[0.015] shadow-none">
+          <Card className="border-dashed border-[#147e75]/15 bg-[#147e75]/[0.015] shadow-none">
             <CardContent className="flex flex-col items-center px-6 py-10 text-center">
               <Grid3X3
                 size={25}
-                className="mb-4 text-[#77FF00]"
+                className="mb-4 text-[#147e75]"
                 aria-hidden="true"
               />
 
-              <h3 className="text-sm font-semibold text-[#DCE7DE]">
+              <h3 className="text-sm font-semibold text-[#244b60]">
                 {t("farmRows.selectArea")}
               </h3>
 
-              <p className="mt-2 max-w-md text-xs leading-relaxed text-[#8C9A90]">
+              <p className="mt-2 max-w-md text-xs leading-relaxed text-[#526f79]">
                 {t("farmRows.selectAreaDescription")}
               </p>
             </CardContent>
@@ -293,26 +294,26 @@ function RowList({
           /* ============================
               EMPTY ROW STATE
              ============================ */
-          <Card className="border-dashed border-[#24382A] bg-[#0D1510] shadow-none">
+          <Card className="border-dashed border-[#dcebe8] bg-[#ffffff] shadow-none">
             <CardContent className="flex flex-col items-center px-6 py-10 text-center">
               <Grid3X3
                 size={25}
-                className="mb-4 text-[#77FF00]"
+                className="mb-4 text-[#147e75]"
                 aria-hidden="true"
               />
 
-              <h3 className="text-sm font-semibold text-[#F4F7F4]">
+              <h3 className="text-sm font-semibold text-[#153b56]">
                 {t("farmRows.emptyTitle")}
               </h3>
 
-              <p className="mt-2 text-xs text-[#8C9A90]">
+              <p className="mt-2 text-xs text-[#526f79]">
                 {t("farmRows.emptyDescription")}
               </p>
 
               <Button
                 type="button"
                 onClick={handleCreate}
-                className="mt-5 gap-2 bg-[#77FF00] text-[#050806] hover:bg-[#63E600]"
+                className="mt-5 gap-2 bg-[#147e75] text-white hover:bg-[#106a62]"
               >
                 <Plus size={15} aria-hidden="true" />
 

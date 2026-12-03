@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -12,14 +13,14 @@ import { translateFarmStatus } from "@/utils/farmTranslations";
 // BOX STATUS COLORS
 // ============================
 const statusColors = {
-  empty: "text-[#8C9A90] bg-[#8C9A90]",
-  active: "text-[#77FF00] bg-[#77FF00]",
-  occupied: "text-[#77FF00] bg-[#77FF00]",
-  molting: "text-[#8EE7FF] bg-[#8EE7FF]",
-  quarantine: "text-[#FF7B7B] bg-[#FF7B7B]",
-  maintenance: "text-[#A8A8A8] bg-[#A8A8A8]",
-  harvested: "text-[#BD9CFF] bg-[#BD9CFF]",
-  watch: "text-[#E4B85D] bg-[#E4B85D]",
+  empty: "text-[#526f79] bg-[#526f79]",
+  active: "text-[#147e75] bg-[#147e75]",
+  occupied: "text-[#147e75] bg-[#147e75]",
+  molting: "text-[#1b7ea8] bg-[#1b7ea8]",
+  quarantine: "text-[#b93838] bg-[#b93838]",
+  maintenance: "text-[#64818b] bg-[#64818b]",
+  harvested: "text-[#6b4fc4] bg-[#6b4fc4]",
+  watch: "text-[#b7791f] bg-[#b7791f]",
 };
 
 function BoxForm({ form, onChange, disabled = false, isOccupied = false }) {
@@ -59,10 +60,10 @@ function BoxForm({ form, onChange, disabled = false, isOccupied = false }) {
           BOX CODE
          ============================ */}
       <div className="space-y-2">
-        <Label htmlFor="box-code" className="text-xs text-[#ACB9AE]">
+        <Label htmlFor="box-code" className="text-xs text-[#416573]">
           {t("farm.boxCode")}
 
-          <span className="ml-1 text-[#77FF00]" aria-hidden="true">
+          <span className="ml-1 text-[#147e75]" aria-hidden="true">
             *
           </span>
         </Label>
@@ -77,11 +78,11 @@ function BoxForm({ form, onChange, disabled = false, isOccupied = false }) {
           placeholder="BOX-0001"
           required
           className={[
-            "border-[#24382A] bg-[#0D1510]",
-            "text-[#DCE4DE]",
-            "placeholder:text-[#647466]",
-            "focus-visible:border-[#77FF00]/40",
-            "focus-visible:ring-[#77FF00]/15",
+            "border-[#dcebe8] bg-[#ffffff]",
+            "text-[#244b60]",
+            "placeholder:text-[#64818b]",
+            "focus-visible:border-[#147e75]/40",
+            "focus-visible:ring-[#147e75]/15",
           ].join(" ")}
         />
       </div>
@@ -90,7 +91,7 @@ function BoxForm({ form, onChange, disabled = false, isOccupied = false }) {
           BOX STATUS
          ============================ */}
       <div className="space-y-2">
-        <Label htmlFor="box-status" className="text-xs text-[#ACB9AE]">
+        <Label htmlFor="box-status" className="text-xs text-[#416573]">
           {t("farm.status")}
         </Label>
 
@@ -101,7 +102,7 @@ function BoxForm({ form, onChange, disabled = false, isOccupied = false }) {
              ============================ */
           <div
             id="box-status"
-            className="flex min-h-11 flex-wrap items-center gap-2 rounded-lg border border-[#24382A] bg-[#0D1510] px-3 py-2"
+            className="flex min-h-11 flex-wrap items-center gap-2 rounded-lg border border-[#dcebe8] bg-[#ffffff] px-3 py-2"
             aria-label={`${t("farmBoxes.currentStatus")}: ${translatedStatus}`}
           >
             {/* STATUS COLOR DOT */}
@@ -113,13 +114,13 @@ function BoxForm({ form, onChange, disabled = false, isOccupied = false }) {
             {/* TRANSLATED STATUS */}
             <Badge
               variant="outline"
-              className="border-[#24382A] text-[#DCE4DE]"
+              className="border-[#dcebe8] text-[#244b60]"
             >
               {translatedStatus}
             </Badge>
 
             {/* WORKFLOW EXPLANATION */}
-            <span className="text-[11px] leading-relaxed text-[#738477]">
+            <span className="text-[11px] leading-relaxed text-[#64818b]">
               {t("farm.boxWorkflowManaged")}
             </span>
           </div>
@@ -135,11 +136,11 @@ function BoxForm({ form, onChange, disabled = false, isOccupied = false }) {
             disabled={disabled}
             className={[
               "flex h-10 w-full rounded-lg border",
-              "border-[#24382A] bg-[#0D1510]",
-              "px-3 text-sm text-[#DCE4DE]",
+              "border-[#dcebe8] bg-[#ffffff]",
+              "px-3 text-sm text-[#244b60]",
               "outline-none",
-              "focus:border-[#77FF00]/40",
-              "focus:ring-2 focus:ring-[#77FF00]/15",
+              "focus:border-[#147e75]/40",
+              "focus:ring-2 focus:ring-[#147e75]/15",
               "disabled:cursor-not-allowed",
               "disabled:opacity-50",
             ].join(" ")}

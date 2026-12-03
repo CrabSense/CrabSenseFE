@@ -1,3 +1,4 @@
+// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 
 import {
   Card,
@@ -41,17 +42,17 @@ function HealthBreakdown({
       className={[
         "h-full min-w-0 gap-6",
         "rounded-2xl border",
-        "border-[#24382A]",
-        "bg-[#0D1510]",
+        "border-[#dcebe8]",
+        "bg-[#ffffff]",
         "shadow-none",
       ].join(" ")}
     >
       <CardHeader className="gap-1.5 px-6">
-        <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#77FF00]">
+        <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#147e75]">
           {t("dashboard.systemHealthCategory")}
         </p>
 
-        <CardTitle className="text-lg font-semibold tracking-tight text-[#F4F7F4]">
+        <CardTitle className="text-lg font-semibold tracking-tight text-[#153b56]">
           {t("dashboard.healthBreakdown")}
         </CardTitle>
       </CardHeader>
