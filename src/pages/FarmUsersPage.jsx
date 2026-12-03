@@ -27,6 +27,25 @@ import useSelectedArea from "../hooks/useSelectedArea";
 
 const ROLES = ["FarmManager", "FarmStaff"];
 
+function assignedAreaId(user) {
+  if (user?.role === "FarmManager") {
+    const areaIds = user.farmingAreaIds || [];
+    if (areaIds.length > 0) {
+      return areaIds.length === 1 ? areaIds[0] : null;
+    }
+  }
+
+  return user?.farmingAreaId || null;
+}
+
+function managesArea(user, areaId) {
+  return Boolean(
+    areaId &&
+      (user.farmingAreaId === areaId ||
+        (user.farmingAreaIds || []).includes(areaId))
+  );
+}
+
 const buttonSecondary =
   "inline-flex items-center justify-center gap-1.5 " +
   "rounded-lg border border-[#dcebe8] bg-[#edf6f3] " +
@@ -113,7 +132,11 @@ export default function FarmUsersPage({
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [modalError, setModalError] = useState("");
+  const [modalNotice, setModalNotice] = useState("");
   const [notice, setNotice] = useState("");
+  const [roleEditing, setRoleEditing] = useState(false);
+  const [roleDraft, setRoleDraft] = useState("");
+  const [managerDraft, setManagerDraft] = useState("");
   const { areas, selectedAreaId } = useSelectedArea();
 
   const loadUsers = useCallback(async (initial = false) => {
@@ -204,6 +227,8 @@ export default function FarmUsersPage({
     setSelected(user);
     setPassword("");
     setModalError("");
+    setModalNotice("");
+    setRoleEditing(false);
     setNotice("");
   }
 
@@ -213,6 +238,61 @@ export default function FarmUsersPage({
     setSelected(null);
     setPassword("");
     setModalError("");
+    setModalNotice("");
+    setRoleEditing(false);
+  }
+
+  function beginRoleChange() {
+    if (!selected) return;
+    setRoleDraft(
+      selected.role === "FarmManager" ? "FarmStaff" : "FarmManager"
+    );
+    setManagerDraft("");
+    setModalError("");
+    setModalNotice("");
+    setRoleEditing(true);
+  }
+
+  async function saveRoleChange() {
+    if (!selected || !roleDraft || busy) return;
+
+    const managerUserId =
+      selected.role === "FarmManager" && roleDraft === "FarmStaff"
+        ? managerDraft
+        : null;
+
+    if (roleDraft === "FarmStaff" && !managerUserId) {
+      setModalError("Chọn Quản lý trại phụ trách nhân viên này.");
+      return;
+    }
+
+    setBusy(true);
+    setModalError("");
+    setModalNotice("");
+
+    try {
+      const updated = await farmUsersApi.changeRole(
+        selected.id,
+        roleDraft,
+        managerUserId
+      );
+      if (!updated?.id) {
+        throw new Error("Backend returned invalid employee data.");
+      }
+
+      setSelected(updated);
+      setUsers((current) =>
+        current.map((user) =>
+          user.id === updated.id ? { ...user, ...updated } : user
+        )
+      );
+      setRoleEditing(false);
+      setModalNotice("Role updated successfully.");
+    } catch (err) {
+      setModalError(err.message || "Unable to update employee role.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function execute(operation, successMessage) {
@@ -583,7 +663,7 @@ export default function FarmUsersPage({
                 ["Email", selected.email],
                 ["Role", selected.role],
                 ["Phone", selected.phone],
-                ["Employee ID", selected.employeeId],
+                ["User Code", selected.userCode],
                 [
                   "Status",
                   selected.isActive ? "Active" : "Inactive",
@@ -602,13 +682,113 @@ export default function FarmUsersPage({
                 </div>
               ))}
 
-              <button
-                type="button"
-                className={buttonSecondary}
-                onClick={closeModal}
-              >
-                Close
-              </button>
+              {roleEditing ? (
+                <div className="space-y-4 rounded-xl border border-[#dcebe8] p-4">
+                  <label className="block text-xs font-semibold text-[#244b60]">
+                    New role
+                    <select
+                      value={roleDraft}
+                      onChange={(event) => {
+                        setRoleDraft(event.target.value);
+                        setManagerDraft("");
+                        setModalError("");
+                      }}
+                      disabled={busy}
+                      className="mt-1.5 w-full rounded-xl border border-[#dcebe8] bg-[#f7fbfa] px-4 py-3 text-sm text-[#153b56] outline-none focus:border-[#147e75]/60 disabled:opacity-50"
+                    >
+                      {ROLES.filter((role) => role !== selected.role).map(
+                        (role) => (
+                          <option key={role} value={role}>
+                            {role === "FarmManager" ? "Farm Manager" : "Farm Staff"}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  </label>
+
+                  {selected.role === "FarmManager" &&
+                    roleDraft === "FarmStaff" && (
+                      <label className="block text-xs font-semibold text-[#244b60]">
+                        Responsible Farm Manager
+                        <select
+                          value={managerDraft}
+                          onChange={(event) => {
+                            setManagerDraft(event.target.value);
+                            setModalError("");
+                          }}
+                          disabled={busy || !assignedAreaId(selected)}
+                          className="mt-1.5 w-full rounded-xl border border-[#dcebe8] bg-[#f7fbfa] px-4 py-3 text-sm text-[#153b56] outline-none focus:border-[#147e75]/60 disabled:opacity-50"
+                        >
+                          <option value="">Select a manager</option>
+                          {users
+                            .filter(
+                              (user) =>
+                                user.role === "FarmManager" &&
+                                user.isActive &&
+                                user.id !== selected.id &&
+                                managesArea(user, assignedAreaId(selected))
+                            )
+                            .map((manager) => (
+                              <option key={manager.id} value={manager.id}>
+                                {manager.fullName || manager.username}
+                              </option>
+                            ))}
+                        </select>
+                        {!assignedAreaId(selected) && (
+                          <span className="mt-1 block font-normal text-amber-700">
+                            This manager must have exactly one assigned area before changing roles.
+                          </span>
+                        )}
+                      </label>
+                    )}
+
+                  <div className="flex justify-end gap-3">
+                    <button
+                      type="button"
+                      className={buttonSecondary}
+                      onClick={() => {
+                        setRoleEditing(false);
+                        setModalError("");
+                      }}
+                      disabled={busy}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={saveRoleChange}
+                      disabled={
+                        busy ||
+                        (selected.role === "FarmManager" &&
+                          roleDraft === "FarmStaff" &&
+                          (!assignedAreaId(selected) || !managerDraft))
+                      }
+                      className="rounded-xl bg-[#147e75] px-4 py-2.5 text-sm font-bold text-[#f7fbfa] disabled:opacity-50"
+                    >
+                      {busy ? "Saving..." : "Save role"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex justify-end gap-3">
+                  <button
+                    type="button"
+                    className={buttonSecondary}
+                    onClick={closeModal}
+                    disabled={busy}
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-xl bg-[#147e75] px-4 py-2.5 text-sm font-bold text-[#f7fbfa] disabled:opacity-50"
+                    onClick={beginRoleChange}
+                    disabled={busy}
+                  >
+                    Change role
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -701,6 +881,15 @@ export default function FarmUsersPage({
                 </button>
               </div>
             </form>
+          )}
+
+          {modalNotice && (
+            <div
+              role="status"
+              className="mt-4 rounded-xl border border-[#147e75]/20 bg-[#147e75]/10 px-4 py-3 text-sm text-[#13796e]"
+            >
+              {modalNotice}
+            </div>
           )}
 
           {modalError && (

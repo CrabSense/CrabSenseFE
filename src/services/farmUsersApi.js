@@ -54,10 +54,10 @@ export const farmUsersApi = {
     });
   },
 
-  changeRole(id, role) {
+  changeRole(id, role, managerUserId = null) {
     return unwrap(`/users/${encodeURIComponent(id)}/role`, {
       method: "PATCH",
-      body: JSON.stringify({ role }),
+      body: JSON.stringify({ role, managerUserId }),
     });
   },
 };
