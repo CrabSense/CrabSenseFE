@@ -56,6 +56,13 @@ function FarmManagement() {
     }
   }, [rows, selectedRowId]);
 
+  // 2026-12-03 15:35 (+07): khu chỉ có một hàng nuôi thì tự chọn hàng đó để danh sách hộp hiện ngay.
+  useEffect(() => {
+    if (rows.length === 1) {
+      setSelectedRowId((current) => current ?? rows[0].id);
+    }
+  }, [rows, selectedAreaId]);
+
   // Called after deactivating an area
   const handleAreaDeactivated = useCallback(
     (areaId) => {
