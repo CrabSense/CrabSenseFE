@@ -180,6 +180,52 @@ export const PHASES = {
 };
 export const phaseInfo = phase => PHASES[phase] || { label: phase || "—", tone: "neutral" };
 
+// 2026-12-03 17:30 (+07): tiến trình việc đang chạy theo từng bước, và kết quả từng lượt (có lưu ảnh hay chưa) cho nhật ký.
+const CAPTURE_KINDS = ["scheduled", "immediate"];
+export const isCaptureKind = kind => CAPTURE_KINDS.includes(kind);
+
+/** Các bước của việc đang chạy; null khi khung đang rảnh. state: done | active | todo */
+export function jobSteps(rail, slots = []) {
+  if (!rail?.currentKind) return null;
+  const kind = rail.currentKind;
+  const phase = rail.currentPhase || "moving";
+  const box = slots.find(slot => slot.boxId === rail.currentBoxId);
+  const target = box ? box.boxCode : rail.currentBoxId ? "hộp ngoài lưới" : "";
+  const capture = isCaptureKind(kind) && Boolean(target);
+  const labels = capture
+    ? ["Đã gửi lệnh, chờ mạch nhận",
+      "Mạch đã nhận lệnh, đang di chuyển tới " + target,
+      "Đã tới điểm, chờ khung ổn định rồi chụp ảnh",
+      "Lưu ảnh và hoàn tất"]
+    : ["Đã gửi lệnh, chờ mạch nhận", "Mạch đang thực hiện: " + jobLabel(kind).toLowerCase(), "Hoàn tất"];
+  const at = { moving: 0, received: 1, stopped: capture ? 2 : 1 }[phase] ?? 0;
+  return {
+    title: jobLabel(kind) + (target ? " · " + target : ""),
+    steps: labels.map((label, index) => ({ label, state: index < at ? "done" : index === at ? "active" : "todo" })),
+  };
+}
+
+/** Một lượt trong nhật ký: kết quả bằng chữ dễ hiểu, và đã lưu ảnh hay chưa. */
+export function runOutcome(run) {
+  const reason = String(run?.reason || "").trim();
+  const capture = isCaptureKind(run?.kind);
+  const phase = run?.phase;
+  if (!run?.finishedAt && ["moving", "received", "stopped"].includes(phase)) {
+    return { tone: "busy", text: "Đang chạy: " + phaseInfo(phase).label.toLowerCase(), saved: null };
+  }
+  if (phase === "done") {
+    if (!capture) return { tone: "ok", text: "Hoàn tất", saved: null };
+    return run.mediaAssetId
+      ? { tone: "ok", text: "Đã chụp và lưu ảnh", saved: true }
+      : { tone: "warn", text: "Hoàn tất nhưng chưa thấy ảnh được lưu", saved: false };
+  }
+  if (phase === "gap") {
+    return { tone: "warn", text: "Hụt ảnh sau " + (run.attempts || 0) + " lần thử" + (reason ? ": " + reason : ""), saved: false };
+  }
+  const info = phaseInfo(phase);
+  return { tone: info.tone, text: info.label + (reason ? ": " + reason : ""), saved: capture ? Boolean(run?.mediaAssetId) : null };
+}
+
 /** Lý do mạch từ chối, lấy từ lượt chạy vừa xong. */
 export function motionFailReason(run) {
   if (!run || !["failed", "fault", "lost", "unknown"].includes(run.phase)) return "";

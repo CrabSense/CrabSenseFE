@@ -6,7 +6,7 @@ import {
   daysText, minuteToTime, railErrorMessage, railState, speedMm, speedText, timeToMinute, jobLabel, padMoves, machineJog, viewMm, viewPose, zoneFromCorners, zoneFromPoints, planeExtent, planeDot,
   JOG_STEP_MIN, JOG_STEP_MAX, JOG_UNHOMED_MAX, jogStepCap, motionFailReason,
   jogBlockReason, jogPastFrame, motorMode, crabText, slotList, boxLegs, boxMoveBlockReason, driveToBox, jogWaitMs, aiCameraOptions, idleBoards, railFaultHelp, railStatusNotes,
-  moveBlockReason, checkTarget, railSummary, DEFAULT_ZONE_MARKS, defaultStop, runNowBlockReason, decodeCorners, encodeCorners,
+  moveBlockReason, checkTarget, railSummary, DEFAULT_ZONE_MARKS, defaultStop, jobSteps, runOutcome, runNowBlockReason, decodeCorners, encodeCorners,
 } from "../src/components/rails/railModel.js";
 
 test("schedule time and weekdays", () => {
@@ -365,4 +365,31 @@ test("travel size is empty, or both X and Z above the soft margin", () => {
   assert.match(travelBody("630", "").error, /đủ cả X và Z/);
   assert.match(travelBody("10", "450").error, /lớn hơn 20 mm/);
   assert.match(travelBody("abc", "450").error, /lớn hơn 20 mm/);
+});
+
+// 2026-12-03 17:30 (+07): tiến trình từng bước và kết quả từng lượt.
+test("jobSteps theo pha của việc chụp: gửi lệnh, di chuyển, chờ chụp, lưu ảnh", () => {
+  const slots = [{ boxId: "b1", boxCode: "BOX-0084" }];
+  assert.equal(jobSteps({ currentKind: null }, slots), null);
+  const at = phase => jobSteps({ currentKind: "scheduled", currentPhase: phase, currentBoxId: "b1" }, slots);
+  assert.equal(at("moving").title, "Chụp theo lịch · BOX-0084");
+  assert.deepEqual(at("moving").steps.map(s => s.state), ["active", "todo", "todo", "todo"]);
+  assert.deepEqual(at("received").steps.map(s => s.state), ["done", "active", "todo", "todo"]);
+  assert.match(at("received").steps[1].label, /BOX-0084/);
+  assert.deepEqual(at("stopped").steps.map(s => s.state), ["done", "done", "active", "todo"]);
+});
+
+test("jobSteps việc không chụp chỉ có ba bước", () => {
+  const out = jobSteps({ currentKind: "home", currentPhase: "received" }, []);
+  assert.equal(out.steps.length, 3);
+  assert.deepEqual(out.steps.map(s => s.state), ["done", "active", "todo"]);
+});
+
+test("runOutcome nói rõ đã lưu ảnh, thiếu ảnh, hụt và đang chạy", () => {
+  const done = { kind: "scheduled", phase: "done", finishedAt: "2026-12-03T10:00:00Z", mediaAssetId: "m1" };
+  assert.deepEqual(runOutcome(done), { tone: "ok", text: "Đã chụp và lưu ảnh", saved: true });
+  assert.equal(runOutcome({ ...done, mediaAssetId: null }).saved, false);
+  assert.equal(runOutcome({ kind: "home", phase: "done", finishedAt: "x" }).text, "Hoàn tất");
+  assert.match(runOutcome({ kind: "scheduled", phase: "gap", attempts: 3, reason: "camera lỗi", finishedAt: "x" }).text, /3 lần thử: camera lỗi/);
+  assert.equal(runOutcome({ kind: "scheduled", phase: "stopped" }).tone, "busy");
 });
