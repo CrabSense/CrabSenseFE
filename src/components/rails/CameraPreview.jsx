@@ -84,8 +84,14 @@ function Viewer({ rail }) {
 }
 Viewer.propTypes = { rail: PropTypes.object.isRequired };
 
-export default function CameraPreview({ rail }) {
-  const [on, setOn] = useState(false);
+// 2026-12-03 17:20 (+07): có thể điều khiển từ ngoài (open, onOpenChange) để bấm "Di chuyển tới hộp" xong tự mở camera.
+export default function CameraPreview({ rail, open, onOpenChange }) {
+  const [local, setLocal] = useState(false);
+  const on = open ?? local;
+  const setOn = update => {
+    const next = typeof update === "function" ? update(on) : update;
+    if (onOpenChange) onOpenChange(next); else setLocal(next);
+  };
   return (
     <div className="rail-motor" data-testid="camera-preview">
       <div className="rail-actions">
@@ -97,4 +103,4 @@ export default function CameraPreview({ rail }) {
     </div>
   );
 }
-CameraPreview.propTypes = { rail: PropTypes.object.isRequired };
+CameraPreview.propTypes = { rail: PropTypes.object.isRequired, open: PropTypes.bool, onOpenChange: PropTypes.func };
