@@ -429,8 +429,8 @@ export default function RailSetup() {
   const areaRails = useMemo(() => rails.filter(item => item.farmingAreaId === areaId), [rails, areaId]);
   const areaName = id => areas.find(area => area.id === id)?.name || "Khu chưa rõ";
 
+  // 2026-12-03 15:05 (+07): hộp thoại dùng màu sáng như trang (trước là dark nên còn nền xanh đen và nút xanh neon).
   return (
-    {/* 2026-12-03 15:05 (+07): hộp thoại dùng màu sáng như trang (trước là dark nên còn nền xanh đen và nút xanh neon). */}
     <RailTheme.Provider value="light">
     <div className="rail-light mx-auto flex w-full max-w-[1600px] flex-col gap-5">
       <PageReveal>
