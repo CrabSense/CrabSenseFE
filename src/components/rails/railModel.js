@@ -623,3 +623,15 @@ export const viewTransform = view => {
   return "translate(-50%, -50%) rotate(" + rot + "deg)" + (flip ? " scaleX(-1)" : "");
 };
 export const viewSwapsSides = view => normalizeView(view).rot % 180 === 90;
+
+// 2026-12-03 15:15 (+07): quản trị hệ thống khai báo kích thước vật lý (hành trình X, Z, mm) khi đăng ký hoặc sửa khung.
+// Để trống cả hai thì không gửi (BE giữ nguyên); điền thì phải đủ cả hai và lớn hơn hai lần biên mềm.
+export function travelBody(maxX, maxZ) {
+  const x = String(maxX ?? "").trim().replace(",", ".");
+  const z = String(maxZ ?? "").trim().replace(",", ".");
+  if (x === "" && z === "") return { body: {}, error: "" };
+  if (x === "" || z === "") return { body: {}, error: "Điền đủ cả X và Z, hoặc để trống cả hai." };
+  const error = checkLimits(x, z);
+  if (error) return { body: {}, error };
+  return { body: { maxX: Number(x), maxZ: Number(z) }, error: "" };
+}

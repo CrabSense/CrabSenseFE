@@ -1,3 +1,4 @@
+// 2026-12-03 15:15 (+07): thêm ô kích thước vật lý X và Z (mm) khi đăng ký và sửa khung; trước đây chỉ trại đặt được.
 // 2026-11-30 00:23 (+07): biểu mẫu đăng ký và sửa khung ray (M01, M02).
 // 2026-11-30 23:52 (+07): bỏ ô chọn dãy, dãy do quản trị viên trại chọn.
 // 2026-12-01 10:27 (+07): một bộ mạch gồm cả camera và TMC2209: chỉ gõ mã mạch, không phải tạo thiết bị hay gắn camera riêng.
@@ -12,6 +13,7 @@ import useRailData, { useRailAction } from "../../../components/rails/useRailDat
 import { ActionMessage, Field, RailModal } from "../../../components/rails/RailUi";
 import { kioskLabel, pickedKiosk, usableKiosks } from "./railKiosk";
 import { boardChoices } from "./railBoards";
+import { travelBody } from "../../../components/rails/railModel";
 
 export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
   const [form, setForm] = useState({
@@ -20,6 +22,8 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
     code: rail?.code || "",
     aiServiceId: null,
     kioskId: rail?.kioskId ?? undefined,
+    maxX: rail?.maxX > 0 ? String(rail.maxX) : "",
+    maxZ: rail?.maxZ > 0 ? String(rail.maxZ) : "",
   });
   const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
   const changeArea = areaId => setForm(current => ({ ...current, areaId, controllerCode: "", kioskId: undefined }));
@@ -51,17 +55,19 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
   const choices = boardChoices(boardData.data, usedDevices, rail?.controllerCode);
   const boardCode = form.controllerCode.trim();
   const ready = form.areaId && boardCode && form.code.trim();
+  const travel = travelBody(form.maxX, form.maxZ);
   const boardChanged = rail && boardCode.toLowerCase() !== String(rail.controllerCode || "").toLowerCase();
 
   const submit = event => {
     event.preventDefault();
-    if (!ready) return;
+    if (!ready || travel.error) return;
     const links = {
       controllerCode: boardCode,
       code: form.code.trim(),
       // Danh sách Kiosk chưa đọc được thì giữ Kiosk đã ghép, không để lưu sớm làm mất liên kết.
       kioskId: (kioskData.loading || kioskData.error ? rail?.kioskId : kioskId) || null,
       cameraDeviceId: rail?.cameraDeviceId || null,
+      ...travel.body,
     };
     run(async () => {
       if (rail) {
@@ -118,6 +124,12 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
               {kiosks.map(kiosk => <option key={kiosk.id} value={kiosk.id}>{kioskLabel(kiosk)}</option>)}
             </select>
           </Field>
+          <Field label="Chiều dài trục X (mm)" hint="Hành trình vật lý ngang của khung. Để trống nếu chưa biết, trại sẽ dạy bốn góc sau.">
+            <input inputMode="decimal" value={form.maxX} onChange={e => set("maxX", e.target.value)} placeholder="Ví dụ 630" autoComplete="off" />
+          </Field>
+          <Field label="Chiều cao trục Z (mm)" hint="Hành trình vật lý đứng của khung.">
+            <input inputMode="decimal" value={form.maxZ} onChange={e => set("maxZ", e.target.value)} placeholder="Ví dụ 450" autoComplete="off" />
+          </Field>
           {adding && (
             <Field label="Dịch vụ AI nhận ảnh của khung" hint={ai.error ? "Chưa đọc được dịch vụ AI, nối sau ở Quản lý dịch vụ AI." : !ai.loading && !services.length ? "Chưa có dịch vụ AI đang bật." : "Chọn dịch vụ nhận diện cua lột. Ảnh vẫn được lưu khi chưa nối."}>
               <select value={aiServiceId} onChange={e => set("aiServiceId", e.target.value)} disabled={!services.length}>
@@ -130,10 +142,14 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
         {boardChanged && (
           <p className="rail-warning">Đổi bộ mạch thì trại phải đặt gốc lại, và mạch mới cần nối lại dịch vụ AI.</p>
         )}
+        {travel.error && <p role="alert" className="rail-alert">{travel.error}</p>}
+        {rail && travel.body.maxX && (Number(travel.body.maxX) !== Number(rail.maxX) || Number(travel.body.maxZ) !== Number(rail.maxZ)) && (
+          <p className="rail-warning">Đổi kích thước thì trại nên kiểm tra lại bốn góc và các điểm dừng của hộp.</p>
+        )}
         <ActionMessage error={error} />
         <div className="rail-actions rail-actions-end">
           <button type="button" className="rail-button" onClick={onClose} disabled={busy}>Đóng</button>
-          <button type="submit" className="rail-button rail-button-primary" disabled={busy || !ready}>
+          <button type="submit" className="rail-button rail-button-primary" disabled={busy || !ready || Boolean(travel.error)}>
             {busy ? "Đang lưu..." : rail ? "Lưu thay đổi" : "Đăng ký"}
           </button>
         </div>
