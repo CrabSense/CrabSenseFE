@@ -241,9 +241,8 @@ function Login() {
             <UserRound
               size={21}
               aria-hidden="true"
-              className={`pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 min-[1500px]:left-4 min-[1500px]:!h-[28px] min-[1500px]:!w-[28px] ${
-                hasAuthError ? "text-[#DC2626]" : "text-[#147e75]"
-              }`}
+              className={`pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 min-[1500px]:left-4 min-[1500px]:!h-[28px] min-[1500px]:!w-[28px] ${hasAuthError ? "text-[#DC2626]" : "text-[#147e75]"
+                }`}
             />
             <input
               ref={usernameRef}
@@ -275,9 +274,8 @@ function Login() {
             <LockKeyhole
               size={21}
               aria-hidden="true"
-              className={`pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 min-[1500px]:left-4 min-[1500px]:!h-[28px] min-[1500px]:!w-[28px] ${
-                hasAuthError ? "text-[#DC2626]" : "text-[#147e75]"
-              }`}
+              className={`pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 min-[1500px]:left-4 min-[1500px]:!h-[28px] min-[1500px]:!w-[28px] ${hasAuthError ? "text-[#DC2626]" : "text-[#147e75]"
+                }`}
             />
             <input
               ref={passwordRef}
@@ -390,6 +388,14 @@ function Login() {
             className="mt-3.5 flex min-h-12 w-full items-center justify-center gap-1.5 rounded-2xl border border-[#b9cfc8] bg-white px-3 py-2 text-center text-[13px] font-semibold text-[#153b56] min-[1500px]:mt-4 min-[1500px]:min-h-[52px] min-[1500px]:text-[16px]"
           >
             {t("login.register")}
+            <ArrowRight size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("/traceability/frozen-crab")}
+            className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-[#b9cfc8] bg-[#edf6f3] px-3 py-2 text-center text-[13px] font-semibold text-[#147e75] hover:bg-[#e2f1ed]"
+          >
+            Khách hàng — Truy xuất cua đông lạnh
             <ArrowRight size={18} aria-hidden="true" />
           </button>
         </form>
