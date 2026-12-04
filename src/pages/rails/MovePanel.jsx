@@ -16,6 +16,7 @@ import { useRailAction } from "../../components/rails/useRailData";
 import { ActionMessage, ConfirmModal, Pill } from "../../components/rails/RailUi";
 import SpeedSlider from "../../components/rails/SpeedSlider";
 import CameraPreview from "../../components/rails/CameraPreview";
+import LiveProgress from "./LiveProgress";
 import {
   formatMm, jobLabel, jogBlockReason, jogPastFrame, JOG_STEP_MIN, jogStepCap, machineJog, motorMode,
   viewMm, viewPose,
@@ -29,7 +30,7 @@ const ARROWS = [
   ["down", "Đi xuống", ArrowDown],
 ];
 
-export default function MovePanel({ rail, reload }) {
+export default function MovePanel({ rail, reload, slots = [] }) {
   const { busy, run, clear, error, notice } = useRailAction(reload);
   const zero = useRailAction(reload);
   const speedSave = useRailAction(reload);
@@ -89,6 +90,7 @@ export default function MovePanel({ rail, reload }) {
         <p className="rail-note" data-testid="current-job">
           {jobLabel(rail.currentKind)}{rail.currentKind ? " · " + phaseInfo(rail.currentPhase).label : ""} · {position}
         </p>
+        <LiveProgress rail={rail} slots={slots} />
         {!rail.online && <p className="rail-warning">Mất kết nối.</p>}
         {!rail.homed && !rail.currentKind && !rail.motorsReleased && (
           <p className="rail-warning">Chưa gốc. Đưa cam về vạch rồi Đặt gốc.</p>
@@ -181,4 +183,4 @@ export default function MovePanel({ rail, reload }) {
     </Panel>
   );
 }
-MovePanel.propTypes = { rail: PropTypes.object.isRequired, reload: PropTypes.func.isRequired };
+MovePanel.propTypes = { rail: PropTypes.object.isRequired, reload: PropTypes.func.isRequired, slots: PropTypes.array };

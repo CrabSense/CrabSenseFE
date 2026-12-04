@@ -1,4 +1,4 @@
-import { Gauge, Cpu, MoveHorizontal, Radio, Activity, Brain, HardDrive, DatabaseBackup, Shield, Rocket, ScrollText } from "lucide-react";
+import { UsersRound, Gauge, Cpu, MoveHorizontal, Radio, Activity, Brain, Camera, HardDrive, DatabaseBackup, Shield, Rocket, ScrollText, Terminal } from "lucide-react";
 
 export const SYSTEM_ADMIN_GROUPS = [
   { labelKey: "nav.systemOverviewGroup", items: [
@@ -15,12 +15,17 @@ export const SYSTEM_ADMIN_GROUPS = [
   ] },
   { labelKey: "nav.systemAiGroup", items: [
     { to: "/system/ai", labelKey: "nav.aiManager", icon: Brain },
+    // 2026-12-03 19:15 (+07): chụp và gán nhãn ảnh huấn luyện cua lột.
+    { to: "/system/ai/training", labelKey: "nav.aiTraining", icon: Camera },
+    // 2026-12-04 14:10 (+07): hướng dẫn nối dịch vụ AI cua lột (lệnh PowerShell, khóa API, kiểm tra kết nối).
+    { to: "/system/ai/setup", labelKey: "nav.aiSetup", icon: Terminal },
   ] },
   { labelKey: "nav.systemDataGroup", items: [
     { to: "/system/storage", labelKey: "nav.storageManagement", icon: HardDrive },
     { to: "/system/backup", labelKey: "nav.backupRecovery", icon: DatabaseBackup },
   ] },
   { labelKey: "nav.systemOperationsGroup", items: [
+    { to: "/system/users", labelKey: "nav.systemUsers", icon: UsersRound },
     { to: "/system/security", labelKey: "nav.systemSecurity", icon: Shield },
     { to: "/system/deployment", labelKey: "nav.deployment", icon: Rocket },
     { to: "/system/logs", labelKey: "nav.systemLogs", icon: ScrollText },

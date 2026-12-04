@@ -1,3 +1,6 @@
+// 2026-12-03 15:20 (+07): thêm Bước 2 mở cổng Kiosk trong tường lửa (lệnh openPortScript), đánh lại số bước 3 và 4.
+// 2026-12-03 14:45 (+07): thêm bước "controller đang gửi tín hiệu" và lệnh kiểm tra kết nối (Bước 3) tự chỉ ra chỗ nghẽn: Kiosk, mạng Public/tường lửa, địa chỉ Kiosk trong mạch, bản tin tới Kiosk.
+// 2026-12-03 13:50 (+07): lệnh nối Kiosk và nạp firmware khung ray lấy nhánh main (nhánh feat/rail-device-flow đã gộp vào main, nội dung giống hệt).
 // 2026-12-02 21:40 (+07): các bước nối controller khung ray và cách tự nhận biết bước nào đã xong.
 export const KIOSK_PORT = 8090;
 
@@ -46,6 +49,13 @@ export function guideSteps(kiosks = [], controllers = [], kind = "rail") {
     {
       key: "approve", done: approved.length > 0,
       hint: pending.length ? "Bấm Duyệt ở dòng " + pending[0].deviceCode + " trong thẻ Controller tự đăng ký." : "",
+    },
+    {
+      // 2026-12-03 14:45 (+07): duyệt xong chưa đủ; phải thấy controller gửi tín hiệu (heartbeat do BE tính) mới là nối xong.
+      key: "link", done: rails.some(item => item.linkStatus === "Online"),
+      hint: approved.length && !rails.some(item => item.linkStatus === "Online")
+        ? "Controller đã duyệt nhưng chưa gửi tín hiệu lên. Chạy lệnh kiểm tra ở Bước 4 để biết bị chặn ở đâu."
+        : "",
     },
     { key: "register", done: false, hint: "" },
   ];
@@ -112,7 +122,7 @@ const RAIL_SERIAL = [
     "  } catch { } finally { if ($p.IsOpen) { $p.Close() } }",
     "  if ($found) { break }",
     "}",
-    "if ($found) { Say 'OK' ('Mạch ' + $found.Code + ' ở ' + $found.Port + ', IP ' + $found.Ip + ', Kiosk http://' + $ip + ':8090') } else { foreach ($k in $lastReply.Keys) { $r = ([string]$lastReply[$k]).Trim(); if ($r.Length -gt 200) { $r = $r.Substring(0, 200) }; Say 'CHU Y' ($k + ' trả lời: ' + $(if ($r) { $r } else { '(không có gì)' })) }; Say 'CHU Y' 'Không thấy mạch qua cổng COM nào. Cắm cáp USB, đóng cửa sổ monitor đang giữ cổng, mạch phải chạy firmware feat/rail-device-flow.' }",
+    "if ($found) { Say 'OK' ('Mạch ' + $found.Code + ' ở ' + $found.Port + ', IP ' + $found.Ip + ', Kiosk http://' + $ip + ':8090') } else { foreach ($k in $lastReply.Keys) { $r = ([string]$lastReply[$k]).Trim(); if ($r.Length -gt 200) { $r = $r.Substring(0, 200) }; Say 'CHU Y' ($k + ' trả lời: ' + $(if ($r) { $r } else { '(không có gì)' })) }; Say 'CHU Y' 'Không thấy mạch qua cổng COM nào. Cắm cáp USB, đóng cửa sổ monitor đang giữ cổng, mạch phải chạy firmware main.' }",
     "# 7. Kiểm tra mạch",
     "if ($found -and $found.Ip -match $isIp) {",
     "  try { $s = Invoke-WebRequest ('http://' + $found.Ip + '/api/status') -UseBasicParsing -TimeoutSec 8; Say 'OK' 'Mạch trả lời qua Wi-Fi.' } catch { Say 'CHU Y' 'Máy này chưa gọi được mạch qua Wi-Fi. Kiểm tra cùng mạng Wi-Fi 2,4 GHz.' }",
@@ -204,7 +214,7 @@ export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "
       "Set-Location $dir",
       "# 1. Lấy code mới của Kiosk",
       "git fetch origin 2>&1 | Out-Null",
-      "if (git status --porcelain --untracked-files=no) { Say 'CHU Y' 'Thư mục Kiosk có thay đổi chưa lưu, bỏ qua bước lấy code.' } else { git switch feat/rail-device-flow 2>&1 | Out-Null; git pull --ff-only 2>&1 | Out-Null; Say 'OK' ('Code Kiosk: ' + (git log --oneline -1)) }",
+      "if (git status --porcelain --untracked-files=no) { Say 'CHU Y' 'Thư mục Kiosk có thay đổi chưa lưu, bỏ qua bước lấy code.' } else { git switch main 2>&1 | Out-Null; git pull --ff-only 2>&1 | Out-Null; Say 'OK' ('Code Kiosk: ' + (git log --oneline -1)) }",
       "# 3. Máy chủ",
       "try { $r = Invoke-WebRequest ($be + '/health') -UseBasicParsing -TimeoutSec 15; Say 'OK' ('Máy chủ trả lời: ' + $be) } catch { Say 'LOI' ('Không gọi được máy chủ ' + $be); return }",
       "# 4. Đăng ký Kiosk",
@@ -243,20 +253,20 @@ export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "
   body.push(
     "Write-Host ''",
     !doController
-      ? "Write-Host 'Xong phần Kiosk. Giữ cửa sổ Kiosk mở, rồi sao chép lệnh nối controller (bước 2).'"
+      ? "Write-Host 'Xong phần Kiosk. Giữ cửa sổ Kiosk mở, rồi sao chép lệnh mở cổng (bước 2), rồi lệnh nối controller (bước 3).'"
       : kind === "device" || kind === "sensor"
         ? "Write-Host 'Xong. Quay lại web, bấm Làm mới, duyệt controller vừa hiện trong thẻ Controller tự đăng ký.'"
         : "Write-Host 'Xong. Quay lại web, bấm Làm mới, duyệt RailCam vừa hiện rồi vào Khung ray camera > Đăng ký khung.'",
   );
   const title = part === "kiosk" ? "# CrabSense bước 1: tải code, đăng ký và chạy Kiosk (dán vào PowerShell, bấm Enter)"
-    : part === "controller" ? "# CrabSense bước 2: nối controller vào Kiosk đang chạy (dán vào PowerShell, bấm Enter)"
+    : part === "controller" ? "# CrabSense bước 3: nối controller vào Kiosk đang chạy (dán vào PowerShell, bấm Enter)"
       : "# CrabSense: cài đặt Kiosk và nối controller (dán vào PowerShell, bấm Enter)";
   return [title, "& {", ...body.map(line => (line ? "  " + line : line)), "}"].join("\n");
 }
 
 // 2026-12-02 22:20 (+07): lệnh nạp firmware cho mạch (chạy trước, một lần), để người dùng máy mới không phải nhớ các bước build và nạp.
 export const FIRMWARE = {
-  rail: { repo: "https://github.com/CrabSense/hardware-rail-camera-controller.git", name: "hardware-rail-camera-controller", branch: "feat/rail-device-flow", marker: "partitions.csv", tool: "idf", where: "ESP-IDF 6.3 PowerShell (menu Start)" },
+  rail: { repo: "https://github.com/CrabSense/hardware-rail-camera-controller.git", name: "hardware-rail-camera-controller", branch: "main", marker: "partitions.csv", tool: "idf", where: "ESP-IDF 6.3 PowerShell (menu Start)" },
   device: { repo: "https://github.com/CrabSense/hardware-device-controller.git", name: "hardware-device-controller", branch: "main", marker: "platformio.ini", tool: "pio", where: "PowerShell có PlatformIO (lệnh pio)" },
   sensor: { repo: "https://github.com/CrabSense/hardware-realtime-sensors.git", name: "hardware-realtime-sensors", branch: "main", marker: "platformio.ini", tool: "pio", where: "PowerShell có PlatformIO (lệnh pio)" },
 };
@@ -342,4 +352,69 @@ export function firmwareScript({ kind = "rail", firmwareDir = "" }) {
     "Write-Host 'Nạp xong. Bấm nút reset (hoặc rút rồi cắm lại USB) rồi chạy lệnh nối controller.'",
   ];
   return ["# CrabSense bước 0: nạp firmware cho mạch (chạy một lần; dán vào " + fw.where + ")", "& {", ...body.map(line => "  " + line), "}"].join("\n");
+}
+
+// 2026-12-03 15:20 (+07): lệnh mở cổng Kiosk trong tường lửa Windows (Bước 2). Chạy lại nhiều lần không sao: có luật rồi thì bỏ qua.
+export const FIREWALL_RULE = "CrabSense Kiosk " + KIOSK_PORT;
+export function openPortScript({ port = KIOSK_PORT } = {}) {
+  const n = Number(port);
+  const rule = "CrabSense Kiosk " + n;
+  return [
+    "# CrabSense bước 2: mở cổng " + n + " cho mạch gửi dữ liệu vào Kiosk (mở PowerShell bằng Run as administrator, dán vào, bấm Enter)",
+    "& {",
+    "  $port = " + n,
+    "  $rule = " + psQuote(rule),
+    "  function Say($mark, $text) { Write-Host ('[{0}] {1}' -f $mark, $text) }",
+    "  $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
+    "  if (-not $admin) { Say 'LOI' 'Cần quyền Administrator. Đóng cửa sổ này, mở PowerShell bằng Run as administrator rồi dán lại lệnh.'; return }",
+    "  if (Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue) { Say 'OK' ('Đã có luật ' + $rule + ', không cần tạo lại.'); return }",
+    "  New-NetFirewallRule -DisplayName $rule -Direction Inbound -Protocol TCP -LocalPort $port -Action Allow -Profile Any -RemoteAddress LocalSubnet | Out-Null",
+    "  Say 'OK' ('Đã mở cổng ' + $port + ' cho các máy trong cùng mạng Wi-Fi/LAN (không mở ra Internet).')",
+    "  $cfg = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | Select-Object -First 1",
+    "  $cat = if ($cfg) { (Get-NetConnectionProfile -InterfaceIndex $cfg.InterfaceIndex -ErrorAction SilentlyContinue).NetworkCategory } else { '' }",
+    "  if ($cat -eq 'Public') { Say 'CHU Y' 'Wi-Fi này đang là mạng Public (quán cà phê, nơi công cộng): người lạ cùng mạng cũng thấy cổng này. Nên dùng Wi-Fi nhà hoặc điện thoại phát Wi-Fi 2,4 GHz, và gỡ luật khi dùng xong.' }",
+    "  Say 'OK' ('Gỡ luật khi không dùng nữa: Remove-NetFirewallRule -DisplayName ' + (\"'\" + $rule + \"'\"))",
+    "}",
+  ].join("\n");
+}
+
+// 2026-12-03 14:45 (+07): lệnh kiểm tra kết nối (Bước 4). Không sửa gì trên máy, chỉ đọc và in OK / CHU Y kèm cách xử lý.
+export const isIpv4 = value => /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/.test(String(value || "").trim());
+
+/** boardIp: IP mạch lấy từ bảng Controller (có thể trống: lệnh sẽ hỏi). deviceCode: mã controller cần kiểm tra. */
+export function checkScript({ kind = "rail", deviceCode = "", boardIp = "", port = KIOSK_PORT } = {}) {
+  const code = /^[A-Za-z0-9_.:-]{1,100}$/.test(String(deviceCode || "").trim()) ? String(deviceCode).trim() : "";
+  const board = isIpv4(boardIp) ? String(boardIp).trim() : "";
+  const checkBoard = kind === "rail";
+  return [
+    "# CrabSense bước 4: kiểm tra vì sao controller chưa Trực tuyến (chỉ đọc, không sửa gì; dán vào PowerShell, bấm Enter)",
+    "& {",
+    "  $ErrorActionPreference = 'Continue'",
+    "  $port = " + Number(port),
+    "  $code = " + psQuote(code),
+    "  $boardIp = " + psQuote(board),
+    "  function Say($mark, $text) { Write-Host ('[{0}] {1}' -f $mark, $text) }",
+    "  # 1. Địa chỉ máy này và Kiosk",
+    "  $cfg = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | Select-Object -First 1",
+    "  $ip = if ($cfg) { $cfg.IPv4Address.IPAddress } else { '' }",
+    "  if ($ip) { Say 'OK' ('IP máy này: ' + $ip) } else { Say 'LOI' 'Không tìm thấy IP LAN. Kiểm tra máy đã nối Wi-Fi.'; return }",
+    "  if (-not (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) { Say 'LOI' ('Kiosk chưa chạy ở cổng ' + $port + '. Chạy lệnh Kiosk (bước 1) rồi kiểm tra lại.'); return }",
+    "  Say 'OK' ('Kiosk đang chạy ở cổng ' + $port)",
+    "  # 2. Loại mạng và tường lửa: mạng Public thường chặn thiết bị khác gửi vào Kiosk",
+    "  $cat = if ($cfg) { (Get-NetConnectionProfile -InterfaceIndex $cfg.InterfaceIndex -ErrorAction SilentlyContinue).NetworkCategory } else { '' }",
+    "  if ($cat -eq 'Public') { Say 'CHU Y' 'Wi-Fi này đang ở chế độ Public (mạng công cộng). Tường lửa có thể chặn mạch gửi dữ liệu vào Kiosk. Nên dùng mạng riêng hoặc điện thoại phát Wi-Fi 2,4 GHz, và chạy lại lệnh bước 2 (mở cổng).' } else { Say 'OK' ('Loại mạng: ' + $cat) }",
+    "  $open = Get-NetFirewallRule -Enabled True -Direction Inbound -Action Allow -ErrorAction SilentlyContinue | Get-NetFirewallPortFilter -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -eq [string]$port }",
+    "  if ($open) { Say 'OK' ('Tường lửa có luật mở cổng ' + $port) } else { Say 'CHU Y' ('Tường lửa chưa có luật riêng cho cổng ' + $port + '. Nếu bước dưới báo Kiosk không nhận được tín hiệu, mở PowerShell quyền Administrator và chạy: New-NetFirewallRule -DisplayName CrabSenseKiosk -Direction Inbound -Protocol TCP -LocalPort ' + $port + ' -Action Allow -RemoteAddress LocalSubnet') }",
+    ...(checkBoard ? [
+      "  # 3. Mạch có trả lời và đang trỏ đúng Kiosk không",
+      "  if (-not $boardIp) { $boardIp = Read-Host 'IP của mạch (xem cột IP ở bảng Controller tự đăng ký)' }",
+      "  try { $info = Invoke-RestMethod ('http://' + $boardIp + '/api/info') -TimeoutSec 6; Say 'OK' ('Mạch ' + $info.deviceCode + ' trả lời, địa chỉ Kiosk trong mạch: ' + $info.kioskUrl); if (-not $code) { $code = $info.deviceCode }; $want = 'http://' + $ip + ':' + $port; if ($info.kioskUrl -ne $want) { Say 'CHU Y' ('Mạch đang trỏ ' + $info.kioskUrl + ' nhưng Kiosk ở ' + $want + '. Chạy lại lệnh nối controller (bước 2).') } } catch { Say 'LOI' ('Không gọi được mạch ' + $boardIp + '. Kiểm tra mạch bật nguồn và cùng Wi-Fi với máy này.') }",
+    ] : []),
+    "  # 4. Kiosk có nhận tín hiệu của controller không",
+    "  try { $snap = Invoke-RestMethod ('http://localhost:' + $port + '/api/telemetry/snapshots') -TimeoutSec 6 } catch { Say 'LOI' 'Không đọc được danh sách tín hiệu của Kiosk.'; return }",
+    "  $mine = @($snap.data) | Where-Object { $_.deviceCode -eq $code } | Select-Object -First 1",
+    "  if ($mine) { $age = [int]((Get-Date).ToUniversalTime() - ([datetime]$mine.receivedAt).ToUniversalTime()).TotalSeconds; if ($age -le 30) { Say 'OK' ('Kiosk đang nhận tín hiệu của ' + $code + ' (' + $age + ' giây trước). Nếu web vẫn Mất kết nối, bấm Làm mới và chờ 1 phút.') } else { Say 'CHU Y' ('Tín hiệu cuối của ' + $code + ' đã ' + $age + ' giây trước. Mạch có thể vừa mất nguồn hoặc mất Wi-Fi.') } }",
+    "  else { Say 'CHU Y' ('Kiosk chưa nhận tín hiệu nào của ' + $code + '. Nhìn cửa sổ Kiosk: nếu có dòng Ignoring telemetry thì bấm Duyệt trên web hoặc chạy lại bước 3; nếu hoàn toàn im lặng thì gói tin từ mạch không tới được Kiosk (kiểm tra mạng Public, chạy lệnh mở cổng ở bước 2, cùng Wi-Fi 2,4 GHz).') }",
+    "}",
+  ].join("\n");
 }

@@ -1,3 +1,4 @@
+// 2026-12-03 17:20 (+07): gộp Đưa camera tới hộp và Xem camera: một nút đi thẳng tới hộp (cả hai trục một lệnh) rồi mở camera.
 // 2026-12-01 18:19 (+07): trong bảng của một hộp: đưa camera tới hộp, xem camera và lịch sử chụp của hộp.
 import { useCallback } from "react";
 import PropTypes from "prop-types";
@@ -5,6 +6,7 @@ import { Navigation, RefreshCw } from "lucide-react";
 import CameraPreview from "../../components/rails/CameraPreview";
 import { DataTable, LoadState } from "../../components/rails/RailPanels";
 import { ActionMessage, Pill } from "../../components/rails/RailUi";
+import RunPhoto from "../../components/rails/RunPhoto";
 import useRailData from "../../components/rails/useRailData";
 import railService from "../../services/railService";
 import {
@@ -12,7 +14,6 @@ import {
 } from "../../components/rails/railModel";
 
 const TAKE = 5;
-const LEG_NAMES = { x: "ngang", z: "dọc" };
 
 function planText(rail, slot) {
   const pose = viewPose(rail);
@@ -20,27 +21,30 @@ function planText(rail, slot) {
   if (!pose || !legs) return "";
   const here = "Camera đang ở X " + formatMm(pose.x) + " · Z " + formatMm(pose.z) + ".";
   if (!legs.length) return here + " Đã ở đúng điểm của hộp.";
-  return here + " Sẽ đi " + legs.map(leg => LEG_NAMES[leg.axis] + " " + formatMm(Math.abs(leg.distance)) + " mm").join(" rồi ") + ".";
+  return here + " Sẽ đi thẳng tới X " + formatMm(slot.stopX) + " · Z " + formatMm(slot.stopZ) + ", rồi mở camera.";
 }
 
-export function BoxCamera({ rail, slot, move }) {
+export function BoxCamera({ rail, slot, move, camOn, setCamOn }) {
   const blocked = boxMoveBlockReason(rail, slot);
   return (
     <section className="rail-section" aria-label="Camera">
       <h3>Camera</h3>
       <div className="rail-actions">
         <button type="button" className="rail-button rail-button-primary" disabled={move.moving || Boolean(blocked)} onClick={move.go}>
-          <Navigation size={16} aria-hidden="true" />{move.moving ? "Đang đưa camera..." : "Đưa camera tới hộp"}
+          <Navigation size={16} aria-hidden="true" />{move.moving ? "Đang di chuyển..." : "Di chuyển tới hộp và xem camera"}
         </button>
         {move.moving && <button type="button" className="rail-button rail-button-danger" onClick={move.halt}>Dừng</button>}
       </div>
       {!move.moving && <p className="rail-note" data-testid="box-move-plan">{blocked || planText(rail, slot)}</p>}
       <ActionMessage error={move.error} notice={move.notice} />
-      {rail && <CameraPreview rail={rail} />}
+      {rail && <CameraPreview rail={rail} open={camOn} onOpenChange={setCamOn} />}
     </section>
   );
 }
-BoxCamera.propTypes = { rail: PropTypes.object, slot: PropTypes.object.isRequired, move: PropTypes.object.isRequired };
+BoxCamera.propTypes = {
+  rail: PropTypes.object, slot: PropTypes.object.isRequired, move: PropTypes.object.isRequired,
+  camOn: PropTypes.bool, setCamOn: PropTypes.func,
+};
 
 export function BoxHistory({ railId, boxId }) {
   const load = useCallback(signal => railService.runs(railId, { boxId, take: TAKE }, signal), [railId, boxId]);
@@ -50,6 +54,8 @@ export function BoxHistory({ railId, boxId }) {
     { key: "kind", label: "Loại", render: run => jobLabel(run.kind) },
     { key: "phase", label: "Kết quả", render: run => <Pill tone={phaseInfo(run.phase).tone}>{phaseInfo(run.phase).label}</Pill> },
     { key: "reason", label: "Lý do", render: run => run.reason || "—" },
+    // 2026-12-03 17:50 (+07): xem ảnh của từng lượt (quản trị viên trại, quản lý trại, nhân viên được giao).
+    { key: "photo", label: "Ảnh", render: run => <RunPhoto mediaId={run.mediaAssetId} label={formatWhen(run.startedAt)} /> },
   ];
   return (
     <section className="rail-section" aria-label="Lịch sử chụp">
@@ -61,7 +67,7 @@ export function BoxHistory({ railId, boxId }) {
         <DataTable columns={columns} rows={runs.data || []} empty="Hộp này chưa có lượt chụp nào." />
       </LoadState>
       {runs.data && runs.error && <p role="alert" className="rail-alert">Chưa làm mới được: {runs.error}</p>}
-      <p className="rail-note">{TAKE} lượt gần nhất; xem đầy đủ ở thẻ Lịch sử chụp. Ảnh đã chụp chỉ quản lý trại và nhân viên được giao kiểm tra hộp xem được.</p>
+      <p className="rail-note">{TAKE} lượt gần nhất; xem đầy đủ ở thẻ Lịch sử chụp. Ảnh đã chụp quản trị viên trại, quản lý trại và nhân viên được giao kiểm tra hộp xem được.</p>
     </section>
   );
 }

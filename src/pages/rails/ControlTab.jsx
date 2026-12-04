@@ -118,7 +118,7 @@ export default function ControlTab({ rail, slots, reload }) {
           <p className="rail-note">Mỗi mốc mở một cửa sổ chụp 15 phút. Hộp chưa chụp xong khi hết cửa sổ được ghi là hụt ảnh.</p>
         </div>
       </Panel>
-      <MovePanel rail={rail} reload={reload} />
+      <MovePanel rail={rail} reload={reload} slots={slots} />
       <Panel title="Hộp được chụp theo lịch">
         <div className="rail-stack">
           {/* 2026-12-01 19:25 (+07): lưới vẽ theo vị trí thật nên thứ tự đi xem ở cột lượt chụp. */}

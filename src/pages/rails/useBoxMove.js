@@ -1,28 +1,25 @@
 // 2026-12-01 18:19 (+07): việc đưa camera tới hộp, dùng cho bảng của một hộp.
+// 2026-12-03 17:20 (+07): đi thẳng tới điểm hộp bằng một lệnh move (cả hai trục cùng lúc) như nút Đến ở Hiệu chuẩn, không nhích từng trục;
+// tới nơi thì gọi onArrived để mở camera.
 import { useEffect, useRef } from "react";
 import { useRailAction } from "../../components/rails/useRailData";
 import railService from "../../services/railService";
-import { driveToBox } from "../../components/rails/railModel";
 
-/** Việc đưa camera tới hộp; đóng bảng thì không gửi thêm đoạn nào. */
-export default function useBoxMove(rail, slot, onChanged) {
+/** Việc đưa camera tới hộp; đóng bảng thì không mở camera nữa. */
+export default function useBoxMove(rail, slot, onChanged, onArrived) {
   const move = useRailAction(onChanged);
   const stop = useRailAction(onChanged);
-  const stopped = useRef(false);
-  useEffect(() => () => { stopped.current = true; }, []);
-  const go = () => {
-    stopped.current = false;
+  const closed = useRef(false);
+  useEffect(() => { closed.current = false; return () => { closed.current = true; }; }, []);
+  const go = async () => {
     stop.clear();
-    return move.run(() => driveToBox({
-      slot,
-      readStatus: () => railService.status(rail.id),
-      jog: (axis, distance, waitMs) => railService.jog(rail.id, axis, distance, waitMs),
-      stopped: () => stopped.current,
-    }), "Camera đã tới hộp " + slot.boxCode + ".");
+    const ok = await move.run(
+      () => railService.moveTo(rail.id, Number(slot.stopX), Number(slot.stopZ)),
+      "Camera đã tới hộp " + slot.boxCode + ".",
+    );
+    if (ok && !closed.current && onArrived) onArrived();
+    return ok;
   };
-  const halt = () => {
-    stopped.current = true;
-    return stop.run(() => railService.cancel(rail.id));
-  };
+  const halt = () => stop.run(() => railService.cancel(rail.id));
   return { moving: move.busy, go, halt, notice: move.notice, error: move.error || stop.error };
 }

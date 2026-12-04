@@ -384,6 +384,35 @@ const systemAdminService = {
     return unwrapList(await fetchAPI(`/cameras/recordings${suffix}`));
   },
 
+  // 2026-12-04 14:10 (+07): BE kiểm tra dịch vụ AI cua lột (cấu hình, kết nối, sẵn sàng).
+  async getMoltingServiceStatus(signal) {
+    const data = await sensorRequest("/ai/molting-service/status", { signal });
+    if (!data || typeof data !== "object" || typeof data.ready !== "boolean") throw new Error("API trạng thái AI cua lột không đúng định dạng.");
+    return data;
+  },
+
+  // 2026-12-04 14:20 (+07): lưu địa chỉ + khóa dịch vụ AI cua lột từ trang FE (BE mã hóa khóa trong DB).
+  async saveMoltingServiceSettings(body, signal) {
+    const data = await sensorRequest("/ai/molting-service/settings", { method: "PUT", body, signal });
+    if (!data || typeof data !== "object" || typeof data.ready !== "boolean") throw new Error("API lưu cấu hình AI cua lột không đúng định dạng.");
+    return data;
+  },
+
+  // 2026-12-04 14:20 (+07): xóa cấu hình đã lưu; BE quay về biến môi trường trên VPS.
+  async clearMoltingServiceSettings(signal) {
+    const data = await sensorRequest("/ai/molting-service/settings", { method: "DELETE", signal });
+    if (!data || typeof data !== "object" || typeof data.ready !== "boolean") throw new Error("API xóa cấu hình AI cua lột không đúng định dạng.");
+    return data;
+  },
+
+  async detectMoltingImage(file, signal) {
+    const form = new FormData();
+    form.append("image", file);
+    const data = await unwrapData(await fetchAPI("/ai/molting-service/detect", { method: "POST", body: form, signal }));
+    if (!data || typeof data !== "object" || typeof data.label !== "string") throw new Error("API thử ảnh AI cua lột không đúng định dạng.");
+    return data;
+  },
+
   async getAiServices(signal) {
     const data = await sensorRequest("/ai/services", { signal });
     if (!Array.isArray(data)) throw new Error("API AI trả dữ liệu không đúng định dạng.");

@@ -124,6 +124,21 @@ const railService = {
 
   // Lịch sử
   runs: (railId, filter, signal) => list(rail(railId) + "/runs", { params: filter, signal }),
+  // 2026-12-03 17:50 (+07): tải ảnh một lượt chụp (cần đăng nhập), trả về Blob ảnh.
+  photo: async (mediaId, signal) => {
+    try {
+      return await fetchAPI("/media/" + id(mediaId) + "/content", { signal, cache: "no-store" },
+        { responseType: "image", maxBytes: 8 * 1024 * 1024 });
+    } catch (error) {
+      if (error?.name === "AbortError") throw error;
+      const wrapped = new Error(error?.status === 403
+        ? "Tài khoản này chưa được xem ảnh của hộp này."
+        : error?.status === 404 ? "Ảnh chưa có trên kho lưu (Drive) hoặc đã bị xóa."
+          : railErrorMessage(error?.message, "photo", error?.status));
+      wrapped.status = error?.status;
+      throw wrapped;
+    }
+  },
 
   // Xếp hộp vào ô (Quản trị viên trại)
   setLayout: (railId, tiers, columns) =>

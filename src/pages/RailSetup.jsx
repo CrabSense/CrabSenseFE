@@ -102,7 +102,9 @@ function SlotModal({ rail, status, slot, slots, onChanged, onClose, onDone, onSt
   const [removing, setRemoving] = useState(false);
   const { busy, run, error } = useRailAction();
   // 2026-12-01 18:19 (+07): camera đang đi thì không đóng bảng và không đổi ô.
-  const move = useBoxMove(rail, slot, onChanged);
+  // 2026-12-03 17:20 (+07): camera mở tự động khi đã tới hộp.
+  const [camOn, setCamOn] = useState(false);
+  const move = useBoxMove(rail, slot, onChanged, () => setCamOn(true));
   const locked = busy || move.moving;
   const empty = buildGrid(rail.tiers, rail.columns, slots).flat().filter(cell => !cell.slot);
   const act = async (task, notice) => {
@@ -125,7 +127,7 @@ function SlotModal({ rail, status, slot, slots, onChanged, onClose, onDone, onSt
         <Pill tone={stopInfo(slot.stopStatus).tone}>Điểm dừng: {stopInfo(slot.stopStatus).label.toLowerCase()}{slot.stopX == null ? "" : " · X " + formatMm(slot.stopX) + " · Z " + formatMm(slot.stopZ)}</Pill>
         {slot.paused && <Pill tone="warn">Tạm dừng chụp: {slot.pauseReason}</Pill>}
       </div>
-      <BoxCamera rail={status} slot={slot} move={move} />
+      <BoxCamera rail={status} slot={slot} move={move} camOn={camOn} setCamOn={setCamOn} />
       <BoxHistory railId={rail.id} boxId={slot.boxId} />
       <section className="rail-section" aria-label="Vị trí trên giá">
       <h3>Vị trí trên giá</h3>
@@ -429,8 +431,9 @@ export default function RailSetup() {
   const areaRails = useMemo(() => rails.filter(item => item.farmingAreaId === areaId), [rails, areaId]);
   const areaName = id => areas.find(area => area.id === id)?.name || "Khu chưa rõ";
 
+  // 2026-12-03 15:05 (+07): hộp thoại dùng màu sáng như trang (trước là dark nên còn nền xanh đen và nút xanh neon).
   return (
-    <RailTheme.Provider value="dark">
+    <RailTheme.Provider value="light">
     <div className="rail-light mx-auto flex w-full max-w-[1600px] flex-col gap-5">
       <PageReveal>
         <header>
