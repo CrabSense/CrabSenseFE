@@ -1,10 +1,10 @@
 import PropTypes from "prop-types";
 import { useLocation } from "react-router-dom";
-import { Activity, Cpu, Cctv, MoveHorizontal, Brain, Camera, HardDrive, Rocket, Shield, ScrollText, RefreshCw, AlertCircle, Inbox } from "lucide-react";
+import { UsersRound, Activity, Cpu, Cctv, MoveHorizontal, Brain, Camera, HardDrive, Rocket, Shield, ScrollText, RefreshCw, AlertCircle, Inbox } from "lucide-react";
 import "./system-desktop.css";
 
 // 2026-12-01 00:29 (+07): khung ray chỉ còn một trang, bỏ xử lý riêng cho trang chi tiết.
-const pageIcons = { "/system/rails": MoveHorizontal, "/system": Activity, "/system/devices": Cpu, "/system/devices/cameras": Cctv, "/system/devices/sensors": Activity, "/system/devices/controllers": Cpu, "/system/device-monitoring": Activity, "/system/backup": HardDrive, "/system/cameras": Cctv, "/system/ai": Brain, "/system/ai/training": Camera, "/system/storage": HardDrive, "/system/deployment": Rocket, "/system/security": Shield, "/system/logs": ScrollText };
+const pageIcons = { "/system/users": UsersRound, "/system/rails": MoveHorizontal, "/system": Activity, "/system/devices": Cpu, "/system/devices/cameras": Cctv, "/system/devices/sensors": Activity, "/system/devices/controllers": Cpu, "/system/device-monitoring": Activity, "/system/backup": HardDrive, "/system/cameras": Cctv, "/system/ai": Brain, "/system/ai/training": Camera, "/system/storage": HardDrive, "/system/deployment": Rocket, "/system/security": Shield, "/system/logs": ScrollText };
 
 export function SystemPageHeader({ title, description, actions }) {
   const { pathname } = useLocation();

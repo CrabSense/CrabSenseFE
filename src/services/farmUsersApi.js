@@ -22,6 +22,13 @@ export const farmUsersApi = {
     return unwrap(`/users/${encodeURIComponent(id)}`);
   },
 
+  createFarmAdministrator({ username, email, fullName, password }) {
+    return unwrap("/users", {
+      method: "POST",
+      body: JSON.stringify({ username, email, fullName, password, role: "FarmAdministrator" }),
+    });
+  },
+
   create(data) {
     return unwrap("/farm-users", {
       method: "POST",
