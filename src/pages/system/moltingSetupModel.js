@@ -4,8 +4,8 @@ export const AI_REPO = "https://github.com/CrabSense/CrabMoltingDetectionAI.git"
 export const DEFAULT_PORT = 8000;
 export const MASK = "••••••••";
 
-// Tên biến môi trường của dịch vụ AI. Bản repo hiện có (classifier ảnh toàn khung) dùng API_KEY, MODEL_PATH, MODEL_VERSION, MODEL_SHA256;
-// các biến DETECTOR_*/CLASSIFIER_* và DEVICE theo bản hybrid chưa đẩy lên Git: đối chiếu lại khi hybrid được push.
+// 2026-12-04 13:40 (+07): đối chiếu với repo AI bản hybrid (fedf3f5): tên biến và tên file model khớp.
+// Bản hybrid đọc CRAB_MOLT_DETECTOR_PATH/CLASSIFIER_PATH, các SHA256 tương ứng, CRAB_MOLT_DEVICE và CRAB_MOLT_MODEL_VERSION.
 export const AI_ENV = {
   apiKey: "CRAB_MOLT_API_KEY",
   device: "CRAB_MOLT_DEVICE",
