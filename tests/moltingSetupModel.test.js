@@ -59,3 +59,11 @@ test("status dots follow the backend status", () => {
   assert.deepEqual(statusDots(null).map(d => d.done), [false, false, false]);
   assert.deepEqual(statusDots({ configured: true, reachable: true, ready: false }).map(d => d.done), [true, true, false]);
 });
+
+// 2026-12-04 13:35 (+07): repo có sẵn trên máy (có thể đang có thay đổi chưa commit) thì không tự pull đè lên.
+test("ai script does not pull over an existing repo with local changes", () => {
+  const text = aiScript({ repoDir: "E:\\RAS_IOT_BE\\CrabSense_Repos\\CrabMoltingDetectionAI", apiKey: "K".repeat(48) });
+  assert.ok(text.includes("git -C $dir status --porcelain"));
+  assert.ok(text.includes("'E:\\RAS_IOT_BE\\CrabSense_Repos\\CrabMoltingDetectionAI'"));
+  assert.ok(text.includes("Join-Path $dir 'models'"));
+});
