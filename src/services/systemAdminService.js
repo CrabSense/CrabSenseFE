@@ -384,6 +384,13 @@ const systemAdminService = {
     return unwrapList(await fetchAPI(`/cameras/recordings${suffix}`));
   },
 
+  // 2026-12-04 14:10 (+07): BE kiểm tra dịch vụ AI cua lột (cấu hình, kết nối, sẵn sàng).
+  async getMoltingServiceStatus(signal) {
+    const data = await sensorRequest("/ai/molting-service/status", { signal });
+    if (!data || typeof data !== "object" || typeof data.ready !== "boolean") throw new Error("API trạng thái AI cua lột không đúng định dạng.");
+    return data;
+  },
+
   async getAiServices(signal) {
     const data = await sensorRequest("/ai/services", { signal });
     if (!Array.isArray(data)) throw new Error("API AI trả dữ liệu không đúng định dạng.");

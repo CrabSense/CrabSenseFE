@@ -23,6 +23,7 @@ import SystemLogs from "./pages/system/SystemLogs.jsx";
 // 2026-11-30 00:25 (+07): màn khung ray camera.
 import RailList from "./pages/system/RailList.jsx";
 import RailSetup from "./pages/RailSetup.jsx";
+import MoltingSetup from "./pages/system/MoltingSetup.jsx"; // 2026-12-04 14:10 (+07): hướng dẫn nối dịch vụ AI cua lột
 import TrainingCapture from "./pages/system/TrainingCapture.jsx"; // 2026-12-03 19:15 (+07): chụp ảnh huấn luyện AI (System Admin)
 
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
@@ -129,6 +130,7 @@ function App() {
           <Route path="/system/cameras" element={<CameraRecording />} />
           <Route path="/system/ai" element={<AiServices />} />
           <Route path="/system/ai/training" element={<TrainingCapture />} />
+          <Route path="/system/ai/setup" element={<MoltingSetup />} />
           <Route path="/system/storage" element={<StorageManagement />} />
           <Route path="/system/backup" element={<StorageBackup />} />
           <Route path="/system/deployment" element={<Deployment />} />
