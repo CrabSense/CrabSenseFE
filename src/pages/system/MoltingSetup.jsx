@@ -68,6 +68,40 @@ export default function MoltingSetup() {
       setCopied("");
     }
   }
+  // 2026-12-04 14:20 (+07): lưu/xóa cấu hình ngay trên FE, BE giữ khóa đã mã hóa trong DB.
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState({ type: "", text: "" });
+  async function saveToServer() {
+    setSaving(true);
+    setSaveMessage({ type: "", text: "" });
+    try {
+      const data = await systemAdminService.saveMoltingServiceSettings({ baseUrl: publicUrl.trim(), apiKey });
+      setStatus({ loading: false, data, error: "" });
+      setSaveMessage({ type: "ok", text: "Đã lưu. BE dùng cấu hình này ngay, không cần khởi động lại." });
+    } catch (error) {
+      setSaveMessage({ type: "error", text: error?.message || "Không lưu được cấu hình." });
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function clearOnServer() {
+    setSaving(true);
+    setSaveMessage({ type: "", text: "" });
+    try {
+      const data = await systemAdminService.clearMoltingServiceSettings();
+      setStatus({ loading: false, data, error: "" });
+      setSaveMessage({ type: "ok", text: "Đã xóa cấu hình lưu trên hệ thống." });
+    } catch (error) {
+      setSaveMessage({ type: "error", text: error?.message || "Không xóa được cấu hình." });
+    } finally {
+      setSaving(false);
+    }
+  }
+  const sourceText = {
+    database: "Đang dùng cấu hình lưu từ trang này.",
+    config: "Đang dùng biến môi trường trên VPS (trang này không ghi đè được).",
+    none: "Chưa có cấu hình nào.",
+  }[status.data?.source] || "";
   const dots = statusDots(status.data);
   const firstOpen = dots.find(item => !item.done);
 
@@ -147,7 +181,14 @@ export default function MoltingSetup() {
           <input className={field + " mt-1 w-full"} value={publicUrl} placeholder="https://ten-ngau-nhien.trycloudflare.com" onChange={event => setPublicUrl(event.target.value)} />
         </label>
         {!urlOk && <p role="alert" className="mt-2 text-xs text-red-700">Địa chỉ phải là https:// (http chỉ cho 127.0.0.1), không có đường dẫn hay tham số.</p>}
-        <p className="mt-1 text-xs text-[#526f79]">Thêm hai dòng này vào biến môi trường (file .env) của BE trên VPS rồi khởi động lại BE. Khóa phải trùng khóa ở Bước 1, vì vậy sao chép từ cùng một lần tạo khóa.</p>
+        <p className="mt-1 text-xs text-[#526f79]">Cách nhanh nhất: bấm <b>Lưu lên hệ thống</b>. BE mã hóa khóa rồi lưu trong database, không cần vào VPS. Khóa phải trùng khóa ở Bước 1, vì vậy lưu từ cùng một lần tạo khóa.</p>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <button type="button" className="system-primary-button" disabled={saving || !publicUrl.trim() || !urlOk || !isApiKey(apiKey)} onClick={saveToServer}>{saving ? "Đang lưu…" : "Lưu lên hệ thống"}</button>
+          <button type="button" className="system-secondary-button" disabled={saving} onClick={clearOnServer}>Xóa cấu hình đã lưu</button>
+        </div>
+        {saveMessage.text && <p role={saveMessage.type === "error" ? "alert" : "status"} className={"mt-2 text-xs " + (saveMessage.type === "error" ? "text-red-700" : "text-[#13796e]")}>{saveMessage.text}</p>}
+        {sourceText && <p className="mt-1 text-xs text-[#526f79]">{sourceText}</p>}
+        <p className="mt-3 text-xs text-[#526f79]">Hoặc, nếu muốn cấu hình bằng biến môi trường: thêm hai dòng này vào file .env của BE trên VPS rồi khởi động lại BE. Dòng lưu trên hệ thống luôn được ưu tiên hơn biến môi trường.</p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <button type="button" className="system-primary-button" disabled={!publicUrl.trim() || !urlOk || !isApiKey(apiKey)} onClick={() => copy("env")}><Copy size={14} aria-hidden="true" /> {copied === "env" ? "Đã sao chép" : "Sao chép cấu hình BE"}</button>
         </div>
