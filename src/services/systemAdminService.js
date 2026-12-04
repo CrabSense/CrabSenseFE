@@ -405,6 +405,14 @@ const systemAdminService = {
     return data;
   },
 
+  async detectMoltingImage(file, signal) {
+    const form = new FormData();
+    form.append("image", file);
+    const data = await unwrapData(await fetchAPI("/ai/molting-service/detect", { method: "POST", body: form, signal }));
+    if (!data || typeof data !== "object" || typeof data.label !== "string") throw new Error("API thử ảnh AI cua lột không đúng định dạng.");
+    return data;
+  },
+
   async getAiServices(signal) {
     const data = await sensorRequest("/ai/services", { signal });
     if (!Array.isArray(data)) throw new Error("API AI trả dữ liệu không đúng định dạng.");
