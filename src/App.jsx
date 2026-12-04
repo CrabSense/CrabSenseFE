@@ -22,6 +22,8 @@ import SystemLogs from "./pages/system/SystemLogs.jsx";
 // 2026-11-30 00:25 (+07): màn khung ray camera.
 import RailList from "./pages/system/RailList.jsx";
 import RailSetup from "./pages/RailSetup.jsx";
+//Trang khi quét QR hộp cua, khách tham quan sẽ thấy trang này.
+import PublicBoxVisit from "./pages/PublicBoxVisit.jsx";
 
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import AdminLayout from "./components/layout/AdminLayout.jsx";
@@ -56,6 +58,8 @@ function App() {
 
         {/* PUBLIC LOGIN */}
         <Route path="/login" element={<Login />} />
+        //Trang công khai khi khách tham quan quét QR hộp cua.
+        <Route path="/visit/box/:code" element={<PublicBoxVisit />} />
 
         {/* PROTECTED ADMIN ROUTES */}
         <Route
