@@ -1,5 +1,4 @@
-// 2026-12-04 14:10 (+07): logic thuần của trang "Thiết lập AI cua lột": sinh khóa API, kiểm tra địa chỉ, dựng lệnh PowerShell
-// chạy dịch vụ AI trên máy có GPU và dòng cấu hình cho BE. Lệnh che khóa ở bản xem; chỉ bản sao chép vào clipboard có khóa thật.
+// 2026-12-04 20:40 (+07): thêm lệnh ngrok HTTPS (demo) cạnh Cloudflare; FE Lưu URL https://….ngrok-free.app.
 export const AI_REPO = "https://github.com/CrabSense/CrabMoltingDetectionAI.git";
 export const DEFAULT_PORT = 8000;
 export const MASK = "••••••••";
@@ -109,7 +108,18 @@ export function aiScript({ repoDir = "", port = DEFAULT_PORT, device = "0", vers
   return lines.join("\n");
 }
 
-/** Lệnh tạo đường hầm công khai để BE trên VPS gọi vào máy này (địa chỉ https hiện trong cửa sổ đó). */
+/** Lệnh ngrok HTTPS: demo khi máy GPU luôn bật; dán URL vào Bước 3 rồi Lưu trên FE. */
+export function ngrokScript(port = DEFAULT_PORT) {
+  return [
+    "& {",
+    "if (-not (Get-Command ngrok -ErrorAction SilentlyContinue)) { winget install -e --id Ngrok.Ngrok --accept-package-agreements --accept-source-agreements }",
+    "Write-Host 'Lần đầu: ngrok config add-authtoken <token> (lấy token trên dashboard ngrok). Copy dòng Forwarding https://….ngrok-free.app, dán Bước 3, bấm Lưu lên hệ thống. Để cửa sổ này mở.'",
+    "ngrok http 127.0.0.1:" + Number(port),
+    "}",
+  ].join("\n");
+}
+
+/** Lệnh Cloudflare (thay ngrok): địa chỉ https hiện trong cửa sổ đó. */
 export function tunnelScript(port = DEFAULT_PORT) {
   return [
     "& {",
