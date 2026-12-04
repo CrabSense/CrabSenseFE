@@ -1,7 +1,7 @@
 // 2026-12-04 14:10 (+07): kiểm tra logic trang Thiết lập AI cua lột.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AI_ENV, MASK, aiScript, beEnvText, generateKey, isApiKey, isPort, isServiceUrl, isVersion, psQuote, statusDots, tunnelScript } from "../src/pages/system/moltingSetupModel.js";
+import { AI_ENV, MASK, aiScript, beEnvText, generateKey, isApiKey, isPort, isServiceUrl, isVersion, ngrokScript, psQuote, statusDots, tunnelScript } from "../src/pages/system/moltingSetupModel.js";
 
 test("generated keys are long enough and alphanumeric", () => {
   const key = generateKey();
@@ -13,6 +13,7 @@ test("generated keys are long enough and alphanumeric", () => {
 test("service url must be https without path, http only for loopback", () => {
   assert.ok(isServiceUrl("https://abc.trycloudflare.com"));
   assert.ok(isServiceUrl("https://abc.trycloudflare.com/"));
+  assert.ok(isServiceUrl("https://abc.ngrok-free.app"));
   assert.ok(isServiceUrl("http://127.0.0.1:8000"));
   assert.ok(!isServiceUrl("http://192.168.1.5:8000"));
   assert.ok(!isServiceUrl("https://abc.com/api"));
@@ -53,6 +54,13 @@ test("ai script carries the key, env names and readiness wait; preview hides the
 
 test("tunnel script points at the local port", () => {
   assert.ok(tunnelScript(8123).includes("http://127.0.0.1:8123"));
+});
+
+test("ngrok script points at the local port and reminds to save https url", () => {
+  const text = ngrokScript(8123);
+  assert.ok(text.includes("ngrok http 127.0.0.1:8123"));
+  assert.ok(text.includes("add-authtoken"));
+  assert.ok(text.includes("Lưu lên hệ thống"));
 });
 
 test("status dots follow the backend status", () => {

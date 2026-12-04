@@ -1,11 +1,10 @@
-// 2026-12-04 14:10 (+07): trang hướng dẫn nối dịch vụ AI cua lột (hybrid): sinh khóa API, lệnh PowerShell chạy dịch vụ trên máy có GPU,
-// lệnh mở đường hầm công khai cho BE trên VPS, dòng cấu hình cho BE, và nút kiểm tra BE đã nối được chưa.
+// 2026-12-04 20:40 (+07): Bước 2 ưu tiên lệnh ngrok HTTPS (demo, máy luôn bật) rồi Lưu URL trên FE; Cloudflare vẫn sao chép được.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Copy, KeyRound, RefreshCw } from "lucide-react";
 import { Panel, SystemPage } from "../../components/system/SystemChrome";
 import systemAdminService from "../../services/systemAdminService";
 import {
-  DEFAULT_PORT, MODEL_FILES, aiScript, beEnvText, generateKey, isApiKey, isPort, isServiceUrl, isVersion, statusDots, tunnelScript,
+  DEFAULT_PORT, MODEL_FILES, aiScript, beEnvText, generateKey, isApiKey, isPort, isServiceUrl, isVersion, ngrokScript, statusDots, tunnelScript,
 } from "./moltingSetupModel";
 
 const field = "rounded-lg border border-[#c9dfd9] bg-white px-3 py-1.5 text-sm";
@@ -49,6 +48,7 @@ export default function MoltingSetup() {
   const aiReady = portOk && versionOk && isApiKey(apiKey);
   const scripts = useMemo(() => ({
     ai: aiScript({ repoDir, port, device, version, apiKey }),
+    ngrok: ngrokScript(port),
     tunnel: tunnelScript(port),
     env: beEnvText({ baseUrl: publicUrl, apiKey }),
   }), [repoDir, port, device, version, apiKey, publicUrl]);
@@ -126,7 +126,7 @@ export default function MoltingSetup() {
       </Panel>
 
       <Panel title="Thiết lập từng bước">
-        <p className="text-sm text-[#526f79]">Bước 1 và 2 làm trên máy có GPU (máy của bạn, không phải VPS). Bước 3 đặt cấu hình cho BE trên VPS. Cuối cùng bấm Kiểm tra kết nối. Hai file model <b>{MODEL_FILES.detector}</b> và <b>{MODEL_FILES.classifier}</b> không nằm trong Git: copy vào thư mục <b>models</b> của repo AI.</p>
+        <p className="text-sm text-[#526f79]">Bước 1 và 2 làm trên máy có GPU (máy của bạn, không phải VPS). Demo: mở ngrok HTTPS, dán URL vào Bước 3, bấm Lưu lên hệ thống. Máy và cửa sổ ngrok phải luôn bật. Cuối cùng bấm Kiểm tra kết nối. Hai file model <b>{MODEL_FILES.detector}</b> và <b>{MODEL_FILES.classifier}</b> không nằm trong Git: copy vào thư mục <b>models</b> của repo AI.</p>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <label className="text-sm">Khóa API dùng chung giữa BE và dịch vụ AI
             <div className="mt-1 flex gap-2">
@@ -166,19 +166,24 @@ export default function MoltingSetup() {
           <pre className="mt-2 max-h-72 overflow-auto rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] p-3 text-xs">{previews.ai}</pre>
         </details>
 
-        <h3 className="mt-5 text-sm font-semibold text-[#1f3a44]">Bước 2. Mở đường hầm cho BE trên VPS gọi vào</h3>
-        <p className="mt-1 text-xs text-[#526f79]">BE chạy trên VPS nên không gọi được 127.0.0.1 của máy bạn. Lệnh tạo đường hầm Cloudflare tới cổng {port || "…"}; cửa sổ sẽ hiện một địa chỉ <b>https://….trycloudflare.com</b>, copy địa chỉ đó dán vào ô bên dưới. Địa chỉ đổi mỗi lần chạy và đường hầm tắt khi đóng cửa sổ. Dùng Tailscale hoặc IP công khai riêng thì bỏ qua lệnh này và nhập địa chỉ đó.</p>
+        <h3 className="mt-5 text-sm font-semibold text-[#1f3a44]">Bước 2. Mở ngrok HTTPS cho BE trên VPS gọi vào</h3>
+        <p className="mt-1 text-xs text-[#526f79]">BE trên VPS không gọi được 127.0.0.1 của máy bạn. Demo: lệnh ngrok tới cổng {port || "…"}. Cửa sổ hiện <b>Forwarding https://….ngrok-free.app</b>. Copy đúng địa chỉ https (không có đường dẫn), dán vào Bước 3, bấm Lưu lên hệ thống. Để cửa sổ ngrok mở, máy không ngủ. Tắt ngrok hoặc chạy lại thì URL đổi, phải Lưu lại. Lần đầu cần tài khoản ngrok và <b>ngrok config add-authtoken</b>. Bản miễn phí đôi khi hiện trang cảnh báo, Kiểm tra kết nối có thể thất bại. Cloudflare là lựa chọn khác, cùng cách dán URL rồi Lưu.</p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <button type="button" className="system-primary-button" disabled={!portOk} onClick={() => copy("tunnel")}><Copy size={14} aria-hidden="true" /> {copied === "tunnel" ? "Đã sao chép" : "Sao chép lệnh đường hầm"}</button>
+          <button type="button" className="system-primary-button" disabled={!portOk} onClick={() => copy("ngrok")}><Copy size={14} aria-hidden="true" /> {copied === "ngrok" ? "Đã sao chép" : "Sao chép lệnh ngrok"}</button>
+          <button type="button" className="system-secondary-button" disabled={!portOk} onClick={() => copy("tunnel")}><Copy size={14} aria-hidden="true" /> {copied === "tunnel" ? "Đã sao chép" : "Sao chép lệnh Cloudflare"}</button>
         </div>
         <details className="mt-2">
-          <summary className="cursor-pointer text-sm text-[#13796e]">Xem nội dung lệnh đường hầm</summary>
+          <summary className="cursor-pointer text-sm text-[#13796e]">Xem nội dung lệnh ngrok</summary>
+          <pre className="mt-2 max-h-72 overflow-auto rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] p-3 text-xs">{scripts.ngrok}</pre>
+        </details>
+        <details className="mt-2">
+          <summary className="cursor-pointer text-sm text-[#13796e]">Xem nội dung lệnh Cloudflare</summary>
           <pre className="mt-2 max-h-72 overflow-auto rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] p-3 text-xs">{scripts.tunnel}</pre>
         </details>
 
         <h3 className="mt-5 text-sm font-semibold text-[#1f3a44]">Bước 3. Cấu hình BE trên VPS</h3>
         <label className="mt-2 block text-sm">Địa chỉ công khai của dịch vụ AI
-          <input className={field + " mt-1 w-full"} value={publicUrl} placeholder="https://ten-ngau-nhien.trycloudflare.com" onChange={event => setPublicUrl(event.target.value)} />
+          <input className={field + " mt-1 w-full"} value={publicUrl} placeholder="https://….ngrok-free.app" onChange={event => setPublicUrl(event.target.value)} />
         </label>
         {!urlOk && <p role="alert" className="mt-2 text-xs text-red-700">Địa chỉ phải là https:// (http chỉ cho 127.0.0.1), không có đường dẫn hay tham số.</p>}
         <p className="mt-1 text-xs text-[#526f79]">Cách nhanh nhất: bấm <b>Lưu lên hệ thống</b>. BE mã hóa khóa rồi lưu trong database, không cần vào VPS. Khóa phải trùng khóa ở Bước 1, vì vậy lưu từ cùng một lần tạo khóa.</p>
