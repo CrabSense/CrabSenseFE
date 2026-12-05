@@ -17,22 +17,37 @@ function unwrap(response) {
   return response;
 }
 
-function createQuery(farmingAreaId) {
-  if (!farmingAreaId) return "";
+function createQuery(farmingAreaId, periodRange = null, crabLotId = null) {
+  const params = new URLSearchParams();
+  if (farmingAreaId) {
+    params.set("farmingAreaId", String(farmingAreaId));
+  }
+  if (periodRange?.periodStartUtc && periodRange?.periodEndUtc) {
+    params.set("periodStartUtc", periodRange.periodStartUtc);
+    params.set("periodEndUtc", periodRange.periodEndUtc);
+  }
+  if (crabLotId) {
+    params.set("crabLotId", crabLotId);
+  }
 
-  const params = new URLSearchParams({
-    farmingAreaId: String(farmingAreaId),
-  });
-
-  return `?${params.toString()}`;
+  const query = params.toString();
+  return query ? `?${query}` : "";
 }
 
 const dashboardService = {
-  async getOverview(farmingAreaId = null) {
+  async getOverview(farmingAreaId = null, periodRange = null, crabLotId = null) {
     const response = await fetchAPI(
-      `/dashboard/overview${createQuery(farmingAreaId)}`
+      `/dashboard/overview${createQuery(farmingAreaId, periodRange, crabLotId)}`
     );
     return unwrap(response);
+  },
+
+  async getCrabLots() {
+    const data = unwrap(await fetchAPI("/crab-lots"));
+    if (!Array.isArray(data)) {
+      throw new Error("Backend returned an invalid crab-lot list.");
+    }
+    return data;
   },
 
   async getMetrics(farmingAreaId = null) {

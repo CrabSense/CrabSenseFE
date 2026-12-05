@@ -6,6 +6,7 @@ export default function useAnalytics({
   farmingAreaId = null,
   fromDate = null,
   toDate = null,
+  crabLotId = null,
 }) {
   const [harvest, setHarvest] = useState(null);
   const [inventory, setInventory] = useState(null);
@@ -18,7 +19,7 @@ export default function useAnalytics({
 
   const [error, setError] = useState(null);
   const generation = useRef(0);
-  const scopeKey = JSON.stringify([farmingAreaId, fromDate, toDate]);
+  const scopeKey = JSON.stringify([farmingAreaId, fromDate, toDate, crabLotId]);
   const [loadedScope, setLoadedScope] = useState(null);
 
   const loadAnalytics = useCallback(
@@ -41,22 +42,36 @@ export default function useAnalytics({
           moltingData,
           efficiencyData,
         ] = await Promise.all([
-          analyticsService.getHarvestReport(),
+          analyticsService.getHarvestReport({
+            farmingAreaId,
+            fromDate,
+            toDate,
+            crabLotId,
+          }),
 
-          analyticsService.getInventoryReport(),
+          analyticsService.getInventoryReport({
+            farmingAreaId,
+          }),
 
           analyticsService.getSurvivalReport({
             areaId: farmingAreaId,
             fromDate,
             toDate,
+            crabLotId,
           }),
 
-          analyticsService.getMoltingReport(),
+          analyticsService.getMoltingReport({
+            areaId: farmingAreaId,
+            fromDate,
+            toDate,
+            crabLotId,
+          }),
 
           analyticsService.getOperationalEfficiency({
             farmingAreaId,
             fromDate,
             toDate,
+            crabLotId,
           }),
         ]);
 
@@ -79,7 +94,7 @@ export default function useAnalytics({
         }
       }
     },
-    [farmingAreaId, fromDate, toDate, scopeKey],
+    [farmingAreaId, fromDate, toDate, crabLotId, scopeKey],
   );
 
   useEffect(() => {

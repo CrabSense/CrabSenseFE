@@ -110,8 +110,8 @@ function EfficiencyPanel({ data }) {
 
   const rows = [
     {
-      key: "aliveRate",
-      value: data.aliveRate,
+      key: "survivalRate",
+      value: data.survivalRate,
       tone: "good",
     },
     {

@@ -64,9 +64,9 @@ function AnalyticsKpiGrid({ survival, harvest, molting, efficiency }) {
         formatValue={formatMetric}
         suffix="%"
         description={`${formatCount(
-          survival?.aliveCrabs,
+          survival?.survivalCrabs,
           language,
-        )} ${t("analytics.aliveCrabs")}`}
+        )} ${t("analytics.survivalCrabs")}`}
         tone="bio"
       />
 

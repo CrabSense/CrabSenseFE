@@ -1,8 +1,14 @@
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 
+import { useEffect, useMemo, useState } from "react";
 import useSelectedArea from "../hooks/useSelectedArea";
 import useDashboard from "../hooks/useDashboard";
 import useRasWater from "../hooks/useRasWater";
+import dashboardService from "../services/dashboardService";
+import {
+  currentDashboardPeriodValue,
+  getDashboardPeriodRange,
+} from "../utils/dashboardPeriod";
 
 import PageReveal from "../components/ui/PageReveal";
 
@@ -16,9 +22,45 @@ import KpiSummary from "../components/dashboard/stats/KpiSummary";
 import EnvironmentGrid from "../components/monitoring/environment/EnvironmentGrid";
 
 function Dashboard() {
+  // Mặc định hiển thị toàn bộ dữ liệu; tuần/tháng chỉ áp dụng khi người dùng chọn.
+  const [periodType, setPeriodType] = useState("all");
+  const [periodValue, setPeriodValue] = useState("");
+  const [crabLotId, setCrabLotId] = useState("");
+  const [crabLots, setCrabLots] = useState([]);
+  const [crabLotsLoading, setCrabLotsLoading] = useState(true);
+  const [crabLotsError, setCrabLotsError] = useState(null);
+  useEffect(() => {
+    let active = true;
+    dashboardService.getCrabLots()
+      .then((lots) => {
+        if (active) setCrabLots(lots);
+      })
+      .catch((err) => {
+        if (active) setCrabLotsError(err?.message || "Unable to load crab lots.");
+      })
+      .finally(() => {
+        if (active) setCrabLotsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
   const { selectedAreaId, selectedArea, areasLoading } = useSelectedArea();
+  const availableCrabLots = crabLots.filter((lot) =>
+    !selectedAreaId || lot.farmingAreaIds?.includes(selectedAreaId)
+  );
+  const effectiveCrabLotId = availableCrabLots.some(
+    (lot) => lot.id === crabLotId
+  ) ? crabLotId : "";
   const waterArea = !areasLoading && selectedArea?.id === selectedAreaId ? selectedAreaId : null;
   const ras = useRasWater(waterArea);
+  const periodRange = useMemo(
+    () => periodType === "all"
+      ? null
+      : getDashboardPeriodRange(periodType, periodValue),
+    [periodType, periodValue]
+  );
 
   const {
     overview,
@@ -26,7 +68,16 @@ function Dashboard() {
     refreshing,
     error,
     reload,
-  } = useDashboard(selectedAreaId);
+  } = useDashboard(selectedAreaId, periodRange, effectiveCrabLotId);
+
+  function changePeriodType(nextType) {
+    setPeriodType(nextType);
+    setPeriodValue(
+      nextType === "all"
+        ? ""
+        : currentDashboardPeriodValue(nextType)
+    );
+  }
 
   if (loading) {
     return (
@@ -65,7 +116,21 @@ function Dashboard() {
 
       {/* 3. KPI SUMMARY FROM BACKEND */}
       <PageReveal delay={130}>
-        <KpiSummary summary={overview?.kpiSummary} />
+        <KpiSummary
+          summary={overview?.kpiSummary}
+          periodType={periodType}
+          periodValue={periodValue}
+          periodMaxValue={periodType === "all"
+            ? ""
+            : currentDashboardPeriodValue(periodType)}
+          crabLots={availableCrabLots}
+          crabLotId={effectiveCrabLotId}
+          crabLotsLoading={crabLotsLoading}
+          crabLotsError={crabLotsError}
+          onPeriodTypeChange={changePeriodType}
+          onPeriodValueChange={setPeriodValue}
+          onCrabLotChange={setCrabLotId}
+        />
       </PageReveal>
 
       {/* Actual scoped readings, never the legacy operational health score. */}

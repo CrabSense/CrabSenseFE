@@ -40,7 +40,7 @@ function formatRate(value) {
 // ANIMATED STAT ITEM
 // ============================================
 
-function MoltingStatItem({ label, value, language, index }) {
+function MoltingStatItem({ label, value, language, index, isRate = false }) {
   const isRevealActive = useRevealActive();
 
   const hasValidValue =
@@ -49,9 +49,10 @@ function MoltingStatItem({ label, value, language, index }) {
     value !== "" &&
     Number.isFinite(Number(value));
 
-  const displayValue = formatNumber(value, language);
+  const displayValue = isRate ? formatRate(value) : formatNumber(value, language);
 
-  const formatAnimatedValue = (number) => formatNumber(number, language);
+  const formatAnimatedValue = (number) =>
+    isRate ? formatRate(number) : formatNumber(number, language);
 
   return (
     <div
@@ -116,6 +117,11 @@ function MoltingPanel({ report }) {
         {
           key: "molted",
           value: data.moltedCrabs,
+        },
+        {
+          key: "moltingAmongHarvestedRate",
+          value: data.moltingAmongHarvestedRate,
+          isRate: true,
         },
       ]
     : [];
@@ -229,7 +235,7 @@ function MoltingPanel({ report }) {
                 MOLTING STATISTICS
                ================================== */}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {stats.map((item, index) => (
                 <MoltingStatItem
                   key={item.key}
@@ -237,6 +243,7 @@ function MoltingPanel({ report }) {
                   value={item.value}
                   language={language}
                   index={index}
+                  isRate={item.isRate}
                 />
               ))}
             </div>

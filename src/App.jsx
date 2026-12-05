@@ -23,6 +23,10 @@ import SystemLogs from "./pages/system/SystemLogs.jsx";
 // 2026-11-30 00:25 (+07): màn khung ray camera.
 import RailList from "./pages/system/RailList.jsx";
 import RailSetup from "./pages/RailSetup.jsx";
+//Trang khi quét QR hộp cua, khách tham quan sẽ thấy trang này.
+import PublicBoxVisit from "./pages/PublicBoxVisit.jsx";
+// Khách quét barcode xem truy xuất nguồn gốc cua đông.
+import PublicFrozenCrabTraceability from "./pages/PublicFrozenCrabTraceability.jsx";
 import MoltingSetup from "./pages/system/MoltingSetup.jsx"; // 2026-12-04 14:10 (+07): hướng dẫn nối dịch vụ AI cua lột
 import TrainingCapture from "./pages/system/TrainingCapture.jsx"; // 2026-12-03 19:15 (+07): chụp ảnh huấn luyện AI (System Admin)
 
@@ -59,6 +63,13 @@ function App() {
 
         {/* PUBLIC LOGIN */}
         <Route path="/login" element={<Login />} />
+        {/* Trang công khai khi khách tham quan quét QR hộp cua. */}
+        <Route path="/visit/box/:code" element={<PublicBoxVisit />} />
+        {/* Trang công khai khi khách quét barcode cua đông. */}
+        <Route
+          path="/traceability/frozen-crab"
+          element={<PublicFrozenCrabTraceability />}
+        />
 
         {/* PROTECTED ADMIN ROUTES */}
         <Route
@@ -74,11 +85,11 @@ function App() {
 
           <Route path="/farm-users"
             element={
-                <ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}>
-                  <FarmUsersPage />
-                </ProtectedRoute>
-              }
-            />
+              <ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}>
+                <FarmUsersPage />
+              </ProtectedRoute>
+            }
+          />
 
           <Route path="/monitoring" element={<Monitoring />} />
           <Route path="/water-bench" element={<ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}><WaterBenchWorkspace /></ProtectedRoute>} />
@@ -91,24 +102,24 @@ function App() {
           <Route path="/settings" element={<Settings />} />
 
           <Route
-  path="/operational-reports"
-  element={<OperationalReports />}
-/>
+            path="/operational-reports"
+            element={<OperationalReports />}
+          />
 
           <Route
-  path="/environmental-thresholds"
-  element={<EnvironmentalThresholds />}
-/>
+            path="/environmental-thresholds"
+            element={<EnvironmentalThresholds />}
+          />
 
-<Route
-  path="/alerts"
-  element={<AlertManagement />}
-/>
+          <Route
+            path="/alerts"
+            element={<AlertManagement />}
+          />
 
-<Route
-  path="/ras-management"
-  element={<RasManagement />}
-/>
+          <Route
+            path="/ras-management"
+            element={<RasManagement />}
+          />
         </Route>
 
         <Route

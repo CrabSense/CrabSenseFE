@@ -1,9 +1,10 @@
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import useAnalytics from "../hooks/useAnalytics";
 import useSelectedArea from "../hooks/useSelectedArea";
 import useTranslation from "../hooks/useTranslation";
+import dashboardService from "../services/dashboardService";
 
 import PageReveal from "../components/ui/PageReveal";
 
@@ -55,6 +56,34 @@ function Analytics() {
   const [fromDate, setFromDate] = useState(getDefaultFromDate);
 
   const [toDate, setToDate] = useState(getToday);
+  const [crabLotId, setCrabLotId] = useState("");
+  const [crabLots, setCrabLots] = useState([]);
+  const [crabLotsError, setCrabLotsError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    dashboardService.getCrabLots()
+      .then((lots) => {
+        if (active) setCrabLots(lots);
+      })
+      .catch((error) => {
+        if (active) setCrabLotsError(error?.message || "Unable to load crab lots.");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const availableCrabLots = useMemo(
+    () => crabLots.filter((lot) =>
+      !selectedAreaId || lot.farmingAreaIds?.includes(selectedAreaId)
+    ),
+    [crabLots, selectedAreaId],
+  );
+  const effectiveCrabLotId = availableCrabLots.some(
+    (lot) => lot.id === crabLotId
+  ) ? crabLotId : "";
 
   const {
     harvest,
@@ -69,6 +98,7 @@ function Analytics() {
     farmingAreaId: selectedAreaId,
     fromDate,
     toDate,
+    crabLotId: effectiveCrabLotId,
   });
 
   // INITIAL LOADING
@@ -111,10 +141,32 @@ function Analytics() {
             onToDateChange={setToDate}
           />
 
+          <label className="grid gap-1 text-xs font-medium text-[#526f79]">
+            <span>{t("dashboard.inboundCrabLot")}</span>
+            <select
+              value={effectiveCrabLotId}
+              onChange={(event) => setCrabLotId(event.target.value)}
+              disabled={Boolean(crabLotsError)}
+              className="h-10 rounded-lg border border-[#c9dfd9] bg-white px-3 text-sm text-[#153b56] disabled:opacity-60"
+            >
+              <option value="">{t("dashboard.allCrabLots")}</option>
+              {availableCrabLots.map((lot) => (
+                <option key={lot.id} value={lot.id}>
+                  {lot.lotCode} — {lot.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
           <p className="max-w-md text-xs leading-relaxed text-[#526f79]">
             {t("analytics.dateRangeNote")}
           </p>
         </div>
+        {crabLotsError && (
+          <p role="alert" className="mb-4 text-xs text-red-700">
+            {t("dashboard.crabLotsUnavailable")}: {crabLotsError}
+          </p>
+        )}
       </PageReveal>
 
       {/* KPI OVERVIEW */}

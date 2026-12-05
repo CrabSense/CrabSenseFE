@@ -181,6 +181,7 @@ export const translations = {
       moltingRate: "Molting Rate",
       harvestRate: "Harvest Rate",
       aliveCrabs: "alive crabs",
+      survivalCrabs: "survived or harvested crabs",
       harvestedCrabs: "harvested crabs",
       moltedCrabs: "molted crabs",
       operationalEfficiencyDescription: "Operational efficiency",
@@ -204,24 +205,27 @@ export const translations = {
       noMoltingData: "No molting data available",
       noMoltingBreakdown:
         "No molting breakdown was returned for the selected farming area.",
-      moltingRateDescription: "Based on the reported molting data.",
+      moltingRateDescription:
+        "Successful molt events in the cohort divided by the cohort size.",
       totalCrabs: "Total Crabs",
       molting: "Molting",
       molted: "Molted",
+      moltingAmongHarvestedRate: "Molted before harvest",
 
       // Efficiency Panel
       operationsCategory: "OPERATIONS",
       operationalEfficiency: "Operational Efficiency",
-      efficiencyDescription: "Performance within the selected date range.",
+      efficiencyDescription:
+        "Survival, molting, harvest and mortality rates use the same cohort and event formulas as Dashboard KPI.",
       aliveRate: "Alive Rate",
       mortalityRate: "Mortality Rate",
 
       // Survival Panel
-      survivalCategory: "SURVIVAL",
-      populationOutcome: "Population Outcome",
+      survivalCategory: "POPULATION",
+      populationOutcome: "Population Counts",
       populationDescription:
-        "Survival, mortality and harvest outcomes for the selected cohort.",
-      survival: "Survival",
+        "Counts for the selected cohort. Rates are shown in the KPI and operational efficiency sections.",
+      survival: "Alive or harvested",
       mortality: "Mortality",
       harvested: "Harvested",
       total: "Total",
@@ -235,7 +239,7 @@ export const translations = {
       retry: "Try again",
       retrying: "Retrying...",
       dateRangeNote:
-        "Date range applies to Survival and Operational Efficiency reports.",
+        "Date range filters Harvest, Survival, Molting and Operational Efficiency reports. Inventory is a current snapshot.",
       reportsAria: "Analytics reports",
     },
 
@@ -253,6 +257,24 @@ export const translations = {
 
       // KPI
       kpiAria: "Farm key performance indicators",
+      kpiPeriod: "KPI period",
+      kpiPeriodDescription:
+        "Rates and harvest weight use the selected period and lot. With no period selected, all history is included; frozen inventory remains the current area snapshot.",
+      inboundCrabLot: "Inbound crab lot",
+      allCrabLots: "All lots",
+      crabLotsUnavailable: "Unable to load crab lots",
+      allTime: "All time",
+      week: "Week",
+      month: "Month",
+      selectWeek: "Select ISO week",
+      selectMonth: "Select month",
+      survivalToHarvestRate: "Survival to harvest",
+      successfulMoltingRate: "Successful molting rate",
+      harvestRate: "Harvest rate",
+      mortalityRate: "Mortality rate",
+      moltingAmongHarvestedRate: "Molted before harvest",
+      totalHarvestWeightKg: "Total harvest weight",
+      frozenInventoryWeightKg: "Frozen inventory weight",
       totalBoxes: "Total Boxes",
       registeredBoxes: "Registered farming boxes",
       liveCrabs: "Live Crabs",
@@ -966,6 +988,7 @@ export const translations = {
       moltingRate: "Tỷ lệ lột xác",
       harvestRate: "Tỷ lệ thu hoạch",
       aliveCrabs: "con cua còn sống",
+      survivalCrabs: "con cua còn sống hoặc đã thu hoạch",
       harvestedCrabs: "con cua đã thu hoạch",
       moltedCrabs: "con cua đã lột xác",
       operationalEfficiencyDescription: "Hiệu quả vận hành",
@@ -988,24 +1011,27 @@ export const translations = {
       overallMoltingDescription: "Tình hình lột xác trên toàn trang trại",
       noMoltingData: "Chưa có dữ liệu lột xác",
       noMoltingBreakdown: "Không có dữ liệu lột xác cho khu vực nuôi đã chọn.",
-      moltingRateDescription: "Dựa trên dữ liệu lột xác đã ghi nhận.",
+      moltingRateDescription:
+        "Số cua lột thành công trong cohort chia cho tổng số cua của cohort.",
       totalCrabs: "Tổng số cua",
       molting: "Đang lột xác",
       molted: "Đã lột xác",
+      moltingAmongHarvestedRate: "Đã lột trước khi thu hoạch",
 
       // Efficiency Panel
       operationsCategory: "VẬN HÀNH",
       operationalEfficiency: "Hiệu quả vận hành",
-      efficiencyDescription: "Hiệu suất trong khoảng thời gian đã chọn.",
+      efficiencyDescription:
+        "Tỷ lệ sống, lột xác, thu hoạch và tử vong dùng cùng cohort và công thức sự kiện như KPI Dashboard.",
       aliveRate: "Tỷ lệ còn sống",
       mortalityRate: "Tỷ lệ tử vong",
 
       // Survival Panel
-      survivalCategory: "TỶ LỆ SỐNG",
-      populationOutcome: "Tình trạng quần thể cua",
+      survivalCategory: "QUẦN THỂ",
+      populationOutcome: "Số lượng cua theo trạng thái",
       populationDescription:
-        "Kết quả sống, tử vong và thu hoạch của nhóm cua được chọn.",
-      survival: "Còn sống",
+        "Số lượng của nhóm cua được chọn. Các tỷ lệ đã hiển thị trong KPI và phần hiệu quả vận hành.",
+      survival: "Còn sống hoặc đã thu hoạch",
       mortality: "Tử vong",
       harvested: "Đã thu hoạch",
       total: "Tổng số",
@@ -1019,7 +1045,7 @@ export const translations = {
       retrying: "Đang thử lại...",
 
       dateRangeNote:
-        "Khoảng thời gian được áp dụng cho báo cáo Tỷ lệ sống và Hiệu quả vận hành.",
+        "Khoảng thời gian lọc báo cáo Thu hoạch, Tỷ lệ sống, Lột xác và Hiệu quả vận hành. Tồn kho là ảnh chụp hiện tại.",
       reportsAria: "Các báo cáo phân tích",
     },
 
@@ -1040,6 +1066,24 @@ export const translations = {
 
       // KPI
       kpiAria: "Các chỉ số chính của trang trại",
+      kpiPeriod: "Kỳ KPI",
+      kpiPeriodDescription:
+        "Các tỷ lệ và khối lượng thu hoạch lọc theo kỳ và lô đã chọn. Nếu không chọn kỳ, dữ liệu được tính toàn bộ lịch sử; tồn kho đông vẫn là số hiện tại của khu.",
+      inboundCrabLot: "Lô cua nhập",
+      allCrabLots: "Tất cả lô",
+      crabLotsUnavailable: "Không tải được danh sách lô cua",
+      allTime: "Toàn thời gian",
+      week: "Tuần",
+      month: "Tháng",
+      selectWeek: "Chọn tuần ISO",
+      selectMonth: "Chọn tháng",
+      survivalToHarvestRate: "Tỷ lệ sống đến thu hoạch",
+      successfulMoltingRate: "Tỷ lệ lột thành công",
+      harvestRate: "Tỷ lệ thu hoạch",
+      mortalityRate: "Tỷ lệ chết",
+      moltingAmongHarvestedRate: "Đã lột trong số cua thu hoạch",
+      totalHarvestWeightKg: "Tổng khối lượng thu hoạch",
+      frozenInventoryWeightKg: "Khối lượng tồn kho đông",
       totalBoxes: "Tổng số hộp",
       registeredBoxes: "Số hộp nuôi đã đăng ký",
       liveCrabs: "Cua còn sống",
