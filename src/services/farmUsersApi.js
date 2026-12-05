@@ -67,6 +67,29 @@ export const farmUsersApi = {
       body: JSON.stringify({ role, managerUserId }),
     });
   },
+
+  updateManagerFarmingAreas(id, farmingAreaIds) {
+    return unwrap(
+      `/users/${encodeURIComponent(id)}/farming-areas`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ farmingAreaIds }),
+      }
+    );
+  },
+
+  updateStaffAssignment(id, farmingAreaId, managerUserId) {
+    return unwrap(
+      `/users/${encodeURIComponent(id)}/staff-assignment`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          farmingAreaId,
+          managerUserId,
+        }),
+      }
+    );
+  },
 };
 
 export default farmUsersApi;
