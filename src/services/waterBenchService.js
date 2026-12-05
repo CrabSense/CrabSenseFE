@@ -34,6 +34,7 @@ const waterBenchService={
   assess:(area,batch,analyte,payload)=>write(resultPath(area,batch,analyte)+"/assessment","POST",payload),
   assessBatch:(area,batch,samples)=>write(batchPath(area,batch)+"/results/batch-assessment","POST",{samples}),
   assessAmmonia:(area,batch,payload)=>write(resultPath(area,batch,"NH3")+"/ammonia-reference","POST",payload),
+  sensorDiagnostics:(area,signal)=>read(areaPath(area)+"/sensor-diagnostics",signal),
   station:(area,signal)=>read(areaPath(area)+"/station",signal),
   batches:(area,signal)=>read(areaPath(area)+"/batches",signal),
   detail:(area,batch,signal)=>read(batchPath(area,batch),signal),
