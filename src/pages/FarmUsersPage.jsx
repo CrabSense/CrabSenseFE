@@ -137,7 +137,23 @@ export default function FarmUsersPage({
   const [roleEditing, setRoleEditing] = useState(false);
   const [roleDraft, setRoleDraft] = useState("");
   const [managerDraft, setManagerDraft] = useState("");
+  const [areaEditing, setAreaEditing] = useState(false);
+  const [managerAreaDraft, setManagerAreaDraft] = useState([]);
+  const [staffAssignmentEditing, setStaffAssignmentEditing] = useState(false);
+  const [staffAreaDraft, setStaffAreaDraft] = useState("");
+  const [staffManagerDraft, setStaffManagerDraft] = useState("");
   const { areas, selectedAreaId } = useSelectedArea();
+
+  const staffDestinationManagers = useMemo(
+    () =>
+      users.filter(
+        (user) =>
+          user.role === "FarmManager" &&
+          user.isActive &&
+          managesArea(user, staffAreaDraft)
+      ),
+    [users, staffAreaDraft]
+  );
 
   const loadUsers = useCallback(async (initial = false) => {
     if (initial) setLoading(true);
@@ -170,8 +186,10 @@ export default function FarmUsersPage({
       return users;
     }
 
-    return users.filter(
-      (user) => user.farmingAreaId === selectedAreaId
+    return users.filter((user) =>
+      user.role === "FarmManager"
+        ? managesArea(user, selectedAreaId)
+        : user.farmingAreaId === selectedAreaId
     );
   }, [users, selectedAreaId]);
 
@@ -222,7 +240,50 @@ export default function FarmUsersPage({
     [users]
   );
 
+  function getAssignmentAreaLabel(areaId) {
+    if (!areaId) return "-";
+
+    const area = areas.find(
+      (item) => item.id === areaId
+    );
+
+    if (!area) return areaId;
+
+    return [area.code, area.name]
+      .filter(Boolean)
+      .join(" - ") || areaId;
+  }
+
+  function getAssignmentManagerLabel(managerId) {
+    if (!managerId) return "-";
+
+    const manager = users.find(
+      (user) => user.id === managerId
+    );
+
+    return manager?.fullName ||
+      manager?.username ||
+      managerId;
+  }
+
+  function getManagerAssignedAreasLabel(manager) {
+    const areaIds = Array.isArray(manager.farmingAreaIds)
+      ? manager.farmingAreaIds
+      : manager.farmingAreaId
+        ? [manager.farmingAreaId]
+        : [];
+
+    return [...new Set(areaIds)]
+      .map(getAssignmentAreaLabel)
+      .join(", ") || "-";
+  }
+
   function openModal(type, user = null) {
+    setStaffAssignmentEditing(false);
+    setStaffAreaDraft("");
+    setStaffManagerDraft("");
+    setAreaEditing(false);
+    setManagerAreaDraft([]);
     setModal(type);
     setSelected(user);
     setPassword("");
@@ -234,12 +295,284 @@ export default function FarmUsersPage({
 
   function closeModal() {
     if (busy) return;
+    setStaffAssignmentEditing(false);
+    setStaffAreaDraft("");
+    setStaffManagerDraft("");
+    setAreaEditing(false);
+    setManagerAreaDraft([]);
     setModal(null);
     setSelected(null);
     setPassword("");
     setModalError("");
     setModalNotice("");
     setRoleEditing(false);
+  }
+
+  async function beginManagerAreaEdit() {
+    if (!selected || selected.role !== "FarmManager" || busy) return;
+
+    const managerId = selected.id;
+
+    setBusy(true);
+    setModalError("");
+    setModalNotice("");
+
+    try {
+      const current = await farmUsersApi.getById(managerId);
+
+      if (
+        !current ||
+        current.id !== managerId ||
+        current.role !== "FarmManager"
+      ) {
+        throw new Error("Unable to verify Manager assignments.");
+      }
+
+      const currentAreaIds = Array.isArray(current.farmingAreaIds)
+        ? current.farmingAreaIds
+        : current.farmingAreaId
+          ? [current.farmingAreaId]
+          : [];
+
+      if (!currentAreaIds.length) {
+        throw new Error("The Manager has no valid existing area assignment.");
+      }
+
+      setSelected(current);
+      setManagerAreaDraft([...new Set(currentAreaIds)]);
+      setRoleEditing(false);
+      setAreaEditing(true);
+    } catch (err) {
+      setModalError(err.message || "Unable to load Manager assignments.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function toggleManagerArea(areaId) {
+    if (busy) return;
+
+    setModalError("");
+    setManagerAreaDraft((current) =>
+      current.includes(areaId)
+        ? current.filter((id) => id !== areaId)
+        : [...current, areaId]
+    );
+  }
+
+  async function saveManagerAreas() {
+    if (
+      !selected ||
+      selected.role !== "FarmManager" ||
+      busy
+    ) {
+      return;
+    }
+
+    const farmingAreaIds = [...new Set(managerAreaDraft)];
+
+    if (!farmingAreaIds.length) {
+      setModalError("Please select at least one farming area.");
+      return;
+    }
+
+    const managerId = selected.id;
+
+    setBusy(true);
+    setModalError("");
+    setModalNotice("");
+
+    try {
+      const updated = await farmUsersApi.updateManagerFarmingAreas(
+        managerId,
+        farmingAreaIds
+      );
+
+      if (
+        !updated ||
+        updated.id !== managerId ||
+        updated.role !== "FarmManager" ||
+        !Array.isArray(updated.farmingAreaIds)
+      ) {
+        throw new Error("Backend returned invalid Manager assignment data.");
+      }
+
+      setSelected(updated);
+      setUsers((current) =>
+        current.map((user) =>
+          user.id === updated.id
+            ? { ...user, ...updated }
+            : user
+        )
+      );
+
+      setAreaEditing(false);
+      setManagerAreaDraft([]);
+      setModalNotice("Manager farming areas updated successfully.");
+    } catch (err) {
+      setModalError(err.message || "Unable to update Manager farming areas.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function beginStaffReassignment() {
+    if (!selected || selected.role !== "FarmStaff" || busy) return;
+
+    const staffId = selected.id;
+
+    setBusy(true);
+    setModalError("");
+    setModalNotice("");
+
+    try {
+      const [current, latestUsers] = await Promise.all([
+        farmUsersApi.getById(staffId),
+        farmUsersApi.list(),
+      ]);
+
+      if (
+        !current ||
+        current.id !== staffId ||
+        current.role !== "FarmStaff" ||
+        !current.farmingAreaId ||
+        !current.managerUserId
+      ) {
+        throw new Error("Unable to verify the current Staff assignment.");
+      }
+
+      if (!Array.isArray(latestUsers)) {
+        throw new Error("Unable to load eligible Farm Managers.");
+      }
+
+      const employees = latestUsers.filter(
+        (user) => ROLES.includes(user.role)
+      );
+
+      const currentAreaAvailable = areas.some(
+        (area) => area.id === current.farmingAreaId
+      );
+
+      const currentManagerEligible =
+        currentAreaAvailable &&
+        employees.some(
+          (user) =>
+            user.id === current.managerUserId &&
+            user.role === "FarmManager" &&
+            user.isActive &&
+            managesArea(user, current.farmingAreaId)
+        );
+
+      setUsers(employees);
+      setSelected(current);
+
+      setStaffAreaDraft(
+        currentAreaAvailable ? current.farmingAreaId : ""
+      );
+
+      setStaffManagerDraft(
+        currentManagerEligible ? current.managerUserId : ""
+      );
+
+      setRoleEditing(false);
+      setAreaEditing(false);
+      setManagerAreaDraft([]);
+      setStaffAssignmentEditing(true);
+    } catch (err) {
+      setModalError(err.message || "Unable to load Staff assignment.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function changeStaffDestinationArea(areaId) {
+    if (busy) return;
+
+    setStaffAreaDraft(areaId);
+    setStaffManagerDraft("");
+    setModalError("");
+  }
+
+  function cancelStaffReassignment() {
+    if (busy) return;
+
+    setStaffAssignmentEditing(false);
+    setStaffAreaDraft("");
+    setStaffManagerDraft("");
+    setModalError("");
+  }
+
+  async function saveStaffAssignment() {
+    if (
+      !selected ||
+      selected.role !== "FarmStaff" ||
+      !staffAssignmentEditing ||
+      busy
+    ) {
+      return;
+    }
+
+    if (
+      !staffAreaDraft ||
+      !areas.some((area) => area.id === staffAreaDraft)
+    ) {
+      setModalError("Please select a valid destination farming area.");
+      return;
+    }
+
+    if (
+      !staffManagerDraft ||
+      !staffDestinationManagers.some(
+        (manager) => manager.id === staffManagerDraft
+      )
+    ) {
+      setModalError("Please select an eligible Farm Manager.");
+      return;
+    }
+
+    const staffId = selected.id;
+
+    setBusy(true);
+    setModalError("");
+    setModalNotice("");
+
+    try {
+      const updated = await farmUsersApi.updateStaffAssignment(
+        staffId,
+        staffAreaDraft,
+        staffManagerDraft
+      );
+
+      if (
+        !updated ||
+        updated.id !== staffId ||
+        updated.role !== "FarmStaff" ||
+        updated.farmingAreaId !== staffAreaDraft ||
+        updated.managerUserId !== staffManagerDraft
+      ) {
+        throw new Error("Backend returned invalid Staff assignment data.");
+      }
+
+      setSelected(updated);
+
+      setUsers((current) =>
+        current.map((user) =>
+          user.id === updated.id
+            ? { ...user, ...updated }
+            : user
+        )
+      );
+
+      setStaffAssignmentEditing(false);
+      setStaffAreaDraft("");
+      setStaffManagerDraft("");
+
+      setModalNotice("Staff assignment updated successfully.");
+    } catch (err) {
+      setModalError(err.message || "Unable to update Staff assignment.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function beginRoleChange() {
@@ -664,6 +997,29 @@ export default function FarmUsersPage({
                 ["Role", selected.role],
                 ["Phone", selected.phone],
                 ["User Code", selected.userCode],
+                ...(selected.role === "FarmManager"
+                  ? [
+                      [
+                        "Assigned Areas",
+                        getManagerAssignedAreasLabel(selected),
+                      ],
+                    ]
+                  : selected.role === "FarmStaff"
+                    ? [
+                        [
+                          "Assigned Area",
+                          getAssignmentAreaLabel(
+                            selected.farmingAreaId
+                          ),
+                        ],
+                        [
+                          "Responsible Farm Manager",
+                          getAssignmentManagerLabel(
+                            selected.managerUserId
+                          ),
+                        ],
+                      ]
+                    : []),
                 [
                   "Status",
                   selected.isActive ? "Active" : "Inactive",
@@ -682,7 +1038,207 @@ export default function FarmUsersPage({
                 </div>
               ))}
 
-              {roleEditing ? (
+              {staffAssignmentEditing ? (
+                <div className="space-y-4 rounded-xl border border-[#dcebe8] p-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#153b56]">
+                      Reassign Staff
+                    </h3>
+                    <p className="mt-1 text-xs text-[#64818b]">
+                      Select the destination farming area and responsible Manager.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2 rounded-xl border border-[#dcebe8] bg-[#f7fbfa] p-3 text-xs text-[#64818b]">
+                    <p className="font-semibold text-[#244b60]">
+                      Current Assignment
+                    </p>
+                    <p>
+                      Area:{" "}
+                      {areas.find(
+                        (area) => area.id === selected.farmingAreaId
+                      )?.name || selected.farmingAreaId || "-"}
+                    </p>
+                    <p>
+                      Manager:{" "}
+                      {users.find(
+                        (user) => user.id === selected.managerUserId
+                      )?.fullName ||
+                        users.find(
+                          (user) => user.id === selected.managerUserId
+                        )?.username ||
+                        selected.managerUserId ||
+                        "-"}
+                    </p>
+                  </div>
+
+                  <label className="block text-xs font-semibold text-[#244b60]">
+                    Destination Farming Area
+                    <select
+                      value={staffAreaDraft}
+                      onChange={(event) =>
+                        changeStaffDestinationArea(event.target.value)
+                      }
+                      disabled={busy || areas.length === 0}
+                      className="mt-1.5 w-full rounded-xl border border-[#dcebe8] bg-[#f7fbfa] px-4 py-3 text-sm text-[#153b56] outline-none focus:border-[#147e75]/60 disabled:opacity-50"
+                    >
+                      <option value="">Select a farming area</option>
+                      {areas.map((area) => (
+                        <option key={area.id} value={area.id}>
+                          {area.code ? `${area.code} - ` : ""}
+                          {area.name || area.id}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block text-xs font-semibold text-[#244b60]">
+                    Responsible Farm Manager
+                    <select
+                      value={staffManagerDraft}
+                      onChange={(event) => {
+                        setStaffManagerDraft(event.target.value);
+                        setModalError("");
+                      }}
+                      disabled={
+                        busy ||
+                        !staffAreaDraft ||
+                        staffDestinationManagers.length === 0
+                      }
+                      className="mt-1.5 w-full rounded-xl border border-[#dcebe8] bg-[#f7fbfa] px-4 py-3 text-sm text-[#153b56] outline-none focus:border-[#147e75]/60 disabled:opacity-50"
+                    >
+                      <option value="">Select a Manager</option>
+                      {staffDestinationManagers.map((manager) => (
+                        <option key={manager.id} value={manager.id}>
+                          {manager.fullName || manager.username}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  {staffAreaDraft &&
+                    staffDestinationManagers.length === 0 && (
+                      <p className="text-xs text-[#64818b]">
+                        No active Farm Manager is assigned to this area.
+                      </p>
+                    )}
+
+                  <p className="text-xs text-[#64818b]">
+                    Existing tasks and historical records will be preserved.
+                    Changing the assignment requires the Staff to sign in again.
+                  </p>
+
+                  <div className="flex justify-end gap-3">
+                    <button
+                      type="button"
+                      className={buttonSecondary}
+                      onClick={cancelStaffReassignment}
+                      disabled={busy}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={saveStaffAssignment}
+                      disabled={
+                        busy ||
+                        !staffAreaDraft ||
+                        !staffManagerDraft ||
+                        !staffDestinationManagers.some(
+                          (manager) => manager.id === staffManagerDraft
+                        )
+                      }
+                      className="rounded-xl bg-[#147e75] px-4 py-2.5 text-sm font-bold text-[#f7fbfa] disabled:opacity-50"
+                    >
+                      {busy ? "Saving..." : "Save assignment"}
+                    </button>
+                  </div>
+                </div>
+              ) : areaEditing ? (
+                <div className="space-y-4 rounded-xl border border-[#dcebe8] p-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#153b56]">
+                      Manage Areas
+                    </h3>
+                    <p className="mt-1 text-xs text-[#64818b]">
+                      Select the farming areas assigned to this Manager.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    {areas.map((area) => (
+                      <label
+                        key={area.id}
+                        className="flex items-center gap-3 rounded-xl border border-[#dcebe8] bg-[#f7fbfa] px-4 py-3 text-sm text-[#244b60]"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={managerAreaDraft.includes(area.id)}
+                          onChange={() => toggleManagerArea(area.id)}
+                          disabled={busy}
+                          className="h-4 w-4 accent-[#147e75]"
+                        />
+                        <span>
+                          {area.code ? `${area.code} - ` : ""}
+                          {area.name || area.id}
+                        </span>
+                      </label>
+                    ))}
+
+                    {managerAreaDraft
+                      .filter((id) => !areas.some((area) => area.id === id))
+                      .map((id) => (
+                        <label
+                          key={id}
+                          className="flex items-center gap-3 rounded-xl border border-[#dcebe8] bg-[#edf6f3] px-4 py-3 text-sm text-[#64818b]"
+                        >
+                          <input
+                            type="checkbox"
+                            checked
+                            disabled
+                            className="h-4 w-4 accent-[#147e75]"
+                          />
+                          <span className="break-all">
+                            {id} (Existing assignment - preserved)
+                          </span>
+                        </label>
+                      ))}
+
+                    {areas.length === 0 && (
+                      <p className="text-xs text-[#64818b]">
+                        No available farming areas.
+                      </p>
+                    )}
+                  </div>
+
+                  <p className="text-xs text-[#64818b]">
+                    {managerAreaDraft.length} area(s) selected.
+                  </p>
+
+                  <div className="flex justify-end gap-3">
+                    <button
+                      type="button"
+                      className={buttonSecondary}
+                      onClick={() => {
+                        setAreaEditing(false);
+                        setManagerAreaDraft([]);
+                        setModalError("");
+                      }}
+                      disabled={busy}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={saveManagerAreas}
+                      disabled={busy || managerAreaDraft.length === 0}
+                      className="rounded-xl bg-[#147e75] px-4 py-2.5 text-sm font-bold text-[#f7fbfa] disabled:opacity-50"
+                    >
+                      {busy ? "Saving..." : "Save areas"}
+                    </button>
+                  </div>
+                </div>
+              ) : roleEditing ? (
                 <div className="space-y-4 rounded-xl border border-[#dcebe8] p-4">
                   <label className="block text-xs font-semibold text-[#244b60]">
                     New role
@@ -779,6 +1335,26 @@ export default function FarmUsersPage({
                   >
                     Close
                   </button>
+                  {selected.role === "FarmStaff" && (
+                    <button
+                      type="button"
+                      className={buttonSecondary}
+                      onClick={beginStaffReassignment}
+                      disabled={busy}
+                    >
+                      Reassign Staff
+                    </button>
+                  )}
+                  {selected.role === "FarmManager" && (
+                    <button
+                      type="button"
+                      className={buttonSecondary}
+                      onClick={beginManagerAreaEdit}
+                      disabled={busy}
+                    >
+                      Manage Areas
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="rounded-xl bg-[#147e75] px-4 py-2.5 text-sm font-bold text-[#f7fbfa] disabled:opacity-50"
