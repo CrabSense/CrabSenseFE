@@ -10,6 +10,10 @@ const fixture={success:true,data:{source:"persisted_technical_metadata",chemical
 test("technical page uses allowlist, distinct current-page counts and no business evidence",()=>{
  const p=technicalPage(fixture,1,25);
  assert.equal(p.rows[0].candidateValue,undefined);
+ assert.equal(p.rows[0].sensorDiagnosticLastReceiptAt,null);
+ const extra=technicalPage({...fixture,data:{...fixture.data,items:[{...row,sensorDiagnosticLastReceiptAt:fixture.data.generatedAt,phPinMv:1385}]}},1,25);
+ assert.equal(extra.rows[0].sensorDiagnosticLastReceiptAt,fixture.data.generatedAt);
+ assert.equal(extra.rows[0].phPinMv,undefined);
  assert.equal(p.rows[0].requestJson,undefined);
  assert.deepEqual(pageCounters(p.rows),{stations:1,revoked:0,stale:1,cameraErrors:1,aiTechnical:2});
 });

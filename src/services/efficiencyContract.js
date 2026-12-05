@@ -15,6 +15,9 @@ export function verifyEfficiency(data, areaId = null) {
       counts.some(key => !Number.isSafeInteger(data[key]) || data[key] < 0)) {
     throw new Error("Unverified operational efficiency report.");
   }
+  if (data.aliveCrabs > data.totalCrabs || data.harvestedCrabs > data.totalCrabs || data.deadCrabs > data.totalCrabs || data.unclassifiedCrabs !== Math.max(0, data.totalCrabs - data.aliveCrabs - data.harvestedCrabs - data.deadCrabs)) {
+    throw new Error("Invalid operational efficiency counts.");
+  }
   const result = Object.fromEntries(counts.map(key => [key, data[key]]));
   for (const key of rates) {
     const raw = data[key];

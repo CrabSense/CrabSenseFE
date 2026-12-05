@@ -6,6 +6,7 @@ import useTranslation from "../hooks/useTranslation";
 import waterBench from "../services/waterBenchService";
 import { batchKey,channels,verifySnapshot,verifyEstimates } from "../services/waterBenchModel";
 import { StationOperations, BatchOperations } from "./waterBench/Operations";
+import SensorDiagnosticPanel from "./waterBench/SensorDiagnosticPanel";
 
 const panel="rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5";
 const field="rounded-lg border border-[#c9dfd9] bg-[#edf6f5] px-3 py-2 text-sm text-[#153b56]";
@@ -83,6 +84,7 @@ function ScopeWorkspace({areaId,language}) {
           <div>{tr("Giờ chạy","Schedule times")}: {overview.station.times?.join(", ")||"—"} ({display(overview.station.timezone)})</div>
         </dl>:<p className="mt-2 text-sm">{tr("Chưa đăng ký trạm.","No station registered.")}</p>}
       </section>
+      <SensorDiagnosticPanel key={areaId} areaId={areaId} language={language}/>
       <fieldset disabled={overview.refreshing} className="min-w-0 disabled:opacity-60"><StationOperations key={(overview.station?.stationId??"unregistered")+":"+overview.loadedRevision} areaId={areaId} station={overview.station} language={language} onChanged={()=>setStationRevision(n=>n+1)}/></fieldset>
       <section className={panel}>
         <label className="block font-semibold" htmlFor="bench-batch">{tr("Phiên phân tích","Analysis batch")}</label>

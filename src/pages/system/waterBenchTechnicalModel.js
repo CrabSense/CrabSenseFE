@@ -18,6 +18,7 @@ export function technicalPage(response,expectedPage,expectedSize){
       kioskLastSeenAt:str(r.kioskLastSeenAt),kioskSoftwareVersion:str(r.kioskSoftwareVersion),
       masterHardwareId:str(r.masterHardwareId),slaveHardwareId:str(r.slaveHardwareId),
       configurationVersion:count(r.configurationVersion),stationRevoked:r.stationRevoked,
+      sensorDiagnosticLastReceiptAt:str(r.sensorDiagnosticLastReceiptAt),
       lastTechnicalReceiptAt:str(r.lastTechnicalReceiptAt),technicalReceiptFreshness:r.technicalReceiptFreshness,
       ...Object.fromEntries(fields.map(f=>[f,count(r[f])]))};
  });

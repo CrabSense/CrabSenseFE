@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { verifyEfficiency, efficiencyRate } from "../src/services/efficiencyContract.js";
 
-const empty = { cohortBasis: "stockedAt-current-status-v1", farmingAreaId: "a",
+const empty = { cohortBasis: "dashboard-kpi-event-cohort-v1", farmingAreaId: "a",
   totalCrabs: 0, aliveCrabs: 0, moltingCrabs: 0, moltedCrabs: 0,
   harvestedCrabs: 0, deadCrabs: 0, unclassifiedCrabs: 0,
   survivalRate: null, moltingRate: null, harvestRate: null, mortalityRate: null, aliveRate: null };
@@ -11,6 +11,7 @@ test("empty cohort is unknown and legacy or wrong scope is rejected", () => {
   assert.equal(verifyEfficiency(empty, "a").harvestRate, null);
   assert.throws(() => verifyEfficiency(empty, "b"));
   assert.throws(() => verifyEfficiency({...empty, cohortBasis: undefined}, "a"));
+  assert.throws(() => verifyEfficiency({...empty, cohortBasis: "stockedAt-current-status-v1"}, "a"));
   assert.throws(() => verifyEfficiency({...empty, harvestRate: 0}, "a"));
 });
 test("known zero remains zero; invalid numeric coercions and counts rejected", () => {

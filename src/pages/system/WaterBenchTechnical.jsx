@@ -38,6 +38,7 @@ export default function WaterBenchTechnical(){
    {key:"hardware",label:t("Cặp phần cứng","Hardware pair"),render:r=><div className="font-mono text-xs">Master: {show(r.masterHardwareId)}<br/>Slave: {show(r.slaveHardwareId)}<br/>Config: {r.configurationVersion}</div>},
    {key:"kioskReportedStatus",label:t("Kiosk báo cáo","Kiosk report"),render:r=><div>{show(r.kioskReportedStatus)}<p className="text-xs">{time(r.kioskLastSeenAt)}</p></div>},
    {key:"technicalReceiptFreshness",label:t("Biên nhận kỹ thuật","Technical receipt"),render:r=><div>{freshness(r)}<p className="text-xs">{time(r.lastTechnicalReceiptAt)}</p><p>{r.technicalReceipts24h} / 24h</p></div>},
+   {key:"sensorDiagnosticLastReceiptAt",label:t("Biên nhận RAW cuối","Last raw diagnostic receipt"),render:r=><div>{time(r.sensorDiagnosticLastReceiptAt)}<p className="text-xs">{t("Không xác nhận thiết bị đang chạy","Not live hardware proof")}</p></div>},
    {key:"cameraErrors24h",label:t("Camera / đồng hồ (24h)","Camera / clock (24h)"),render:r=><div>{t("Lỗi camera","Camera errors")}: {r.cameraErrors24h}<p>{t("Quan sát đồng hồ","Clock observations")}: {r.clockObservations24h}</p></div>},
    {key:"ai",label:t("Xử lý AI (24h)","AI processing (24h)"),render:r=><div className="min-w-36">{t("Lỗi có thể retry","Retryable failures")}: {r.retryableFailures24h}<p>{t("Lỗi hợp đồng","Contract blocked")}: {r.contractBlocked24h}</p><p>{t("Lease hết hạn","Expired lease")}: {r.expiredRunningLeases24h}</p><p>{t("Lease còn hạn","Active lease")}: {r.activeRunningLeases24h}</p></div>},
  ];
