@@ -48,7 +48,7 @@ test("Farm Admin dashboard uses scoped RAS cards, not legacy health scores or ab
   assert.match(dashboard,/useRasWater\(waterArea\)/);
   assert.match(dashboard,/<EnvironmentGrid\s+readings=\{ras\.readings\}\s+now=\{ras\.now\}\s+areaId=\{waterArea\}\s+showDevices=\{false\}/);
   assert.doesNotMatch(dashboard,/FarmHealthCard|HealthBreakdown|waterQualityScore/);
-  assert.match(hook,/dashboardService\.getOverview\(areaId\)/);
+  assert.match(hook,/dashboardService\.getOverview\(\s*areaId,\s*periodRange,\s*crabLotId\s*\)/);
   assert.doesNotMatch(hook,/getMetrics\(|setMetrics\(/);
   assert.match(grid,/showDevices=true/);
   assert.match(grid,/\{showDevices && <EnvironmentCard/);
