@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { BrowserMultiFormatReader } from "@zxing/browser";
+import { BarcodeFormat, BrowserMultiFormatReader } from "@zxing/browser";
+import { DecodeHintType } from "@zxing/library";
 
 export default function BarcodeScanner({ onDetected, onError }) {
     const videoRef = useRef(null);
@@ -30,21 +31,50 @@ export default function BarcodeScanner({ onDetected, onError }) {
                 return;
             }
 
-            const reader = new BrowserMultiFormatReader();
+            const hints = new Map();
+            hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.CODE_128]);
+            hints.set(DecodeHintType.TRY_HARDER, true);
+
+            const reader = new BrowserMultiFormatReader(hints, {
+                delayBetweenScanAttempts: 100,
+            });
 
             reader
-                .decodeFromVideoDevice(undefined, video, (result, _error, scanControls) => {
-                    if (stopped || !result) return;
+                .decodeFromConstraints(
+                    {
+                        audio: false,
+                        video: {
+                            facingMode: { ideal: "environment" },
+                            width: { ideal: 1920 },
+                            height: { ideal: 1080 },
+                            frameRate: { ideal: 30 },
+                        },
+                    },
+                    video,
+                    (result, _error, scanControls) => {
+                        if (stopped || !result) return;
 
-                    const barcode = result.getText().trim();
-                    if (!barcode) return;
+                        const barcode = result.getText().trim();
+                        if (!barcode) return;
 
-                    console.log("Barcode detected:", barcode);
-                    scanControls?.stop();
-                    onDetectedRef.current(barcode);
-                })
+                        console.log("Barcode detected:", barcode);
+                        scanControls?.stop();
+                        onDetectedRef.current(barcode);
+                    },
+                )
                 .then((activeControls) => {
                     controls = activeControls;
+
+                    console.log(
+                        "Camera resolution:",
+                        video.videoWidth,
+                        video.videoHeight,
+                    );
+                    console.log(
+                        "Camera settings:",
+                        video.srcObject?.getVideoTracks?.()[0]?.getSettings?.(),
+                    );
+
                     if (stopped) activeControls.stop();
                 })
                 .catch((error) => {
@@ -54,7 +84,6 @@ export default function BarcodeScanner({ onDetected, onError }) {
                     );
                 });
         };
-
         startTimer = window.setTimeout(startScanner, 0);
 
         return () => {
