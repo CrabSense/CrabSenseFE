@@ -16,7 +16,6 @@ import ControllerManagement from "./pages/system/ControllerManagement.jsx";
 import CameraRecording from "./pages/system/CameraRecording.jsx";
 import AiServices from "./pages/system/AiServices.jsx";
 import StorageBackup from "./pages/system/StorageBackup.jsx";
-import Deployment from "./pages/system/Deployment.jsx";
 import SystemUsers from "./pages/system/SystemUsers.jsx";
 import SecurityAccess from "./pages/system/SecurityAccess.jsx";
 import SystemLogs from "./pages/system/SystemLogs.jsx";
@@ -144,7 +143,6 @@ function App() {
           <Route path="/system/ai/setup" element={<MoltingSetup />} />
           <Route path="/system/storage" element={<StorageManagement />} />
           <Route path="/system/backup" element={<StorageBackup />} />
-          <Route path="/system/deployment" element={<Deployment />} />
           <Route path="/system/users" element={<SystemUsers />} />
           <Route path="/system/security" element={<SecurityAccess />} />
           <Route path="/system/logs" element={<SystemLogs />} />

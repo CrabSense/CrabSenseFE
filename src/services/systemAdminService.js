@@ -266,30 +266,6 @@ const systemAdminService = {
     return unwrapList(await fetchAPI("/system/versions"));
   },
 
-  async getDeployments() {
-    return unwrapList(await fetchAPI("/system/deployments"));
-  },
-
-  async deploy(body) {
-    return fetchAPI("/system/deploy", {
-      method: "POST",
-      body: JSON.stringify(body),
-    });
-  },
-
-  async rollback(body) {
-    return fetchAPI("/system/rollback", {
-      method: "POST",
-      body: JSON.stringify(body),
-    });
-  },
-
-  async requestRestart(component) {
-    return fetchAPI(`/system/restart?component=${encodeURIComponent(component)}`, {
-      method: "POST",
-    });
-  },
-
   async getLogs(params = {}) {
     const query = new URLSearchParams();
     Object.entries(params).forEach(([key, value]) => {

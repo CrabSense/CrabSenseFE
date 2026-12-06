@@ -1,4 +1,4 @@
-import { UsersRound, Gauge, Cpu, MoveHorizontal, Radio, Activity, Brain, Camera, HardDrive, DatabaseBackup, Shield, Rocket, ScrollText, Terminal } from "lucide-react";
+import { UsersRound, Gauge, Cpu, MoveHorizontal, Radio, Activity, Brain, Camera, HardDrive, DatabaseBackup, Shield, ScrollText, Terminal } from "lucide-react";
 
 export const SYSTEM_ADMIN_GROUPS = [
   { labelKey: "nav.systemOverviewGroup", items: [
@@ -27,7 +27,6 @@ export const SYSTEM_ADMIN_GROUPS = [
   { labelKey: "nav.systemOperationsGroup", items: [
     { to: "/system/users", labelKey: "nav.systemUsers", icon: UsersRound },
     { to: "/system/security", labelKey: "nav.systemSecurity", icon: Shield },
-    { to: "/system/deployment", labelKey: "nav.deployment", icon: Rocket },
     { to: "/system/logs", labelKey: "nav.systemLogs", icon: ScrollText },
   ] },
 ];

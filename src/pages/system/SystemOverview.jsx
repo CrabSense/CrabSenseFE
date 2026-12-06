@@ -18,11 +18,10 @@ const jobs = {
   logs: () => systemAdminService.getLogs(),
   backups: () => systemAdminService.getBackups(),
   backupSchedule: () => systemAdminService.getBackupSchedule(),
-  deployments: () => systemAdminService.getDeployments(),
   versions: () => systemAdminService.getVersions(),
   security: () => systemAdminService.getSecurityOverview(),
 };
-const labels = {devices:"Thiết bị",sensors:"Cảm biến",ai:"Dịch vụ AI",health:"Tình trạng hệ thống",metrics:"Tài nguyên",services:"Dịch vụ nền",capacity:"Lưu trữ",alerts:"Cảnh báo",logs:"Nhật ký",backups:"Sao lưu",backupSchedule:"Lịch sao lưu",deployments:"Triển khai",versions:"Phiên bản",security:"Bảo mật"};
+const labels = {devices:"Thiết bị",sensors:"Cảm biến",ai:"Dịch vụ AI",health:"Tình trạng hệ thống",metrics:"Tài nguyên",services:"Dịch vụ nền",capacity:"Lưu trữ",alerts:"Cảnh báo",logs:"Nhật ký",backups:"Sao lưu",backupSchedule:"Lịch sao lưu",versions:"Phiên bản",security:"Bảo mật"};
 const tones = { green:"bg-[#e4f7ed] text-[#176b47]", gray:"bg-[#edf1f4] text-[#506579]", red:"bg-[#fdeceb] text-[#b83b35]", amber:"bg-[#fff4dc] text-[#94600c]", blue:"bg-[#e7f3fa] text-[#216d9d]" };
 const list = (value) => Array.isArray(value) ? value : [];
 const lower = (value) => String(value || "").toLowerCase();
@@ -111,7 +110,6 @@ export default function SystemOverview() {
   const logs=[...list(data.logs)].sort((a,b)=>dateValue(b.at)-dateValue(a.at));
   const areas=[...new Map(devices.filter(d=>d.farmingAreaId).map(d=>[d.farmingAreaId,d.areaName||d.areaCode||d.farmingAreaId])).entries()];
   const backup=[...list(data.backups)].sort((a,b)=>dateValue(b.createdAtUtc)-dateValue(a.createdAtUtc))[0];
-  const deploy=list(data.deployments)[0];
   const version=list(data.versions).find(v=>v.component==="Backend API");
   const onlineAi=ai.filter(s=>lower(s.runtimeStatus)==="running").length;
   const verifiedAi=ai.filter(s=>["running","stopped","error","offline"].includes(lower(s.runtimeStatus))).length;
@@ -133,7 +131,7 @@ export default function SystemOverview() {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[["online","Online",CheckCircle2,"green"],["offline","Offline",WifiOff,"gray"],["error","Lỗi",TriangleAlert,"red"],["maintenance","Bảo trì",Wrench,"amber"]].map(([key,label,Icon,tone])=><div key={key} className={`rounded-xl p-3 text-center ${tones[tone]}`}><div className="flex items-center justify-center gap-1 text-xs font-bold"><Icon size={15}/>{label}</div><div className="mt-2 text-2xl font-extrabold">{complete?counts[key]:missing}</div><div className="mt-1 text-xs">{complete&&total?Math.round(counts[key]/total*100)+"%":missing}</div></div>)}</div>
         <p className="mt-3 text-xs text-[#64818b]">{complete?`Tổng ${total} thiết bị · ${counts.disabled} cảm biến vô hiệu · ${counts.unknown} chưa xác định`:"Chưa đủ dữ liệu thiết bị và cảm biến."} · Cảm biến không gửi dữ liệu hơn 15 phút được xem là offline.</p>
       </Panel>
-      <Panel title="Tình trạng hệ thống" icon={Server} to="/system/deployment">
+      <Panel title="Tình trạng hệ thống" icon={Server}>
         <div className="grid grid-cols-4 gap-2 divide-x divide-[#e4edee]"><Gauge label="CPU" value={cpu==null?null:Math.round(cpu)}/><Gauge label="RAM" value={ram}/><Gauge label="Disk" value={storagePct}/><div className="px-1 text-center"><p className="text-xs font-bold">Uptime host</p><Clock size={25} className="mx-auto mt-3 text-[#168b7e]"/><p className="mt-1 text-xs font-bold">{duration(uptime)}</p></div></div>
         <p className="mt-2 text-xs text-[#64818b]">Trạng thái: <strong className="text-[#187f75]">{healthText}</strong> · CPU/RAM: máy chủ Linux. API uptime: {duration(apiUptime)}.</p>
       </Panel>
@@ -149,7 +147,7 @@ export default function SystemOverview() {
     </div>
     <div className="grid gap-4 lg:grid-cols-3">
       <Panel title="Dịch vụ nền & AI" icon={Brain} to="/system/ai">{core.length||ai.length?<>{[...core,...ai].slice(0,6).map((s,i)=><Row key={s.id??i} label={s.name||"Dịch vụ"} value={s.status||missing}/>)}</>:<Empty>Chưa có dữ liệu dịch vụ.</Empty>}</Panel>
-      <Panel title="Sao lưu & triển khai" icon={HardDrive} to="/system/backup"><Row label="Sao lưu gần nhất" value={backup?when(backup.createdAtUtc):missing}/><Row label="Kết quả backup tự động" value={data.backupSchedule?.lastResult||missing}/><Row label="Backend" value={version?.version||missing}/><Row label="Triển khai gần nhất" value={deploy?String(deploy.component||"")+" "+String(deploy.version||"")+" · "+String(deploy.status||"Chưa xác minh"):missing}/><Link to="/system/deployment" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#187f75]">Xem triển khai <ArrowRight size={14}/></Link></Panel>
+      <Panel title="Sao lưu" icon={HardDrive} to="/system/backup"><Row label="Sao lưu gần nhất" value={backup?when(backup.createdAtUtc):missing}/><Row label="Kết quả backup tự động" value={data.backupSchedule?.lastResult||missing}/><Row label="Backend" value={version?.version||missing}/></Panel>
       <Panel title="Bảo mật hệ thống" icon={Shield} to="/system/security"><Row label="Đăng nhập thất bại" value={data.security?.failedLogins??missing}/><Row label="Phiên hoạt động" value={data.security?.activeSessions??missing}/><Row label="API keys" value={data.security?.apiKeys??missing}/><Row label="Cảnh báo bảo mật" value={data.security?.securityAlerts??missing}/></Panel>
     </div>
   </div>;
