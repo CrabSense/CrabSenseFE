@@ -3,19 +3,21 @@ name: Deploy FE to VPS
 # One-time operator setup (do not modify existing BE/AI vhosts):
 # 1. Create a dedicated deployment user with write access only to
 #    /var/www/crabsense-fe (or use the authorized SSH account).
-# 2. Provision a separate HTTPS Nginx server for crabsense.khanhtn45.id.vn.
-#    root /var/www/crabsense-fe/current;
-#    location / { try_files $uri $uri/ /index.html; }
-#    location /assets/ { try_files $uri =404; }
-#    location = /release.json { add_header Cache-Control "no-store" always; }
-#    Check nginx -t before any operator reload. Do not overwrite an existing
-#    vhost or change public DNS until the new origin and TLS are verified.
+# 2. Provision a separate Caddy HTTPS site rooted at
+#    /var/www/crabsense-fe/current, with SPA fallback to /index.html,
+#    strict /assets/* file serving and no-store for /release.json.
+#    Preserve the existing AI reverse proxy and validate before reloading.
+#    First use fe.180.93.125.153.sslip.io as a static staging origin.
+#    Set repository variable VPS_FE_VERIFY_HOST to that hostname.
+#    After DNS cutover and public TLS verification for the primary domain,
+#    set VPS_FE_VERIFY_HOST=crabsense.khanhtn45.id.vn (also the default).
 # 3. In environment vps-fe-production, configure VPS_FE_USER,
 #    VPS_FE_SSH_KEY (private deployment key), VPS_FE_KNOWN_HOSTS (verified
 #    OpenSSH host-key line for 180.93.125.153, obtained independently).
 # 4. Set repository variable VPS_FE_ENABLED=true to enable deployment.
 #    Run this workflow manually on main for first deployment. After origin
 #    verification, cut over DNS if needed. Existing Pages stays untouched.
+#    Staging only validates static files; API CORS is not changed.
 #    Rotate any previously shared root password; never store it in this file.
 # Releases are retained for manual rollback; monitor disk use.
 
@@ -172,6 +174,7 @@ jobs:
         shell: bash
         env:
           TARGET_SHA: ${{ needs.gate.outputs.sha }}
+          VERIFY_HOST: ${{ vars.VPS_FE_VERIFY_HOST }}
           SSH_USER: ${{ secrets.VPS_FE_USER }}
           SSH_KEY: ${{ secrets.VPS_FE_SSH_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.VPS_FE_KNOWN_HOSTS }}
@@ -179,7 +182,11 @@ jobs:
           set -euo pipefail
           umask 077
           host=180.93.125.153
-          domain=crabsense.khanhtn45.id.vn
+          domain="${VERIFY_HOST:-crabsense.khanhtn45.id.vn}"
+          case "$domain" in
+            crabsense.khanhtn45.id.vn|fe.180.93.125.153.sslip.io) ;;
+            *) echo 'Invalid VPS_FE_VERIFY_HOST'; exit 1 ;;
+          esac
           [[ "$TARGET_SHA" =~ ^[a-f0-9]{40}$ ]]
           [[ "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo 'Missing or invalid VPS_FE_USER'; exit 1; }
           test -n "$SSH_KEY" && test -n "$SSH_KNOWN_HOSTS" || { echo 'Missing VPS FE SSH key or verified known_hosts'; exit 1; }
@@ -214,7 +221,10 @@ jobs:
           sha="$1"; digest="$2"; domain="$3"; stage="$4"; release_id="$5"
           base=/var/www/crabsense-fe
           [[ "$sha" =~ ^[a-f0-9]{40}$ && "$digest" =~ ^[a-f0-9]{64}$ ]]
-          [[ "$domain" == crabsense.khanhtn45.id.vn ]]
+          case "$domain" in
+            crabsense.khanhtn45.id.vn|fe.180.93.125.153.sslip.io) ;;
+            *) exit 1 ;;
+          esac
           [[ "$stage" =~ ^/tmp/crabsense-fe\.[a-zA-Z0-9]{10}$ ]]
           [[ "$release_id" =~ ^[a-f0-9]{40}-[0-9]+-[0-9]+$ ]]
           test -d "$base" && test ! -L "$base" && test -w "$base" || {
@@ -267,7 +277,7 @@ jobs:
           ln -s "$new" "$link"
           mv -Tf "$link" "$base/current"
           switched=true
-          # Test the local Nginx TLS origin, not the existing GitHub Pages DNS.
+          # Test the local Caddy TLS origin, not the existing GitHub Pages DNS.
           check() {
             curl --noproxy '*' --resolve "$domain:443:127.0.0.1" \
               --fail --silent --show-error --max-time 10 \
@@ -279,7 +289,7 @@ jobs:
           check /login "$base/$new/index.html"
           check "$asset" "$base/$new$asset"
           echo "FE origin verified: $sha"
-          # No systemctl, database, API, AI, DNS, or Nginx configuration changes.
+          # No systemctl, database, API, AI, DNS, or Caddy configuration changes.
           REMOTE
           bash -n "$local_dir/deploy.sh"
           scp "${opts[@]}" fe-release.tar.gz "$local_dir/deploy.sh" "$remote:$stage/"
