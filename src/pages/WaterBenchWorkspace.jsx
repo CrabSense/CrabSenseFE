@@ -7,6 +7,7 @@ import waterBench from "../services/waterBenchService";
 import { batchKey,channels,verifySnapshot,verifyEstimates } from "../services/waterBenchModel";
 import { StationOperations, BatchOperations } from "./waterBench/Operations";
 import SensorDiagnosticPanel from "./waterBench/SensorDiagnosticPanel";
+import ControlPanel from "./waterBench/ControlPanel";
 
 const panel="rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5";
 const field="rounded-lg border border-[#c9dfd9] bg-[#edf6f5] px-3 py-2 text-sm text-[#153b56]";
@@ -84,6 +85,10 @@ function ScopeWorkspace({areaId,language}) {
           <div>{tr("Giờ chạy","Schedule times")}: {overview.station.times?.join(", ")||"—"} ({display(overview.station.timezone)})</div>
         </dl>:<p className="mt-2 text-sm">{tr("Chưa đăng ký trạm.","No station registered.")}</p>}
       </section>
+      {overview.station&&<ControlPanel key={overview.station.stationId} areaId={areaId} station={overview.station} language={language} onBatchChange={control=>{
+        if(control?.status?.activeBatch&&control.status.gatewayBootId)setSelected(batchKey({stationId:control.stationId,bootId:control.status.gatewayBootId,firmwareBatchId:control.status.activeBatch}));
+        setStationRevision(n=>n+1);setBatchRevision(n=>n+1);
+      }}/>}
       <SensorDiagnosticPanel key={areaId} areaId={areaId} language={language}/>
       <fieldset disabled={overview.refreshing} className="min-w-0 disabled:opacity-60"><StationOperations key={(overview.station?.stationId??"unregistered")+":"+overview.loadedRevision} areaId={areaId} station={overview.station} language={language} onChanged={()=>setStationRevision(n=>n+1)}/></fieldset>
       <section className={panel}>
@@ -128,7 +133,7 @@ export default function WaterBenchWorkspace() {
   const area=areas.find(x=>x.id===selectedAreaId);
   return <div className="space-y-5 text-[#244b60]">
     <header className="flex items-center gap-3"><FlaskConical className="text-[#147e75]"/><h1 className="text-2xl font-semibold">{en?"Water analysis":"Phân tích nước"}</h1></header>
-    <p className="text-sm text-[#526f79]">{en?"Manage station, schedule and AI assessments. No dosing or publication commands.":"Quản lý trạm, lịch và đánh giá AI; không phát lệnh hóa chất hoặc công bố kết quả."}</p>
+    <p className="text-sm text-[#526f79]">{en?"Operate the station, analyze sample images, review independent references and publish WaterBench records.":"Vận hành trạm, phân tích ảnh mẫu, duyệt đối chứng độc lập và công bố hồ sơ WaterBench."}</p>
     <label className="block" htmlFor="bench-area">{en?"Farm area":"Khu nuôi"}</label>
     <select id="bench-area" className={field+" w-full max-w-md"} value={area?.id??""} onChange={e=>setSelectedAreaId(e.target.value||null)} disabled={areasLoading}>
       <option value="">{en?"Select area":"Chọn khu nuôi"}</option>

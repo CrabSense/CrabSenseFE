@@ -25,6 +25,19 @@ export function estimatePayload(ready,form,id){
 export function savedRequestMatches(saved,attempt){
  return saved?.action==="estimate"&&attempt?.status==="retry_available"&&saved.requestId===attempt.requestId;
 }
+// A scheduled batch can finish only some channels. Keep the original batch action
+// for the first submission and expose unattempted channels after any progress.
+export function analysisAvailability(mode,results,readiness,retry){
+ const rows=Array.isArray(results?.channels)?results.channels:[];
+ const attempts=Array.isArray(retry?.channels)?retry.channels:[];
+ const ready=Array.isArray(readiness?.channels)?readiness.channels:[];
+ const initial=rows.filter(r=>analytes.includes(r.analyte)&&!r.assessment&&
+   ready.find(x=>x.analyte===r.analyte)?.status==="operator_confirmation_required"&&
+   attempts.find(x=>x.analyte===r.analyte)?.status==="not_attempted").map(r=>r.analyte);
+ const progressed=rows.some(r=>r.assessment||attempts.some(a=>a.analyte===r.analyte&&Number.isInteger(a.attempts)&&a.attempts>0));
+ const batch=mode==="scheduled"&&rows.length===3&&analytes.every(a=>initial.includes(a));
+ return {initial,batch,single:mode!=="scheduled"||progressed?initial:[],partial:mode==="scheduled"&&progressed&&initial.length>0};
+}
 export function reasonPayload(reason,id){if(!reason.trim()||reason.length>500)throw new Error("Reason required");return {requestId:requireId(id),action:"needs_retest",reason:reason.trim()};}
 
 export function ammoniaPayload(form,unit,requestId){

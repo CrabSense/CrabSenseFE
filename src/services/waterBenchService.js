@@ -8,6 +8,9 @@ const resultPath=(area,batch,analyte)=>{
   return batchPath(area,batch)+"/results/"+analyte;
 };
 const waterBenchService={
+  control:(area,signal)=>read(areaPath(area)+"/control",signal),
+  command:(area,payload)=>write(areaPath(area)+"/commands","POST",payload),
+  uploadImage:async(payload,signal)=>unwrap(await fetchAPI("/media/upload",{method:"POST",body:payload,signal})),
   adminMedia:(area,camera,skip=0,signal)=>read(areaPath(area)+"/admin-media?"+new URLSearchParams({skip:String(skip),take:"50",...(camera?{cameraId:camera}:{})}),signal),
   image:(id,signal)=>fetchAPI("/media/"+encodeURIComponent(id)+"/content",{signal,cache:"no-store"},{responseType:"image",maxBytes:5*1024*1024}),
   salinity:(area,batch,signal)=>read(resultPath(area,batch,"NH3")+"/salinity-candidates",signal),
