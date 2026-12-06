@@ -1,5 +1,5 @@
 import fetchAPI from "./api";
-import { areaPath,batchPath,unwrap,analytes } from "./waterBenchModel";
+import { areaPath,batchPath,unwrap,unwrapStation,analytes } from "./waterBenchModel";
 const read=async(path,signal)=>unwrap(await fetchAPI(path,{signal,cache:"no-store"}));
 const write=async(path,method,payload)=>unwrap(await fetchAPI(path,{method,...(payload===undefined?{}:{body:JSON.stringify(payload)})}));
 const colorPath=area=>areaPath(area).replace(/water-bench$/,"water-analysis/color")+"/calibrations";
@@ -16,6 +16,7 @@ const waterBenchService={
   submitReview:(area,batch,a,p)=>write(resultPath(area,batch,a)+"/review","POST",p),
   publish:(area,batch,a,p)=>write(resultPath(area,batch,a)+"/publish","POST",p),
   kiosks:(area,signal)=>{areaPath(area);return read("/kiosks?farmingAreaId="+area,signal);},
+  approvedControllers:(area,kiosk,signal)=>read(areaPath(area)+"/approved-controllers/"+encodeURIComponent(kiosk),signal),
   calibrations:(area,signal)=>read(colorPath(area),signal),
   register:(area,payload)=>write(areaPath(area)+"/station","POST",payload),
   configure:(area,payload)=>write(areaPath(area)+"/configuration","PUT",payload),
@@ -35,7 +36,7 @@ const waterBenchService={
   assessBatch:(area,batch,samples)=>write(batchPath(area,batch)+"/results/batch-assessment","POST",{samples}),
   assessAmmonia:(area,batch,payload)=>write(resultPath(area,batch,"NH3")+"/ammonia-reference","POST",payload),
   sensorDiagnostics:(area,signal)=>read(areaPath(area)+"/sensor-diagnostics",signal),
-  station:(area,signal)=>read(areaPath(area)+"/station",signal),
+  station:async(area,signal)=>unwrapStation(await fetchAPI(areaPath(area)+"/station",{signal,cache:"no-store"})),
   batches:(area,signal)=>read(areaPath(area)+"/batches",signal),
   detail:(area,batch,signal)=>read(batchPath(area,batch),signal),
   results:(area,batch,signal)=>read(batchPath(area,batch)+"/results",signal),

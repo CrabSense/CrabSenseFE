@@ -37,6 +37,7 @@ export function StationOperations({areaId,station,language,onChanged}){
  const [profiles,setProfiles]=useState([]),[kiosks,setKiosks]=useState([]),[loadError,setLoadError]=useState("");
  const [loaded,setLoaded]=useState(false);
  const [reg,setReg]=useState({kioskId:"",masterHardwareId:"",slaveHardwareId:""});
+ const [discovered,setDiscovered]=useState(null);
  const [form,setForm]=useState(()=>({enabled:station?.configuredEnabled===true,times:row(station?.times).join(", "),grace:station?.graceMinutes??5,
  source:station?.sampleSource??"",targets:Object.fromEntries(row(station?.targets).map(x=>[x.analyte,x.calibrationId]))}));
  const [calId,setCalId]=useState(""),[checks,setChecks]=useState(null);
@@ -66,9 +67,25 @@ export function StationOperations({areaId,station,language,onChanged}){
   {loadError&&<p role="alert" className="text-red-300">{loadError}</p>}
   <fieldset disabled={action.busy||!loaded} className="space-y-3 disabled:opacity-60">
    {!station?<div className="grid gap-3 sm:grid-cols-2">
-    <label className="block text-sm">{t("Kiosk đã cấp phát","Provisioned kiosk")}<select className={field} value={reg.kioskId} onChange={e=>setReg(x=>({...x,kioskId:e.target.value}))}><option value="">—</option>{kiosks.filter(k=>k.status!=="Revoked").map(k=><option key={k.id} value={k.id}>{k.code??k.id} · {k.status}</option>)}</select></label>
-    <Field label="Master hardware ID" value={reg.masterHardwareId} onChange={v=>setReg(x=>({...x,masterHardwareId:v}))} maxLength={12}/>
-    <Field label="Slave hardware ID" value={reg.slaveHardwareId} onChange={v=>setReg(x=>({...x,slaveHardwareId:v}))} maxLength={12}/>
+    <label className="block text-sm">{t("Kiosk đã cấp phát","Provisioned kiosk")}<select className={field} value={reg.kioskId} onChange={e=>{setDiscovered(null);setReg({kioskId:e.target.value,masterHardwareId:"",slaveHardwareId:""});}}><option value="">—</option>{kiosks.filter(k=>k.status!=="Revoked").map(k=><option key={k.id} value={k.id}>{k.code??k.id} · {k.status}</option>)}</select></label>
+    <button type="button" className={btn} disabled={!reg.kioskId} onClick={()=>action.run(async()=>{
+      const boards=await waterBench.approvedControllers(areaId,requireId(reg.kioskId));
+      if(!Array.isArray(boards))throw new Error("Invalid approved controller list");
+      setDiscovered(boards);
+      const masters=boards.filter(board=>board.role==="master");
+      const slaves=boards.filter(board=>board.role==="slave");
+      setReg(current=>({
+        ...current,
+        masterHardwareId:current.masterHardwareId||(masters.length===1?masters[0].hardwareId:""),
+        slaveHardwareId:current.slaveHardwareId||(slaves.length===1?slaves[0].hardwareId:""),
+      }));
+    },false)}>{t("Tải các bo Wi-Fi đã duyệt","Load approved Wi-Fi boards")}</button>
+    {discovered?.length===0&&<p role="status">{t("Kiosk này chưa có bo WaterBench Wi-Fi đã duyệt.","No approved Wi-Fi WaterBench boards for this kiosk.")}</p>}
+    {discovered?.length>0&&<p role="status">{t("Đã tải bo Wi-Fi đã duyệt. Bấm vào ô Hardware ID để xem các lựa chọn.","Approved Wi-Fi boards loaded. Open a hardware ID field to view its options.")}</p>}
+    <Field label="Master hardware ID" value={reg.masterHardwareId} onChange={v=>setReg(x=>({...x,masterHardwareId:v}))} maxLength={12} list="waterbench-approved-master"/>
+    <datalist id="waterbench-approved-master">{row(discovered).filter(b=>b.role==="master").map(b=><option key={b.hardwareId} value={b.hardwareId}/>)}</datalist>
+    <Field label="Slave hardware ID" value={reg.slaveHardwareId} onChange={v=>setReg(x=>({...x,slaveHardwareId:v}))} maxLength={12} list="waterbench-approved-slave"/>
+    <datalist id="waterbench-approved-slave">{row(discovered).filter(b=>b.role==="slave").map(b=><option key={b.hardwareId} value={b.hardwareId}/>)}</datalist>
     <button type="button" className={primary} onClick={saveStation}>{t("Đăng ký trạm","Register station")}</button>
    </div>:<div className="space-y-3">
     <p className="text-sm">{t("Cấu hình theo phiên bản BE; lịch không phải lệnh bơm trực tiếp.","Versioned configuration; schedule is not direct pump dispatch.")}</p>

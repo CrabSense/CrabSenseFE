@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {areaPath,batchPath,unwrap,channels,verifySnapshot,verifyReview,verifyEstimate,verifyEstimates} from "../src/services/waterBenchModel.js";
+import {areaPath,batchPath,unwrap,unwrapStation,channels,verifySnapshot,verifyReview,verifyEstimate,verifyEstimates} from "../src/services/waterBenchModel.js";
 import {canUseWeb,FARM_PORTAL_ROLES} from "../src/constants/roles.js";
 const area="11111111-1111-1111-1111-111111111111";
 const batch={stationId:area,bootId:"0123456789abcdef",firmwareBatchId:"abcdef0123456789"};
@@ -10,6 +10,13 @@ test("only scoped, validated API paths",()=>{
   assert.throws(()=>batchPath(area,{...batch,bootId:"../other"}));
   assert.throws(()=>unwrap({success:false}));
   assert.equal(unwrap({success:true,data:null}),null);
+});
+test("an unregistered station may omit null data without relaxing other reads",()=>{
+  assert.equal(unwrapStation({success:true}),null);
+  assert.equal(unwrapStation({success:true,data:null}),null);
+  assert.deepEqual(unwrapStation({success:true,data:{stationId:area}}),{stationId:area});
+  assert.throws(()=>unwrapStation({success:false,message:"Forbidden"}),/Forbidden/);
+  assert.throws(()=>unwrap({success:true}),/Invalid API response/);
 });
 test("missing is not zero; NH3 basis preserved; retest never numeric",()=>{
   const c=channels({channels:[{analyte:"NO2",assessment:{status:"estimate_review_required",estimatedValue:0,unit:"mg/L NO2"}},

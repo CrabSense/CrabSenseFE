@@ -16,6 +16,11 @@ export function unwrap(response) {
   if (response?.success !== true || !Object.hasOwn(response,"data")) throw new Error(response?.message || "Invalid API response");
   return response.data;
 }
+export function unwrapStation(response) {
+  // Backend omits null JSON properties when the area has no station.
+  if (response?.success === true && !Object.hasOwn(response, "data")) return null;
+  return unwrap(response);
+}
 export function channels(results,readiness,retry) {
   const find = (rows,a) => (Array.isArray(rows?.channels)?rows.channels:[]).find(x=>x.analyte===a);
   return analytes.map(analyte=>{
