@@ -1,0 +1,287 @@
+name: Deploy FE to VPS
+
+# One-time operator setup (do not modify existing BE/AI vhosts):
+# 1. Create a dedicated deployment user with write access only to
+#    /var/www/crabsense-fe (or use the authorized SSH account).
+# 2. Provision a separate HTTPS Nginx server for crabsense.khanhtn45.id.vn.
+#    root /var/www/crabsense-fe/current;
+#    location / { try_files $uri $uri/ /index.html; }
+#    location /assets/ { try_files $uri =404; }
+#    location = /release.json { add_header Cache-Control "no-store" always; }
+#    Check nginx -t before any operator reload. Do not overwrite an existing
+#    vhost or change public DNS until the new origin and TLS are verified.
+# 3. In environment vps-fe-production, configure VPS_FE_USER,
+#    VPS_FE_SSH_KEY (private deployment key), VPS_FE_KNOWN_HOSTS (verified
+#    OpenSSH host-key line for 180.93.125.153, obtained independently).
+# 4. Set repository variable VPS_FE_ENABLED=true to enable deployment.
+#    Run this workflow manually on main for first deployment. After origin
+#    verification, cut over DNS if needed. Existing Pages stays untouched.
+#    Rotate any previously shared root password; never store it in this file.
+# Releases are retained for manual rollback; monitor disk use.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_run:
+    workflows: ["SonarCloud", "NPM Dependency Audit", "Deploy FE to GitHub Pages"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      eligible: ${{ steps.check.outputs.eligible }}
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - id: check
+        uses: actions/github-script@v7
+        env:
+          VPS_FE_ENABLED: ${{ vars.VPS_FE_ENABLED }}
+        with:
+          script: |
+            core.setOutput('eligible', 'false');
+            if (context.eventName === 'pull_request') {
+              core.setOutput('sha', context.sha);
+              core.setOutput('eligible', 'true');
+              return;
+            }
+            if (context.eventName === 'workflow_dispatch' && context.ref !== 'refs/heads/main') {
+              core.setFailed('Only main may be deployed.');
+              return;
+            }
+            const run = context.payload.workflow_run;
+            if (run && (run.event !== 'push' || run.head_branch !== 'main' ||
+                run.conclusion !== 'success')) return;
+            if (process.env.VPS_FE_ENABLED !== 'true') {
+              const message = 'VPS deployment disabled: set VPS_FE_ENABLED=true after provisioning.';
+              if (context.eventName === 'workflow_dispatch') core.setFailed(message);
+              else core.notice(message);
+              return;
+            }
+            const sha = run?.head_sha ?? context.sha;
+            if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Invalid SHA');
+            const main = await github.rest.repos.getBranch({...context.repo, branch: 'main'});
+            if (main.data.commit.sha !== sha) {
+              core.notice('Skipping obsolete commit.');
+              return;
+            }
+            for (const workflow_id of ['sonarcloud.yml', 'npm-audit.yml', 'deploy-pages.yml']) {
+              const result = await github.rest.actions.listWorkflowRuns({
+                ...context.repo, workflow_id, head_sha: sha, branch: 'main',
+                event: 'push', per_page: 30
+              });
+              const latest = result.data.workflow_runs
+                .filter(r => r.head_sha === sha && r.event === 'push' && r.head_branch === 'main')
+                .sort((a,b) => b.run_number - a.run_number || b.run_attempt - a.run_attempt)[0];
+              if (latest?.status !== 'completed' || latest.conclusion !== 'success') {
+                const message = 'Waiting for successful exact-main CI: ' + workflow_id;
+                if (context.eventName === 'workflow_dispatch') core.setFailed(message);
+                else core.notice(message);
+                return;
+              }
+            }
+            core.setOutput('sha', sha);
+            core.setOutput('eligible', 'true');
+
+  build:
+    needs: gate
+    if: needs.gate.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VITE_GITHUB_PAGES: 'false'
+      VITE_API_BASE_URL: https://api.khanhtn45.id.vn/api
+      TARGET_SHA: ${{ needs.gate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Verify and package root-path production build
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TARGET_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test -s dist/index.html
+          test -s dist/login/logo.png
+          grep -Fq 'src="/assets/' dist/index.html
+          test -z "$(find dist ! -type d ! -type f -print -quit)"
+          printf '{"commit":"%s"}\n' "$TARGET_SHA" > dist/release.json
+          tar -czf fe-release.tar.gz -C dist .
+          sha256sum fe-release.tar.gz > fe-release.sha256
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: fe-vps-release
+          path: |
+            fe-release.tar.gz
+            fe-release.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    needs: [gate, build]
+    if: github.event_name != 'pull_request' && vars.VPS_FE_ENABLED == 'true' && needs.gate.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: vps-fe-production
+    permissions:
+      actions: read
+      contents: read
+    concurrency:
+      group: crabsense-fe-vps-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: fe-vps-release
+      - name: Recheck exact main and CI immediately before deployment
+        uses: actions/github-script@v7
+        env:
+          TARGET_SHA: ${{ needs.gate.outputs.sha }}
+        with:
+          script: |
+            const sha = process.env.TARGET_SHA;
+            const main = await github.rest.repos.getBranch({...context.repo, branch: 'main'});
+            if (main.data.commit.sha !== sha) throw new Error('Main advanced; refusing stale deployment.');
+            for (const workflow_id of ['sonarcloud.yml','npm-audit.yml','deploy-pages.yml']) {
+              const result = await github.rest.actions.listWorkflowRuns({
+                ...context.repo, workflow_id, head_sha: sha, branch: 'main', event: 'push', per_page: 30
+              });
+              const latest = result.data.workflow_runs
+                .filter(r => r.head_sha === sha && r.event === 'push' && r.head_branch === 'main')
+                .sort((a,b) => b.run_number - a.run_number || b.run_attempt - a.run_attempt)[0];
+              if (latest?.status !== 'completed' || latest.conclusion !== 'success')
+                throw new Error('CI no longer eligible: ' + workflow_id);
+            }
+      - name: Publish static FE and verify HTTPS origin with rollback
+        shell: bash
+        env:
+          TARGET_SHA: ${{ needs.gate.outputs.sha }}
+          SSH_USER: ${{ secrets.VPS_FE_USER }}
+          SSH_KEY: ${{ secrets.VPS_FE_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.VPS_FE_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          host=180.93.125.153
+          domain=crabsense.khanhtn45.id.vn
+          [[ "$TARGET_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo 'Missing or invalid VPS_FE_USER'; exit 1; }
+          test -n "$SSH_KEY" && test -n "$SSH_KNOWN_HOSTS" || { echo 'Missing VPS FE SSH key or verified known_hosts'; exit 1; }
+          sha256sum -c fe-release.sha256
+          digest="$(sha256sum fe-release.tar.gz | cut -d ' ' -f1)"
+          local_dir="$(mktemp -d)"
+          stage=""
+          printf '%s\n' "$SSH_KEY" > "$local_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$local_dir/known_hosts"
+          unset SSH_KEY SSH_KNOWN_HOSTS
+          ssh-keygen -F "$host" -f "$local_dir/known_hosts" >/dev/null
+          opts=(-i "$local_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$local_dir/known_hosts"
+            -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15)
+          remote="$SSH_USER@$host"
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            if [[ "$stage" =~ ^/tmp/crabsense-fe\.[a-zA-Z0-9]{10}$ ]]; then
+              ssh "${opts[@]}" "$remote" "rm -rf -- '$stage'" >/dev/null 2>&1 || true
+            fi
+            rm -rf -- "$local_dir"
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          stage="$(ssh "${opts[@]}" "$remote" 'umask 077; mktemp -d /tmp/crabsense-fe.XXXXXXXXXX')"
+          [[ "$stage" =~ ^/tmp/crabsense-fe\.[a-zA-Z0-9]{10}$ ]]
+          cat > "$local_dir/deploy.sh" <<'REMOTE'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          umask 022
+          sha="$1"; digest="$2"; domain="$3"; stage="$4"; release_id="$5"
+          base=/var/www/crabsense-fe
+          [[ "$sha" =~ ^[a-f0-9]{40}$ && "$digest" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$domain" == crabsense.khanhtn45.id.vn ]]
+          [[ "$stage" =~ ^/tmp/crabsense-fe\.[a-zA-Z0-9]{10}$ ]]
+          [[ "$release_id" =~ ^[a-f0-9]{40}-[0-9]+-[0-9]+$ ]]
+          test -d "$base" && test ! -L "$base" && test -w "$base" || {
+            echo 'Provision dedicated /var/www/crabsense-fe before deployment.' >&2; exit 1;
+          }
+          test ! -L "$base/releases" && test ! -L "$base/.deploy.lock"
+          mkdir -p "$base/releases"
+          exec 9>"$base/.deploy.lock"
+          flock -w 30 9
+          old=""
+          if [ -L "$base/current" ]; then
+            old="$(readlink "$base/current")"
+            [[ "$old" =~ ^releases/[a-f0-9]{40}-[0-9]+-[0-9]+$ ]]
+            test -d "$base/$old" && test ! -L "$base/$old"
+          elif [ -e "$base/current" ]; then
+            echo 'Refusing to overwrite existing non-symlink current.' >&2
+            exit 1
+          fi
+          printf '%s  %s\n' "$digest" "$stage/fe-release.tar.gz" | sha256sum -c -
+          new="releases/$release_id"
+          test ! -e "$base/$new" && test ! -L "$base/$new"
+          mkdir "$base/$new"
+          tar --no-same-owner --no-same-permissions -xzf "$stage/fe-release.tar.gz" -C "$base/$new"
+          test -z "$(find "$base/$new" ! -type d ! -type f -print -quit)"
+          test -s "$base/$new/index.html"
+          printf '{"commit":"%s"}\n' "$sha" > "$stage/expected.json"
+          cmp "$stage/expected.json" "$base/$new/release.json"
+          asset="$(sed -n 's/.*src="\(\/assets\/[^"]*\.js\)".*/\1/p' "$base/$new/index.html" | head -n 1)"
+          [[ "$asset" =~ ^/assets/[a-zA-Z0-9_.-]+\.js$ ]]
+          test -s "$base/$new$asset"
+          switched=false
+          link="$base/.current-$release_id"
+          rollback() {
+            rc=$?
+            trap - EXIT
+            if [ "$rc" -ne 0 ] && [ "$switched" = true ]; then
+              if [ -n "$old" ]; then
+                ln -s "$old" "$link" && mv -Tf "$link" "$base/current" || {
+                  echo 'CRITICAL: FE rollback failed; operator action required.' >&2; exit 1;
+                }
+              else
+                rm -f -- "$base/current"
+              fi
+              echo 'FE current pointer rolled back; other services untouched.' >&2
+            fi
+            rm -f -- "$link"
+            exit "$rc"
+          }
+          trap rollback EXIT
+          ln -s "$new" "$link"
+          mv -Tf "$link" "$base/current"
+          switched=true
+          # Test the local Nginx TLS origin, not the existing GitHub Pages DNS.
+          check() {
+            curl --noproxy '*' --resolve "$domain:443:127.0.0.1" \
+              --fail --silent --show-error --max-time 10 \
+              "https://$domain$1" -o "$stage/response"
+            cmp "$2" "$stage/response"
+          }
+          check /release.json "$base/$new/release.json"
+          check / "$base/$new/index.html"
+          check /login "$base/$new/index.html"
+          check "$asset" "$base/$new$asset"
+          echo "FE origin verified: $sha"
+          # No systemctl, database, API, AI, DNS, or Nginx configuration changes.
+          REMOTE
+          bash -n "$local_dir/deploy.sh"
+          scp "${opts[@]}" fe-release.tar.gz "$local_dir/deploy.sh" "$remote:$stage/"
+          release_id="$TARGET_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          ssh "${opts[@]}" "$remote" "bash '$stage/deploy.sh' '$TARGET_SHA' '$digest' '$domain' '$stage' '$release_id'"
