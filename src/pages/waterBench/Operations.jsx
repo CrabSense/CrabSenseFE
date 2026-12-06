@@ -3,8 +3,10 @@ import {useEffect,useRef,useState} from "react";
 import { CalibrationWizard, ControlCheck, SalinityPicker, ReviewPanel } from "./GuidedOperations";
 import waterBench from "../../services/waterBenchService";
 import authService from "../../services/authService";
-import {batchKey} from "../../services/waterBenchModel";
-import {analytes,sources,requireId,schedulePayload,estimatePayload,savedRequestMatches,reasonPayload,ammoniaPayload} from "./operationModel";
+import {batchKey,verifyEstimate} from "../../services/waterBenchModel";
+import {analytes,sources,requireId,schedulePayload,estimatePayload,savedRequestMatches,reasonPayload,ammoniaPayload,analysisAvailability} from "./operationModel";
+
+import EvidencePanel from "./EvidencePanel";
 
 const box="rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5 space-y-3";
 const field="w-full rounded-lg border border-[#c9dfd9] bg-[#edf6f5] px-3 py-2 text-sm";
@@ -126,7 +128,8 @@ export function BatchOperations({areaId,batch,data,language,onChanged}){
  const update=(a,k,v)=>setForms(x=>({...x,[a]:{...x[a],[k]:v}}));
  const mode=data.timeline?.timeline?.mode;
  const actual=row(data.results?.channels).map(c=>c.analyte).filter(a=>analytes.includes(a));
- const initial=(a)=>get(data.readiness,a)?.status==="operator_confirmation_required"&&get(data.retry,a)?.status==="not_attempted"&&!get(data.results,a)?.assessment;
+ const availability=analysisAvailability(mode,data.results,data.readiness,data.retry);
+ const initial=(a)=>availability.initial.includes(a);
  const create=(a)=>estimatePayload(get(data.readiness,a),forms[a],id());
  const runSingle=(a)=>action.run(async()=>{
   const p=readSaved(areaId,batch,a)??create(a);
@@ -135,7 +138,7 @@ export function BatchOperations({areaId,batch,data,language,onChanged}){
   save(areaId,batch,a,p);return waterBench.assess(areaId,batch,a,p);
  });
  const runBatch=()=>action.run(async()=>{
-  if(mode!=="scheduled"||actual.length!==3||!analytes.every(initial))throw new Error("Full scheduled batch not ready");
+  if(!availability.batch)throw new Error("Full scheduled batch not ready");
   const samples=analytes.map(a=>({analyte:a,assessment:readSaved(areaId,batch,a)??create(a)}));
   if(samples.some(s=>s.assessment.action!=="estimate"))throw new Error("Conflicting saved request");
   samples.forEach(s=>save(areaId,batch,s.analyte,s.assessment));
@@ -150,12 +153,26 @@ export function BatchOperations({areaId,batch,data,language,onChanged}){
   save(areaId,batch,a,p);
   return waterBench.assess(areaId,batch,a,p);
  });
+ const editUnattempted=(a)=>action.run(async()=>{
+  const [latestRetry,latestResults]=await Promise.all([waterBench.retry(areaId,batch),waterBench.results(areaId,batch)]);
+  const attempt=get(latestRetry,a);
+  if(attempt?.status!=="not_attempted"||attempt.attempts!==0||get(latestResults,a)?.assessment)throw new Error("Request already started; refresh and use its original identity");
+  // Only an explicit fresh backend confirmation permits replacing an unreserved request.
+  sessionStorage.removeItem(cacheKey(areaId,batch,a));
+ });
  const retest=(a)=>action.run(()=>{
   if(get(data.results,a)?.assessment||get(data.retry,a)?.status==="inference_running")throw new Error("Retest not available");
   const old=readSaved(areaId,batch,a+"-retest"),p=old??reasonPayload(forms[a].reason,id());
   save(areaId,batch,a+"-retest",p);
   return waterBench.assess(areaId,batch,a,p);
  });
+ const showEvidence=(a)=>action.run(async()=>{
+  setProof(null);
+  const evidence=await waterBench.evidence(areaId,batch,a);
+  if(evidence?.status==="estimate_review_required")verifyEstimate(batch,a,get(data.results,a),data.receipts,evidence);
+  else if(evidence?.assessmentId!==get(data.results,a)?.assessment?.id)throw new Error("Evidence assessment identity mismatch");
+  setProof({kind:"evidence",analyte:a,data:evidence});
+ },false);
  const submitAmmonia=()=>action.run(()=>{
   if(ammoniaSaved)return waterBench.assessAmmonia(areaId,batch,ammoniaSaved);
   const p=ammoniaPayload(ammonia,get(data.results,"NH3")?.assessment?.unit,id());
@@ -164,29 +181,31 @@ export function BatchOperations({areaId,batch,data,language,onChanged}){
  });
  return <section className={box}>
   <h3 className="font-semibold">{t("Đánh giá mẫu và bằng chứng","Sample assessments and evidence")}</h3>
-  <p className="text-sm text-amber-300">{t("Chỉ phân tích ảnh đã lưu. Không tự bơm hóa chất hoặc công bố kết quả. Retry phục hồi đúng yêu cầu gốc từ BE.","Stored images only; no dosing. Retry recovers the original request from BE.")}</p>
+  <p className="text-sm text-amber-700">{t("Phân tích ảnh mẫu đã lưu; dùng đối chứng độc lập để duyệt kết quả. Thử lại phục hồi đúng yêu cầu gốc.","Analyze saved sample images and review against an independent reference. Retry restores the original request.")}</p>
+  {availability.partial&&<p role="status" className="text-sm">{t("Một phần phiên đã được xử lý. Tiếp tục phân tích từng chất còn thiếu sau khi kiểm tra điều kiện.","Part of this batch has been processed. Check conditions and analyze each remaining analyte.")}</p>}
   <fieldset disabled={action.busy} className="space-y-4 disabled:opacity-60">
    <div className="grid gap-3 lg:grid-cols-3">{actual.map(a=>{
     const ready=get(data.readiness,a),attempt=get(data.retry,a),result=get(data.results,a),f=forms[a],saved=readSaved(areaId,batch,a),canStart=initial(a);
-    return <div key={a} className="rounded border border-[#c9dfd9] p-3 space-y-2">
+    return <div key={a} data-testid={"assessment-"+a} className="rounded border border-[#c9dfd9] p-3 space-y-2">
      <h4 className="font-semibold">{a}</h4>
      {ready?.status==="operator_confirmation_required"&&<p className="text-xs">{ready.reagentLot} · {ready.unit} · {ready.reactionSeconds} s (+{ready.timingToleranceSeconds}) · {ready.minSalinityPpt}–{ready.maxSalinityPpt} ppt</p>}
      {canStart&&!saved&&<><Field label={t("Thời gian thực tế (s)","Actual reaction seconds")} type="number" value={f.seconds} onChange={v=>update(a,"seconds",v)}/><Field label={t("Độ mặn thực tế (ppt)","Actual salinity ppt")} type="number" step="any" value={f.salinity} onChange={v=>update(a,"salinity",v)}/><Source value={f.source} onChange={v=>update(a,"source",v)}/><label className="flex gap-2 text-xs"><input type="checkbox" checked={f.confirmed} onChange={e=>update(a,"confirmed",e.target.checked)}/>{t("Đã xác nhận điều kiện mẫu, lô thuốc và nguồn nước","Confirmed actual sample conditions, reagent lot and source")}</label></>}
      {!result?.assessment&&<Field label={t("Lý do / ghi chú","Reason / note")} value={f.reason} onChange={v=>update(a,"reason",v)} maxLength={500}/>}
      {saved&&<p className="text-xs break-all">{t("Yêu cầu đã lưu","Saved request")}: {saved.requestId}</p>}
+     {saved&&canStart&&<button type="button" className={btn} onClick={()=>editUnattempted(a)}>{t("Nhập lại điều kiện chưa phân tích","Edit unattempted conditions")}</button>}
      <div className="flex flex-wrap gap-2">
-     {canStart&&mode!=="scheduled"&&<button type="button" className={primary} onClick={()=>runSingle(a)}>{t("Phân tích AI","Analyze AI")}</button>}
+     {availability.single.includes(a)&&<button type="button" className={primary} onClick={()=>runSingle(a)}>{t("Phân tích AI","Analyze AI")}</button>}
      {attempt?.status==="retry_available"&&<button type="button" className={btn} onClick={()=>retry(a)}>{t("Retry yêu cầu cũ","Retry original request")}</button>}
      {attempt?.status==="retry_available"&&!savedRequestMatches(saved,attempt)&&<p className="text-xs text-amber-300">{t("Sẽ lấy yêu cầu gốc từ BE; không tạo ID mới.","Recover original request from BE; no new ID.")}</p>}
      {!result?.assessment&&attempt?.status!=="inference_running"&&result?.sessionId&&data.timeline?.timeline?.status!=="running_observed"&&<button type="button" className={btn} onClick={()=>{if(window.confirm(t("Xác nhận yêu cầu đo lại, không chạy phần cứng?","Record retest requirement without hardware dispatch?")))retest(a);}}>{t("Yêu cầu đo lại","Require retest")}</button>}
-     {result?.assessment&&<button type="button" className={btn} onClick={()=>action.run(async()=>setProof(await waterBench.evidence(areaId,batch,a)),false)}>{t("Bằng chứng","Evidence")}</button>}
+     {result?.assessment&&<button type="button" className={btn} onClick={()=>showEvidence(a)}>{t("Bằng chứng","Evidence")}</button>}
      </div>
     </div>;
    })}</div>
-   {mode==="scheduled"&&actual.length===3&&analytes.every(initial)&&<button className={primary} type="button" onClick={runBatch}>{t("Phân tích đồng thời 3 chất","Analyze all 3 in parallel")}</button>}
+   {availability.batch&&<button className={primary} type="button" onClick={runBatch}>{t("Phân tích đồng thời 3 chất","Analyze all 3 in parallel")}</button>}
    {get(data.results,"NH3")?.assessment?.status==="estimate_review_required"&&<div data-testid="ammonia-panel" className="space-y-2 border-t border-[#dcebe8] pt-3">
     <h4 className="font-semibold">{t("Tham chiếu NH3","NH3 reference")}</h4>
-    <button className={btn} type="button" onClick={()=>action.run(async()=>setProof(await waterBench.ammonia(areaId,batch)),false)}>{t("Xem tham chiếu đã lưu","Read stored reference")}</button>
+    <button className={btn} type="button" onClick={()=>action.run(async()=>setProof({kind:"reference",analyte:"NH3",data:await waterBench.ammonia(areaId,batch)}),false)}>{t("Xem tham chiếu đã lưu","Read stored reference")}</button>
     {!ammoniaSaved&&<><select className={field} aria-label="Ammonia method" value={ammonia.method} onChange={e=>setAmmonia(x=>({...x,method:e.target.value}))}><option value="">—</option><option value="printed_table">Thủy Phước — NH4</option><option value="equilibrium">Equilibrium — NH4 / TAN-N</option></select>
     <SalinityPicker areaId={areaId} batch={batch} language={language} value={ammonia.salinityMeasurementId} onChange={v=>setAmmonia(x=>({...x,salinityMeasurementId:v}))}/>
     <Field data-testid="ammonia-reason" label={t("Lý do","Reason")} value={ammonia.reason} maxLength={500} onChange={v=>setAmmonia(x=>({...x,reason:v}))}/>
@@ -195,7 +214,7 @@ export function BatchOperations({areaId,batch,data,language,onChanged}){
     <button data-testid="ammonia-submit" className={btn} type="button" onClick={submitAmmonia}>{ammoniaSaved?t("Gửi lại yêu cầu gốc","Resend original request"):t("Tạo tham chiếu NH3","Create NH3 reference")}</button>
    </div>}
    {actual.filter(a=>get(data.results,a)?.assessment?.status==="estimate_review_required").map(a=><ReviewPanel key={a+":"+get(data.results,a).assessment.id} areaId={areaId} batch={batch} analyte={a} assessmentId={get(data.results,a).assessment.id} unit={get(data.results,a).assessment.unit} language={language}/>)}
-   <JsonView value={proof}/>
+   {proof&&<EvidencePanel proof={proof} language={language} onClose={()=>setProof(null)}/>}
   </fieldset><Feedback action={action}/>
  </section>;
 }

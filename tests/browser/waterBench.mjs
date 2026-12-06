@@ -1,5 +1,6 @@
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import {mkdir,writeFile} from "node:fs/promises";
 const browser=await chromium.launch({headless:true});
 const guid=n=>"00000000-0000-0000-0000-"+String(n).padStart(12,"0");
@@ -24,7 +25,7 @@ function estimateFixture(batch,analyte="NO2",unit="mg/L NO2"){
 }
 
 const no2=estimateFixture(batch),nh3=estimateFixture(batch,"NH3","mg/L TAN-N");
-let invalidEvidence=false;
+let invalidEvidence=false,corruptImage=false,uploadedImage=null,uploadBody=null,partial=false,remainder=null;
 
 const base="http://127.0.0.1:5173";
 let sent=null,calibration=null,ammonia=null,review=null,publication=null,recoveryReads=0;
@@ -41,6 +42,8 @@ try{
    return c.toDataURL("image/png").split(",")[1];
  }),"base64");
  await fixture.close();
+ const pngHash=createHash("sha256").update(png).digest("hex");
+ for(const f of [no2,nh3]){f.image.sha256=pngHash;f.evidence.provenance.imageSha256=pngHash;}
  page=await browser.newPage({viewport:{width:1440,height:1000}});
  diagnosticPage=page;
  page.on("pageerror",e=>pageErrors.push(e.message));
@@ -56,17 +59,17 @@ try{
    const request=route.request(),url=new URL(request.url()),path=url.pathname,method=request.method();
    let data=[];
    if(path.endsWith("/content")&&method==="GET"){
-     assert.ok(media.some(m=>path==="/api/media/"+m.id+"/content"));
+     assert.ok([...media,no2.image,nh3.image].some(m=>path==="/api/media/"+(m.id??m.mediaId)+"/content"));
      assert.equal(request.headers()["authorization"],"Bearer synthetic");
-     return route.fulfill({status:200,contentType:"image/png",body:png});
+     return route.fulfill({status:200,contentType:"image/png",body:corruptImage?Buffer.from("corrupt fixture"):png});
    }
    if(path.endsWith("/farming-areas"))data=[{id:area,name:"CI area"}];
    else if(path.endsWith("/auth/me"))data={id:area,role:"FarmAdministrator",fullName:"CI"};
    else if(path.endsWith("/station"))data=null;
    else if(path.endsWith("/batches"))data=[batch];
-   else if(path.endsWith("/ai-readiness"))data={channels:[{analyte:"NO2",status:sent?"already_assessed":"operator_confirmation_required",calibrationId:area,reagentLot:"lot",unit:"mg/L NO2",reactionSeconds:300,timingToleranceSeconds:20,minSalinityPpt:10,maxSalinityPpt:20},{analyte:"NH3",status:"already_assessed"}]};
-   else if(path.endsWith("/retry-status"))data={channels:[{analyte:"NO2",status:sent?"estimate_review_required":"retry_available",requestId:req,attempts:1,maxAttempts:3},{analyte:"NH3",status:"estimate_review_required",attempts:1,maxAttempts:3}]};
-   else if(path.endsWith("/results"))data={channels:[sent?no2.result:{...no2.result,status:"awaiting_assessment",assessment:null},nh3.result]};
+   else if(path.endsWith("/ai-readiness"))data={channels:[...(partial?[{analyte:"NO3",status:"operator_confirmation_required",calibrationId:area,reagentLot:"lot",unit:"mg/L NO3",reactionSeconds:300,timingToleranceSeconds:20,minSalinityPpt:10,maxSalinityPpt:20}]:[]),{analyte:"NO2",status:sent?"already_assessed":"operator_confirmation_required",calibrationId:area,reagentLot:"lot",unit:"mg/L NO2",reactionSeconds:300,timingToleranceSeconds:20,minSalinityPpt:10,maxSalinityPpt:20},{analyte:"NH3",status:"already_assessed"}]};
+   else if(path.endsWith("/retry-status"))data={channels:[...(partial?[{analyte:"NO3",status:"not_attempted",attempts:0,maxAttempts:3}]:[]),{analyte:"NO2",status:sent?"estimate_review_required":"retry_available",requestId:req,attempts:1,maxAttempts:3},{analyte:"NH3",status:"estimate_review_required",attempts:1,maxAttempts:3}]};
+   else if(path.endsWith("/results"))data={channels:[...(partial?[{analyte:"NO3",status:"awaiting_assessment",sessionId:"remaining",assessment:null}]:[]),sent?no2.result:{...no2.result,status:"awaiting_assessment",assessment:null},nh3.result]};
    else if(path.endsWith("/receipts"))data={stationId:station,bootId:batch.bootId,batchId:batch.firmwareBatchId,
      inventoryComplete:true,receiptBasis:"persisted_backend_evidence",timelineStatus:"firmware_complete_reported",
      total:5,timelineCount:3,mediaCount:2,nh3Count:0,items:[
@@ -76,11 +79,21 @@ try{
    else if(path.endsWith("/NO2/evidence"))data=invalidEvidence?{...no2.evidence,candidateValue:9}:no2.evidence;
    else if(path.endsWith("/NH3/evidence"))data=invalidEvidence?{...nh3.evidence,candidateValue:9}:nh3.evidence;
    else if(path.endsWith("/retry-request")){recoveryReads++;data=p;}
+   else if(path.endsWith("/NO3/assessment")&&method==="POST"){remainder=request.postDataJSON();data={status:"estimate_review_required"};}
    else if(path.endsWith("/assessment")&&method==="POST"){sent=request.postDataJSON();data={status:"estimate_review_required"};}
    else if(path.endsWith("/admin-media")){
      assert.ok(path.includes("/areas/"+area+"/"));
      if(url.searchParams.has("cameraId"))assert.equal(url.searchParams.get("cameraId"),camera);
-     data={cameras:[{id:camera,deviceCode:"CI camera"}],items:media,total:media.length};
+     data={cameras:[{id:camera,deviceCode:"CI camera"}],items:uploadedImage?[uploadedImage,...media]:media,total:media.length+(uploadedImage?1:0)};
+   }
+   else if(path==="/api/media/upload"&&method==="POST"){
+     assert.equal(request.headers()["authorization"],"Bearer synthetic");
+     assert.match(request.headers()["content-type"],/multipart\/form-data; boundary=/);
+     uploadBody=request.postDataBuffer().toString("latin1");
+     for(const [key,value] of Object.entries({category:"image",deviceId:camera,relatedEntityType:"device",relatedEntityId:camera,sharePublic:"false"}))assert.ok(uploadBody.includes('name="'+key+'"\r\n\r\n'+value));
+     assert.ok(!uploadBody.includes('name="boxId"'));assert.ok(!uploadBody.includes('name="crabId"'));
+     uploadedImage={id:guid(80),category:"image",fileName:"independent-reference.png",contentType:"image/png",sizeBytes:png.length,deviceId:camera,relatedEntityType:"device",relatedEntityId:camera,isShared:false,createdAt:"2026-12-07T00:00:00Z"};
+     data=uploadedImage;
    }
    else if(path.endsWith("/calibrations")&&method==="POST"){calibration=request.postDataJSON();await calibrationResponseGate;data={id:guid(30)};}
    else if(path.endsWith("/salinity-candidates"))data={sampleAt:"2026-01-01T00:00:00Z",items:[{measurementId:salinity,value:15,sensorCode:"SAL-CI",installationLocation:"RAS",differenceSeconds:1}]};
@@ -89,7 +102,7 @@ try{
    else if(path.endsWith("/NO2/publish")&&method==="POST"){publication=request.postDataJSON();data={value:review.referenceValue,unit:review.referenceUnit};}
    else if(path.endsWith("/NO2/review"))data={assessmentId:guid(20),publicationScope:"water_bench_reviewed_record",productionSensorPublished:false,status:publication?"published":review?"approved":"pending_review",review:review?{...review,assessmentId:guid(20)}:null,publication:publication?{assessmentId:guid(20),source:"operator_attested_independent_reference",productionSensorPublished:false,value:review.referenceValue,unit:review.referenceUnit}:null};
    else if(path.endsWith("/NH3/review"))data={assessmentId:guid(21),publicationScope:"water_bench_reviewed_record",productionSensorPublished:false,status:"pending_review"};
-   else if(path.endsWith("/"+batch.firmwareBatchId))data={timeline:{stationId:station,bootId:batch.bootId,batchId:batch.firmwareBatchId,connectionId:guid(42),status:"firmware_complete_reported",mode:"manual",channels:[{analyte:"NO2"},{analyte:"NH3"}]}};
+   else if(path.endsWith("/"+batch.firmwareBatchId))data={timeline:{stationId:station,bootId:batch.bootId,batchId:batch.firmwareBatchId,connectionId:guid(42),status:"firmware_complete_reported",mode:partial?"scheduled":"manual",channels:[{analyte:"NO2"},{analyte:"NH3"},...(partial?[{analyte:"NO3"}]:[])]}};
    else if(method!=="GET")throw new Error("Unexpected mutation: "+method+" "+path);
    await route.fulfill({json:{success:true,data}});
  });
@@ -111,9 +124,21 @@ try{
  await page.getByLabel("NO2 review decision").waitFor();
  console.log("PASS invalid provenance hides prior estimate and review; clean refresh restores");
 
+ // Sample evidence is fetched privately and its bytes must match the receipt hash.
+ await page.getByTestId("assessment-NO2").getByRole("button",{name:"Evidence",exact:true}).click();
+ await page.getByTestId("evidence-panel").getByAltText("NO2 sample image").waitFor();
+ await page.getByTestId("evidence-panel").getByRole("button",{name:"Close",exact:true}).click();
+ corruptImage=true;
+ await page.getByTestId("assessment-NO2").getByRole("button",{name:"Evidence",exact:true}).click();
+ await page.getByTestId("evidence-panel").getByRole("alert").filter({hasText:"does not match"}).waitFor();
+ assert.equal(await page.getByTestId("evidence-panel").getByRole("img").count(),0);
+ corruptImage=false;
+ await page.getByTestId("evidence-panel").getByRole("button",{name:"Close",exact:true}).click();
+ console.log("PASS authenticated evidence image preview and hash mismatch rejection");
+
  // Select a stored image and draw all three ROIs in image coordinates.
  const wizard=page.getByTestId("calibration-wizard");
- await wizard.locator("summary").click();
+ await wizard.locator(":scope > summary").click();
  const cameraPicker=wizard.getByTestId("calibration-camera");
  await cameraPicker.locator('option[value="'+camera+'"]').waitFor({state:"attached"});
  await cameraPicker.selectOption(camera);
@@ -170,7 +195,7 @@ try{
  // Calibration success used to unmount the batch form and lose these inputs.
  releaseCalibration();
  const resetWizard=page.getByTestId("calibration-wizard");
- await resetWizard.locator("summary").waitFor({state:"visible"});
+ await resetWizard.locator(":scope > summary").waitFor({state:"visible"});
  await page.waitForFunction(()=>{const x=document.querySelector('[data-testid="calibration-wizard"]');return x&&!x.open;});
  assert.equal(await method.inputValue(),"equilibrium");
  assert.equal(await reading.inputValue(),salinity);
@@ -189,14 +214,20 @@ try{
  const panel=page.getByTestId("review-panel-NO2");
  await panel.getByLabel("NO2 review decision").selectOption("approved");
  await panel.getByLabel("Review reason",{exact:true}).fill("independent fixture");
- await panel.getByTestId("review-image-NO2").selectOption(media[5].id);
+ const uploadPicker=panel.getByTestId("review-image-NO2-picker");
+ await uploadPicker.getByText("Upload a new image",{exact:true}).click();
+ await uploadPicker.getByLabel("Independent reference image upload file").setInputFiles({name:"independent-reference.png",mimeType:"image/png",buffer:png});
+ await wait(()=>uploadedImage,"private upload did not complete");
+ await page.waitForFunction(id=>document.querySelector('[data-testid="review-image-NO2"]').value===id,uploadedImage.id);
+ assert.ok(uploadBody);
+ console.log("PASS private image upload is scoped to camera and auto-selected");
  await panel.getByLabel("Reference value (mg/L NO2)",{exact:true}).fill("1.1");
  await panel.getByLabel("Reference method",{exact:true}).fill("lab fixture");
  await panel.getByLabel("Confirm independent reference, same sample and unit",{exact:true}).check();
  assert.equal(await panel.getByRole("button",{name:"Publish record",exact:true}).count(),0);
  await panel.getByRole("button",{name:"Record review",exact:true}).click();
  await wait(()=>review,"review not submitted");
- assert.equal(review.referenceMediaId,media[5].id);assert.equal(review.referenceValue,1.1);assert.equal(review.referenceUnit,"mg/L NO2");
+ assert.equal(review.referenceMediaId,uploadedImage.id);assert.equal(review.referenceValue,1.1);assert.equal(review.referenceUnit,"mg/L NO2");
  const publishPanel=page.getByTestId("review-panel-NO2");
  await publishPanel.getByLabel("Publication reason",{exact:true}).fill("approved fixture");
  page.once("dialog",d=>d.accept());
@@ -205,6 +236,24 @@ try{
  await publishPanel.getByText(/Published WaterBench record: 1.1 mg\/L NO2/).waitFor();
  assert.equal(publication.reason,"approved fixture");assert.deepEqual(pageErrors,[]);
  console.log("PASS independent review and explicit publication");
+ partial=true;
+ await page.evaluate(({area,batch,p})=>sessionStorage.setItem("crabsense:water-bench:assessment:"+area+":"+area+":"+[batch.stationId,batch.bootId,batch.firmwareBatchId].join(":")+":NO3",JSON.stringify(p)),{area,batch,p});
+ await page.getByRole("button",{name:"Refresh",exact:true}).click();
+ const remaining=page.getByTestId("assessment-NO3");
+ await remaining.getByRole("button",{name:"Analyze AI",exact:true}).waitFor();
+ assert.equal(await page.getByTestId("assessment-NO2").getByRole("button",{name:"Analyze AI",exact:true}).count(),0);
+ assert.equal(await page.getByRole("button",{name:"Analyze all 3 in parallel",exact:true}).count(),0);
+ await remaining.getByRole("button",{name:"Edit unattempted conditions",exact:true}).click();
+ await remaining.getByLabel("Actual reaction seconds").fill("300");
+ await remaining.getByLabel("Actual salinity ppt").fill("15");
+ await remaining.getByLabel("Sample source").selectOption("RAS_RETURN");
+ await remaining.getByLabel("Reason / note").fill("remaining channel after partial preparation");
+ await remaining.getByLabel("Confirmed actual sample conditions, reagent lot and source").check();
+ await remaining.getByRole("button",{name:"Analyze AI",exact:true}).click();
+ await wait(()=>remainder,"scheduled remaining channel not submitted");
+ assert.equal(remainder.action,"estimate");assert.equal(remainder.operatorConditionsConfirmed,true);
+ assert.equal(remainder.reason,"remaining channel after partial preparation");
+ console.log("PASS scheduled partial preparation can continue only remaining analyte");
  for(const role of ["FarmStaff","FarmManager"]){
    const denied=await browser.newPage();
    await denied.addInitScript(role=>{localStorage.setItem("accessToken","synthetic");localStorage.setItem("refreshToken","synthetic");localStorage.setItem("user",JSON.stringify({role}));},role);

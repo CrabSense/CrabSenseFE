@@ -1,5 +1,6 @@
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
-import {useEffect,useId,useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
+import MediaPicker from "./MediaPicker";
 import waterBench from "../../services/waterBenchService";
 import {requireId} from "./operationModel";
 import {verifyReview} from "../../services/waterBenchModel";
@@ -14,21 +15,6 @@ function useQuery(fn,deps){
  return()=>{active=false;c.abort();}; // dependencies are explicit identity fields, not inline function
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },deps);return state;
-}
-function MediaPicker({areaId,camera,value,onChange,label,testId}){
- const inputId=useId();
- const [skip,setSkip]=useState(0);
- const query=useQuery(signal=>waterBench.adminMedia(areaId,camera,skip,signal),[areaId,camera,skip]);
- const rows=items(query.value?.items);
- return <div className="space-y-1">
- <label className="block text-sm" htmlFor={inputId}>{label}</label><select id={inputId} aria-label={label} data-testid={testId} className={field} value={value} onChange={e=>onChange(e.target.value)} disabled={query.loading||!!query.error}>
- <option value="">—</option>{value&&!rows.some(a=>a.id===value)&&<option value={value}>{value}</option>}
- {rows.map(a=><option key={a.id} value={a.id}>{a.fileName} · {new Date(a.createdAt).toLocaleString()}</option>)}</select>
- {query.loading&&<p role="status" className="text-xs">Loading images…</p>}
- {!query.loading&&!query.error&&!rows.length&&<p className="text-xs text-amber-300">No matching images on this page.</p>}
- {query.error&&<p role="alert" className="text-red-300">{query.error}</p>}
- <div className="flex gap-2"><button type="button" className={btn} disabled={skip===0} onClick={()=>setSkip(s=>Math.max(0,s-50))}>‹</button><button type="button" className={btn} disabled={skip+50>=(query.value?.total??0)} onClick={()=>setSkip(s=>s+50)}>›</button></div>
- </div>;
 }
 function RoiEditor({mediaId,roi,onRoi,onSize,language}){
  const [url,setUrl]=useState(""),[error,setError]=useState(""),[size,setSize]=useState(null),[kind,setKind]=useState("sample");
@@ -67,7 +53,7 @@ export function CalibrationWizard({areaId,language,submit}){
  const [error,setError]=useState("");
  const patch=(k,v)=>setParams(x=>({...x,[k]:v}));
  const changeCamera=v=>{setCamera(v);setStandards([standard(),standard(),standard()]);setValidation(standard());setPreview("");setSize(null);setRoi({sample:{},reference:{},anchor:{}});};
- const sample=(s,update,label)=><div className="grid gap-2 sm:grid-cols-2"><MediaPicker key={camera+label} areaId={areaId} camera={camera} value={s.mediaId} onChange={v=>update({...s,mediaId:v})} label={label} testId={"media-"+label.toLowerCase().replaceAll(" ","-")}/>
+ const sample=(s,update,label)=><div className="grid gap-2 sm:grid-cols-2"><MediaPicker language={language} key={camera+label} areaId={areaId} camera={camera} value={s.mediaId} onChange={v=>update({...s,mediaId:v})} label={label} testId={"media-"+label.toLowerCase().replaceAll(" ","-")}/>
  {["concentration","reactionSeconds","salinityPpt"].map(k=><Input key={k} label={label+" "+k} type="number" step="any" value={s[k]} onChange={v=>update({...s,[k]:v})}/>)}</div>;
  const create=()=>{
  try{
@@ -94,7 +80,7 @@ export function CalibrationWizard({areaId,language,submit}){
  <div className="grid gap-2 sm:grid-cols-2"><label>Analyte<select className={field} value={a} onChange={e=>{setA(e.target.value);setBasis("");}}>{["NO2","NO3","NH3"].map(v=><option key={v}>{v}</option>)}</select></label>
  {a==="NH3"&&<label>Measurand<select className={field} value={basis} onChange={e=>setBasis(e.target.value)}><option value="">—</option>{["mg/L NH3","mg/L NH4","mg/L TAN-N"].map(v=><option key={v}>{v}</option>)}</select></label>}
  <Input label="Reagent lot" value={lot} onChange={setLot}/><Input label="Kit revision" value={revision} onChange={setRevision}/><Input label="Valid until" type="datetime-local" value={expiry} onChange={setExpiry}/></div>
- {camera&&<><MediaPicker key={camera+"preview"} areaId={areaId} camera={camera} value={preview} label="ROI image" testId="roi-image-picker" onChange={v=>{setPreview(v);setSize(null);setRoi({sample:{},reference:{},anchor:{}});}}/>
+ {camera&&<><MediaPicker language={language} key={camera+"preview"} areaId={areaId} camera={camera} value={preview} label="ROI image" testId="roi-image-picker" onChange={v=>{setPreview(v);setSize(null);setRoi({sample:{},reference:{},anchor:{}});}}/>
  <RoiEditor mediaId={preview} roi={roi} onRoi={(k,r)=>setRoi(x=>({...x,[k]:r}))} onSize={setSize} language={language}/>
  {standards.map((s,i)=><div key={i} className="border border-[#c9dfd9] p-2">{sample(s,v=>setStandards(x=>x.map((y,j)=>i===j?v:y)),"Standard "+(i+1))}</div>)}
  <button type="button" className={btn} disabled={standards.length>=12} onClick={()=>setStandards(x=>[...x,standard()])}>+ Standard</button>
@@ -109,7 +95,7 @@ export function CalibrationWizard({areaId,language,submit}){
 export function ControlCheck({areaId,profile,language,submit}){
  const [f,setF]=useState({mediaId:"",expected:"",maxError:"",reagentLot:profile.reagentLot??"",reactionSeconds:"",salinityPpt:""}),[error,setError]=useState("");
  const update=(k,v)=>setF(x=>({...x,[k]:v}));
- return <details><summary>{language==="en"?"Control check":"Kiểm tra đối chứng"}</summary><MediaPicker areaId={areaId} camera={profile.cameraDeviceId} value={f.mediaId} onChange={v=>update("mediaId",v)} label="QC image"/>
+ return <details><summary>{language==="en"?"Control check":"Kiểm tra đối chứng"}</summary><MediaPicker language={language} areaId={areaId} camera={profile.cameraDeviceId} value={f.mediaId} onChange={v=>update("mediaId",v)} label="QC image"/>
  {Object.keys(f).filter(k=>k!=="mediaId").map(k=><Input key={k} label={k} type={k==="reagentLot"?"text":"number"} step="any" value={f[k]} onChange={v=>update(k,v)}/>)}
  {error&&<p role="alert">{error}</p>}<button type="button" className={btn} disabled={!!profile.revokedAt} onClick={()=>{try{setError("");submit({mediaId:requireId(f.mediaId),expected:numeric(f.expected),maxError:numeric(f.maxError),reagentLot:f.reagentLot,reactionSeconds:numeric(f.reactionSeconds),salinityPpt:numeric(f.salinityPpt)});}catch(e){setError(e.message);}}}>QC</button></details>;
 }
@@ -140,7 +126,7 @@ export function ReviewPanel({areaId,batch,analyte,assessmentId,unit,language}){
  {q.loading&&<p role="status">Loading…</p>}{q.error&&<p role="alert">{q.error}</p>}{error&&<p role="alert">{error}</p>}
  <fieldset disabled={busy||q.loading||!!q.error} className="space-y-2">
  {status==="pending_review"&&<><select aria-label={analyte+" review decision"} className={field} value={f.decision} onChange={e=>patch("decision",e.target.value)}><option value="">—</option><option value="approved">{t("Duyệt","Approve")}</option><option value="rejected">{t("Từ chối","Reject")}</option></select><Input label="Review reason" value={f.reason} onChange={v=>patch("reason",v)}/>
- {f.decision==="approved"&&<><MediaPicker areaId={areaId} value={f.media} onChange={v=>patch("media",v)} label="Independent reference image" testId={"review-image-"+analyte}/><Input label={"Reference value ("+unit+")"} type="number" step="any" value={f.value} onChange={v=>patch("value",v)}/><Input label="Reference method" value={f.method} onChange={v=>patch("method",v)}/><label className="flex gap-2"><input type="checkbox" checked={f.same} onChange={e=>patch("same",e.target.checked)}/>{t("Xác nhận đối chứng độc lập, cùng mẫu và đơn vị","Confirm independent reference, same sample and unit")}</label></>}
+ {f.decision==="approved"&&<><MediaPicker language={language} areaId={areaId} value={f.media} onChange={v=>patch("media",v)} label="Independent reference image" testId={"review-image-"+analyte}/><Input label={"Reference value ("+unit+")"} type="number" step="any" value={f.value} onChange={v=>patch("value",v)}/><Input label="Reference method" value={f.method} onChange={v=>patch("method",v)}/><label className="flex gap-2"><input type="checkbox" checked={f.same} onChange={e=>patch("same",e.target.checked)}/>{t("Xác nhận đối chứng độc lập, cùng mẫu và đơn vị","Confirm independent reference, same sample and unit")}</label></>}
  <button className={btn} type="button" onClick={review}>{t("Lưu quyết định","Record review")}</button></>}
  {q.value?.review&&<p>{q.value.review.decision} · {q.value.review.referenceValue??"—"} {q.value.review.referenceUnit??""}</p>}
  {status==="approved"&&<><Input label="Publication reason" value={publishReason} onChange={setPublishReason}/><button className={btn} type="button" onClick={()=>{if(window.confirm(t("Công bố hồ sơ đối chứng, không ghi dữ liệu sensor?","Publish reviewed reference record, not sensor data?")))publish();}}>{t("Công bố hồ sơ","Publish record")}</button></>}
