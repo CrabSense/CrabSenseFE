@@ -9,6 +9,7 @@ import useTranslation from "../../../hooks/useTranslation";
 import { useRevealActive } from "@/components/ui/PageReveal";
 
 import AnimatedKpiValue from "@/components/dashboard/stats/AnimatedKpiValue";
+import { formatPrecisePercentage } from "@/utils/dashboardHelpers";
 
 // ============================================
 // NUMBER FORMATTERS
@@ -40,7 +41,7 @@ function formatRate(value) {
 // ANIMATED STAT ITEM
 // ============================================
 
-function MoltingStatItem({ label, value, language, index, isRate = false }) {
+function MoltingStatItem({ label, value, language, index, formatValue = formatNumber }) {
   const isRevealActive = useRevealActive();
 
   const hasValidValue =
@@ -49,10 +50,7 @@ function MoltingStatItem({ label, value, language, index, isRate = false }) {
     value !== "" &&
     Number.isFinite(Number(value));
 
-  const displayValue = isRate ? formatRate(value) : formatNumber(value, language);
-
-  const formatAnimatedValue = (number) =>
-    isRate ? formatRate(number) : formatNumber(number, language);
+  const formatAnimatedValue = (number) => formatValue(number, language);
 
   return (
     <div
@@ -69,7 +67,7 @@ function MoltingStatItem({ label, value, language, index, isRate = false }) {
 
       <strong className="text-xl font-semibold tabular-nums text-[#153b56]">
         <AnimatedKpiValue
-          value={displayValue}
+          value={formatAnimatedValue(value)}
           numericValue={hasValidValue ? value : null}
           formatValue={formatAnimatedValue}
           delay={320 + index * 80}
@@ -121,7 +119,7 @@ function MoltingPanel({ report }) {
         {
           key: "moltingAmongHarvestedRate",
           value: data.moltingAmongHarvestedRate,
-          isRate: true,
+          formatValue: formatPrecisePercentage,
         },
       ]
     : [];
@@ -243,7 +241,7 @@ function MoltingPanel({ report }) {
                   value={item.value}
                   language={language}
                   index={index}
-                  isRate={item.isRate}
+                  formatValue={item.formatValue}
                 />
               ))}
             </div>

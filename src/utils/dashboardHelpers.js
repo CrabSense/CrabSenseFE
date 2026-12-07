@@ -6,6 +6,18 @@ export const formatPercentage = (value) => {
   return `${Number(value ?? 0).toFixed(1)}%`;
 };
 
+export const formatPrecisePercentage = (value, language) => {
+  if (value === null || value === undefined || value === "") return "—";
+
+  const number = Number(value);
+  if (!Number.isFinite(number)) return "—";
+
+  return `${number.toLocaleString(language === "vi" ? "vi-VN" : "en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}%`;
+};
+
 export const formatDashboardTime = (value) => {
   if (!value) return "--";
 
