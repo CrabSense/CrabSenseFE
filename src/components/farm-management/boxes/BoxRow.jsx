@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 
 import useTranslation from "@/hooks/useTranslation";
 import { translateFarmStatus } from "@/utils/farmTranslations";
+import BoxQrPreview from "./BoxQrPreview";
 
 const statusStyles = {
   empty: "text-[#526f79] border-[#526f79]/20 bg-[#526f79]/[0.06]",
@@ -125,6 +126,12 @@ function BoxRow({
       {/* CRAB TAG */}
       <TableCell className="text-xs text-[#416573]">
         {box.crabTag || "—"}
+      </TableCell>
+
+      <TableCell>
+        {box.id ? (
+          <BoxQrPreview key={box.id} boxId={box.id} boxCode={box.code} />
+        ) : "—"}
       </TableCell>
 
       {/* ACTIONS */}

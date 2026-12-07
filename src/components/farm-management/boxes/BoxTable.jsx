@@ -139,6 +139,10 @@ function BoxTable({
       label: t("farmBoxes.crabTag"),
     },
     {
+      key: "qr",
+      label: t("farmBoxes.qrColumn"),
+    },
+    {
       key: "actions",
       label: t("farm.actions"),
     },
