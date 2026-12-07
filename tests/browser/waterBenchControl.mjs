@@ -33,7 +33,7 @@ try{
   else if(path.endsWith("/auth/me"))data={id:area,role:"FarmAdministrator",fullName:"Demo operator"};
   else if(path.endsWith("/station"))data={stationId:station,configurationVersion:4,profilesReady:true,enabled:true,times:["08:00"],timezone:"UTC+7"};
   else if(path.endsWith("/control")){
-   data={...state};
+   const observedAt=new Date().toISOString();data={...state,receivedAt:observedAt,observedAt};
   }else if(path.endsWith("/receipts")){
    receiptReads++;
    assert.equal(path,`/api/areas/${area}/water-bench/batches/${station}/${boot}/${batch}/receipts`);
@@ -61,12 +61,13 @@ try{
  const refresh=async()=>{
   // Wait for the ControlPanel to render this particular fixture observation.
   // The sensor diagnostics panel also polls /control, so a request count alone is not enough.
-  const previous=Date.parse(state.receivedAt);
-  if(Date.now()<=previous)await wait(()=>Date.now()>previous,"fixture clock did not advance");
-  state.receivedAt=new Date().toISOString();state.observedAt=state.receivedAt;
-  const expected=state.receivedAt;
+  const previous=Date.parse(await panel.getByTestId("control-observation").getAttribute("datetime"));
+  const minimum=Math.max(Date.now(),Number.isFinite(previous)?previous+1:0);
   await button("Refresh device state").click();
-  await page.waitForFunction(stamp=>document.querySelector('[data-testid="control-observation"]')?.getAttribute("datetime")===stamp,expected);
+  await page.waitForFunction(stamp=>{
+   const value=document.querySelector('[data-testid="control-observation"]')?.getAttribute("datetime");
+   return Number.isFinite(Date.parse(value))&&Date.parse(value)>=stamp;
+  },minimum);
  };
  const confirm=async(note="Observed fixture operation",inspection=false)=>{
   const form=panel.getByTestId("command-confirmation");
