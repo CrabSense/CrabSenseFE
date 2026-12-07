@@ -6,11 +6,11 @@ const browser=await chromium.launch({headless:true});
 const guid=n=>"00000000-0000-0000-0000-"+String(n).padStart(12,"0");
 const area=guid(1),station=guid(2),connection=guid(3),boot="0123456789abcdef",batch="abcdef0123456789";
 const base="http://127.0.0.1:5173";
-const state={stationId:station,configurationVersion:4,receivedAt:new Date().toISOString(),stale:false,hardwareControlDisabled:false,
+const state={stationId:station,configurationVersion:4,receivedAt:new Date().toISOString(),observedAt:new Date().toISOString(),stale:false,hardwareControlDisabled:false,
  status:{enabled:true,controlEnabled:true,remoteControlEnabled:true,identified:true,connection,gatewayBootId:boot,activeBatch:null,pendingCommandId:null,startPending:false,recoveryRequired:false,spoolCapacity:true,scheduleReadiness:"ready",batch:{state:0},clean:{step:"idle",storage_ok:true},channelSteps:{},savedCaptures:[]},
  schedule:{enabled:true,backendOwned:true,backendFresh:true,backendVersion:4,approvalRequired:true,lastSlot:null},commands:[]};
 const calls=[],errors=[];
-let loseResponse=false,page,reads=0,receiptReads=0,contentReads=0,receiptMode="missing",corruptCapture=false;
+let loseResponse=false,page,receiptReads=0,contentReads=0,receiptMode="missing",corruptCapture=false;
 const wait=async(fn,message)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error(message);};
 try{
  page=await browser.newPage({viewport:{width:1440,height:1100}});
@@ -33,7 +33,7 @@ try{
   else if(path.endsWith("/auth/me"))data={id:area,role:"FarmAdministrator",fullName:"Demo operator"};
   else if(path.endsWith("/station"))data={stationId:station,configurationVersion:4,profilesReady:true,enabled:true,times:["08:00"],timezone:"UTC+7"};
   else if(path.endsWith("/control")){
-   reads++;state.receivedAt=new Date().toISOString();state.observedAt=state.receivedAt;data=state;
+   const observedAt=new Date().toISOString();data={...state,receivedAt:observedAt,observedAt};
   }else if(path.endsWith("/receipts")){
    receiptReads++;
    assert.equal(path,`/api/areas/${area}/water-bench/batches/${station}/${boot}/${batch}/receipts`);
@@ -54,18 +54,39 @@ try{
   else if(request.method()!=="GET")throw new Error("Unexpected mutation: "+path);
   return route.fulfill({json:{success:true,data}});
  });
+ state.receivedAt=new Date().toISOString();state.observedAt=state.receivedAt;
  await page.goto(base+"/water-bench");
  let panel=page.getByTestId("water-bench-control");
  const button=name=>panel.getByRole("button",{name,exact:true});
- const refresh=async()=>{const before=reads;await button("Refresh device state").click();await wait(()=>reads>before,"control snapshot not read");};
+ const refresh=async()=>{
+  // Wait for the ControlPanel to render this particular fixture observation.
+  // The sensor diagnostics panel also polls /control, so a request count alone is not enough.
+  const previous=Date.parse(await panel.getByTestId("control-observation").getAttribute("datetime"));
+  const minimum=Math.max(Date.now(),Number.isFinite(previous)?previous+1:0);
+  await button("Refresh device state").click();
+  await page.waitForFunction(stamp=>{
+   const value=document.querySelector('[data-testid="control-observation"]')?.getAttribute("datetime");
+   return Number.isFinite(Date.parse(value))&&Date.parse(value)>=stamp;
+  },minimum);
+ };
  const confirm=async(note="Observed fixture operation",inspection=false)=>{
   const form=panel.getByTestId("command-confirmation");
   await form.getByLabel("Action note",{exact:true}).fill(note);
   await form.getByLabel("I inspected the current state and confirm this physical action.",{exact:true}).check();
   if(inspection)await form.getByLabel("I inspected the station, water routes and vials and confirmed all outputs have stopped.",{exact:true}).check();
-  const count=calls.length;
+  const count=calls.length,expectLostResponse=loseResponse;
   await form.getByRole("button",{name:"Send confirmed action",exact:true}).click();
   await wait(()=>calls.length>count,"command not sent");
+  if(expectLostResponse){
+   const retry=panel.getByRole("button",{name:"Check same request",exact:true});
+   await retry.waitFor();
+   await page.waitForFunction(()=>[...document.querySelectorAll('[data-testid="water-bench-control"] button')].some(b=>b.textContent==="Check same request"&&!b.disabled));
+  }else{
+   // A received request does not mean the HTTP response has been rendered.
+   const row=panel.getByTestId("command-"+calls[count].requestId);
+   await row.getByText("Queued for Kiosk",{exact:true}).waitFor();
+   await form.waitFor({state:"detached"});
+  }
  };
  await button("Start selected assays").waitFor();
  // Measured profile inputs are blank. Ordering matches the exact firmware format.
@@ -141,10 +162,10 @@ try{
  assert.equal(await panel.getByRole("button",{name:"Send confirmed action",exact:true}).isDisabled(),true);
  await confirm();
  assert.equal(calls[1].action,"manual");assert.equal(calls[1].mask,5);assert.equal(calls[1].expectedBatchId,null);
- await page.waitForFunction(()=>document.querySelector('[data-testid="water-bench-control"] button')!==null);
+ await panel.getByTestId("command-"+calls[1].requestId).getByText("Queued for Kiosk",{exact:true}).waitFor();
  assert.equal(await button("Start selected assays").isDisabled(),true);
  assert.equal(await button("STOP DEVICE").isDisabled(),false);
- assert.ok(await panel.getByText("Queued for Kiosk",{exact:true}).count()>0);
+ assert.equal(await panel.getByTestId("command-"+calls[1].requestId).getByText("Queued for Kiosk",{exact:true}).isVisible(),true);
  state.commands[0].status="accepted";state.status.activeBatch=batch;state.status.batch={state:1};state.status.scheduleReadiness="batch_already_held_or_start_pending";
  state.status.channelSteps={NO2:"mix1",NO3:"confirm_sample",NH3:"optical"};
  state.status.operatorPrompt={promptId:guid(5),action:"confirm",channel:1,analyte:"NO2",batchId:batch,captureId:null,step:"mix1",message:"Mix the NO2 vial, then confirm the completed step.",observedAt:new Date().toISOString(),notBefore:null};
@@ -222,6 +243,7 @@ try{
  assert.equal(calls.length,count);assert.equal(await button("Start selected assays").isDisabled(),true);
  await panel.getByRole("button",{name:"Check same request",exact:true}).click();
  await wait(()=>calls.length===count+1,"explicit request lookup not sent");assert.deepEqual(calls.at(-1),uncertain);
+ await panel.getByTestId("command-"+uncertain.requestId).getByText("Queued for Kiosk",{exact:true}).waitFor();
  state.commands[0].status="accepted";await refresh();
  state.stale=true;await refresh();
  await panel.getByRole("status").filter({hasText:"Observation is stale. Wait for Kiosk synchronization."}).waitFor();
