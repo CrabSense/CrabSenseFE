@@ -14,6 +14,7 @@ import DeviceManagement from "./pages/system/DeviceManagement.jsx";
 import SensorManagement from "./pages/system/SensorManagement.jsx";
 import ControllerManagement from "./pages/system/ControllerManagement.jsx";
 import CameraRecording from "./pages/system/CameraRecording.jsx";
+import CameraManagement from "./pages/system/CameraManagement.jsx";
 import AiServices from "./pages/system/AiServices.jsx";
 import StorageBackup from "./pages/system/StorageBackup.jsx";
 import SystemUsers from "./pages/system/SystemUsers.jsx";
@@ -130,7 +131,7 @@ function App() {
         >
           <Route path="/system" element={<SystemOverview />} />
           <Route path="/system/devices" element={<DeviceManagement key="all" />} />
-          <Route path="/system/devices/cameras" element={<Navigate to="/system/rails" replace />} />
+          <Route path="/system/devices/cameras" element={<CameraManagement />} />
           <Route path="/system/devices/sensors" element={<SensorManagement />} />
           <Route path="/system/devices/controllers" element={<ControllerManagement />} />
           <Route path="/system/device-monitoring" element={<DeviceMonitoring />} />
