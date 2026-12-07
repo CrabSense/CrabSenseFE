@@ -70,6 +70,62 @@ try{
  await button("Start selected assays").waitFor();
  // Measured profile inputs are blank. Ordering matches the exact firmware format.
  await panel.getByText("Cleaning, profiles and maintenance",{exact:true}).click();
+ // Calculator inputs are estimates only: changing them must never load a profile or send a command.
+ const calculator=panel.getByTestId("pump-timing-calculator");
+ assert.match(await calculator.innerText(),/Unmeasured assumptions/);
+ for(const [label,min,max,step] of [
+  ["Calculator dosing flow",1,10000,1],["Calculator drop volume",1,1000,1],["Calculator priming flow",1,10000,1],
+  ["Calculator tube inner diameter",0.001,10,0.001],["Calculator tube length",0.1,10000,0.1],
+  ["Calculator minimum sample flow",0.001,10,0.001],["Calculator maximum sample flow",0.001,10,0.001]
+ ]){
+  const input=calculator.getByLabel(label,{exact:true});
+  for(const [attribute,value] of Object.entries({min,max,step}))assert.equal(await input.getAttribute(attribute),String(value));
+ }
+ assert.ok(Number(await calculator.getByLabel("Calculator sample volume",{exact:true}).getAttribute("min"))>0);
+ assert.match(await calculator.getByTestId("dose-estimate-5").innerText(),/250 µL.*300 ms/s);
+ assert.match(await calculator.getByTestId("dose-estimate-7").innerText(),/350 µL.*420 ms/s);
+ assert.match(await calculator.getByTestId("sample-time-estimate").innerText(),/150–200 ms/);
+ assert.equal(await calculator.getByLabel("Calculator tube inner diameter",{exact:true}).inputValue(),"");
+ assert.equal(await calculator.getByLabel("Calculator tube length",{exact:true}).inputValue(),"");
+ assert.equal(await calculator.getByTestId("tube-estimate").count(),0);
+ await calculator.getByLabel("Calculator drop volume",{exact:true}).fill("40");
+ assert.match(await calculator.getByTestId("dose-estimate-5").innerText(),/200 µL.*240 ms/s);
+ assert.ok(await calculator.getByText(/below the 250 ms calibration pulse minimum/).count()>=2);
+ await calculator.getByLabel("Calculator drop volume",{exact:true}).fill("47.5");
+ assert.equal(await calculator.getByTestId("dose-estimate-5").count(),0);
+ assert.equal(await calculator.getByRole("alert").filter({hasText:"whole-number drop volume from 1 to 1,000 µL"}).isVisible(),true);
+ await calculator.getByLabel("Calculator drop volume",{exact:true}).fill("");
+ assert.equal(await calculator.getByTestId("dose-estimate-5").count(),0);
+ await calculator.getByLabel("Calculator drop volume",{exact:true}).fill("50");
+ await calculator.getByLabel("Calculator tube inner diameter",{exact:true}).fill("2.5");
+ await calculator.getByLabel("Calculator tube length",{exact:true}).fill("5");
+ assert.match(await calculator.getByTestId("tube-estimate").innerText(),/0\.245437 mL.*295 ms/s);
+ await calculator.getByLabel("Calculator tube length",{exact:true}).fill("50");
+ assert.match(await calculator.getByTestId("tube-estimate").innerText(),/2,945 ms/);
+ await calculator.getByLabel("Calculator tube inner diameter",{exact:true}).fill("3");
+ await calculator.getByLabel("Calculator tube length",{exact:true}).fill("1000");
+ assert.match(await calculator.getByTestId("tube-estimate").innerText(),/84,823 ms/);
+ assert.equal(await calculator.getByTestId("prime-limit-exceeded").isVisible(),true);
+ for(const invalid of ["0","-1","2.5005","1e100"]){
+  await calculator.getByLabel("Calculator tube inner diameter",{exact:true}).fill(invalid);
+  assert.equal(await calculator.getByTestId("tube-estimate").count(),0);
+  assert.ok(await calculator.getByRole("alert").count()>0);
+ }
+ await calculator.getByLabel("Calculator tube inner diameter",{exact:true}).fill("0.001");
+ await calculator.getByLabel("Calculator tube length",{exact:true}).fill("0.1");
+ await calculator.getByLabel("Calculator priming flow",{exact:true}).fill("10000");
+ assert.match(await calculator.getByTestId("tube-estimate").innerText(),/≈ 0 ms/);
+ assert.equal(await calculator.getByText(/Timing is below 1 ms resolution/).isVisible(),true);
+ await calculator.getByLabel("Calculator tube inner diameter",{exact:true}).fill("3");
+ await calculator.getByLabel("Calculator tube length",{exact:true}).fill("100");
+ await calculator.getByLabel("Calculator priming flow",{exact:true}).fill("50");
+ assert.match(await calculator.getByTestId("tube-estimate").innerText(),/8,482 ms/);
+ assert.equal(calls.length,0,"calculator must not dispatch any hardware command");
+ for(const kind of ["assayProfile","cleanProfile"]){
+  for(const input of await panel.locator('input[aria-label^="'+kind+' "]').all())assert.equal(await input.inputValue(),"","calculator must not populate measured profile fields");
+ }
+ await mkdir("tests/browser/artifacts",{recursive:true});
+ await calculator.screenshot({path:"tests/browser/artifacts/water-bench-pump-calculator.png"});
  await panel.getByLabel("assayProfile channel",{exact:true}).selectOption("2");
  for(const key of ["sourceMs","sampleMs","reagent1Ul","reagent2Ul","reagent3Ul","drainMs","totalDrainMs"])assert.equal(await panel.getByLabel("assayProfile "+key,{exact:true}).inputValue(),"");
  await button("Load assay profile").click();

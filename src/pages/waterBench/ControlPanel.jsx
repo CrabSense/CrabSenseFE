@@ -4,6 +4,7 @@ import waterBench from "../../services/waterBenchService";
 import {analytes} from "./operationModel";
 import {actionIssue,controlIssue,controlScope,controlRequest,profileFields,profileValues} from "./controlModel";
 import LiveCapturePreview from "./LiveCapturePreview";
+import PumpTimingCalculator from "./PumpTimingCalculator";
 
 const field="w-full rounded-lg border border-[#c9dfd9] bg-white px-3 py-2 text-sm";
 const button="rounded-lg border border-[#c9dfd9] px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40";
@@ -130,6 +131,7 @@ export default function ControlPanel({areaId,station,language,onBatchChange}){
    <div className="space-y-3 rounded-lg border border-[#dcebe8] p-3"><h4 className="font-semibold">{t("Bắt đầu đo","Start an assay")}</h4>{selectChannels(mask,setMask,"Assay")}<div className="flex flex-wrap gap-2">{actionButton({action:"manual",mask},primary)}{actionButton({action:"manual",mask:7},button,t("Chạy đủ 3 chất thủ công","Start all 3 manually"))}</div>{issueFor({action:"manual",mask})&&<p className="text-xs text-[#526f79]">{explain(issueFor({action:"manual",mask}))}</p>}</div>
    {slot&&<div className="space-y-2 rounded-lg border border-[#dcebe8] p-3"><h4 className="font-semibold">{t("Lượt theo lịch","Scheduled slot")}</h4><p className="text-sm">{time(slot.dueUtc,en)}–{time(slot.expiresUtc,en)} · {slot.state}</p>{slot.reason&&<p className="text-xs">{slot.reason}</p>}{slot.state==="due"&&actionButton({action:"scheduleApprove",slotId:slot.id},primary)}</div>}
    <details className="space-y-3"><summary className="cursor-pointer font-medium">{t("Rửa lọ, thông số và bảo trì","Cleaning, profiles and maintenance")}</summary>
+    <PumpTimingCalculator language={language}/>
     <p className="text-sm text-[#526f79]">{t("Nhập thông số đã đo hiệu chuẩn tại trạm. Thông số nằm trong RAM: nạp lại thông số đo sau khi kết thúc giữ phiên, thông số rửa sau khi đặt lại phiên rửa và mọi thông số cần dùng sau khi khởi động lại.","Enter the values calibrated at this station. Profiles are stored in RAM: reload the assay profile after releasing a batch, the cleaning profile after resetting cleaning, and all required profiles after a restart.")}</p>
     <ProfileEditor kind="assayProfile" language={language} disabled={normalBusy||!!issueFor({action:"assayProfile"})} onChoose={choose}/><ProfileEditor kind="cleanProfile" language={language} disabled={normalBusy||!!issueFor({action:"cleanProfile"})} onChoose={choose}/>
     <div className="space-y-2">{selectChannels(cleanMask,setCleanMask,"Clean")}{actionButton({action:"cleanStart",mask:cleanMask})}</div>

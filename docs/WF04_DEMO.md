@@ -38,6 +38,12 @@ Trong **Kiểm tra và khôi phục**, người vận hành kiểm tra trạng t
 
 Mở phần **Rửa lọ, thông số và bảo trì**. Nạp profile của các kênh định đo bằng số đã đo/hiệu chuẩn. Form để trống, không dùng số ví dụ làm cấu hình vận hành.
 
+Bộ tính thời gian bơm nằm cạnh các form này. Với dosing danh nghĩa 50 mL/phút và **giả định chưa đo 50 µL/giọt**, bộ tính hiện 5 giọt tương đương 250 µL/300 ms, 7 giọt tương đương 350 µL/420 ms. Mẫu 5 mL tại 1,5–2 L/phút tương ứng 150–200 ms theo mô hình lưu lượng không đổi. Có thể đổi đầu vào theo số đo thực tế; các kết quả vẫn không tự chứng nhận hiệu chuẩn dosing.
+
+Phần mồi ống yêu cầu đường kính **trong** (mm) và chiều dài (cm); hai ô để trống ban đầu vì kích thước 2,5–3 mm/8 mm chưa được xác nhận là đường kính trong và chưa có chiều dài. Lượng thuốc để lấp đầy ống được tính riêng, không cộng vào mỗi liều sau khi ống đầy. Mồi ra cốc hứng riêng, kiểm tra thuốc tới đầu ra rồi đo lượng thực tế của liều ngắn. Bộ tính không phát lệnh điều khiển, không điền profile và không thay các điều kiện sẵn sàng của trạm. Bơm nguồn có thời gian riêng tùy đường cấp; không tự áp dụng thời gian lấy 5 mL cho bơm nguồn.
+
+Firmware tương ứng có lệnh UART `estimate`, `estimate dose FLOW_ML_MIN DROP_UL DROPS` và `estimate prime INNER_DIAMETER_UM LENGTH_MM` chỉ để tính khi idle. Bộ tính trên Web hoạt động tại trình duyệt; không cần mở thêm API hay quyền điều khiển. Xem [quy trình tính và hiệu chuẩn](https://github.com/CrabSense/hardware-water-quality-analysis/blob/codex/wf04-pump-timing-20261207/docs/pump-timing-estimates.md).
+
 | Profile | Thứ tự trường |
 | --- | --- |
 | NO2, NH3 | Bơm nguồn (ms), bơm mẫu (ms), thuốc thử 1 (µL), thuốc thử 2 (µL), xả lọ (ms), xả tổng (ms) |
