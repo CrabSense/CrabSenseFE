@@ -86,6 +86,8 @@ Chọn ảnh đối chứng độc lập đã lưu hoặc tải ảnh mới tron
 
 Hồ sơ được công bố trong phạm vi WaterBench đã đối chứng. Giá trị đối chứng độc lập và ước tính AI được trình bày theo vai trò riêng của từng dữ liệu; luồng này không phát lệnh điều chỉnh môi trường từ kết quả AI.
 
+Nếu dùng **Thẻ NH4 từ ảnh đã cung cấp**, reference mới có các mức 0; 0,5; 1; 3; 5 mg/L. Ô NH4=3 và pH=8,5 có chữ in mâu thuẫn nên trả trạng thái chưa có kết quả, không tự thay số. Đây là lựa chọn tham chiếu riêng, không tự chạy sau mỗi ảnh. Triển khai AI hỗ trợ `owner-nh4-photo-20261207-v2` trước Backend mới; các tham chiếu đã lưu giữ nguyên revision và nội dung lịch sử. Hướng dẫn trên hộp do chủ dự án cung cấp xác nhận NH3/NH4 chờ khoảng 10 phút, NO3 có bước bột và chờ 2 phút, Sera NO2 chờ 5 phút.
+
 ### 7. Kết thúc và chuẩn bị mẻ sau
 
 Khi mẻ kết thúc, reset mẻ để giải phóng phiên đang giữ, nạp profile rửa nếu cần rồi chạy vệ sinh các lọ đã dùng. Xác nhận định tuyến nước rửa và kiểm tra lọ theo thông báo trên Web. Sau vệ sinh, reset bộ rửa về idle khi cần, rồi nạp lại profile đo cho mẻ tiếp theo.
