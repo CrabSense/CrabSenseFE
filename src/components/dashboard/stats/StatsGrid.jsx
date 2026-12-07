@@ -118,7 +118,7 @@ function StatsGrid({ overview }) {
 
       {/* 2. TOTAL CRABS */}
       <StatCard
-        label="Total Crabs"
+        label={t("dashboard.totalCrabs")}
         value={numberDisplay(overview.totalCrabs)}
         numericValue={
           validNumber(overview.totalCrabs)
@@ -126,7 +126,7 @@ function StatsGrid({ overview }) {
             : null
         }
         formatValue={numberDisplay}
-        description="Total crabs in the selected scope"
+        description={t("dashboard.totalCrabsDescription")}
         icon={Activity}
         tone="bio"
         index={1}

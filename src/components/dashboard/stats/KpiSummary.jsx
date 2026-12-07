@@ -40,12 +40,6 @@ import {
       icon: Activity,
     },
     {
-      key: "moltingAmongHarvestedRate",
-      labelKey: "dashboard.moltingAmongHarvestedRate",
-      unit: "%",
-      icon: Waves,
-    },
-    {
       key: "totalHarvestWeightKg",
       labelKey: "dashboard.totalHarvestWeightKg",
       unit: " kg",
@@ -232,4 +226,3 @@ KpiSummary.propTypes = {
 };
 
 export default KpiSummary;
-  
