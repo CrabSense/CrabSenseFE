@@ -65,8 +65,13 @@ const systemAdminService = {
   issueKioskCode(id) { return sensorRequest("/kiosks/"+encodeURIComponent(id)+"/provisioning-codes",{method:"POST"}); },
   revokeKiosk(id) { return sensorRequest("/kiosks/"+encodeURIComponent(id)+"/revoke",{method:"POST"}); },
   deleteKiosk(id) { return sensorRequest("/kiosks/"+encodeURIComponent(id),{method:"DELETE"}); },
+  renameKiosk(id, name) { return sensorRequest("/kiosks/"+encodeURIComponent(id)+"/name",{method:"PUT",body:{name}}); },
+  reactivateKiosk(id) { return sensorRequest("/kiosks/"+encodeURIComponent(id)+"/reactivate",{method:"POST"}); },
   approveEdgeController(id) { return sensorRequest("/controllers/"+encodeURIComponent(id)+"/approve",{method:"POST"}); },
   rejectEdgeController(id) { return sensorRequest("/controllers/"+encodeURIComponent(id)+"/reject",{method:"POST"}); },
+  changeControllerKiosk(id, kioskId, expectedKioskId) {
+    return sensorRequest("/controllers/"+encodeURIComponent(id)+"/kiosk",{method:"PUT",body:{kioskId,expectedKioskId}});
+  },
   getSensorRasLocations(signal) { return sensorList("/sensors/ras-locations",{signal}); },
   cancelSensorTest(id,testId) { return sensorRequest(sensorPath(id,"tests/"+encodeURIComponent(testId)+"/cancel"),{method:"POST"}); },
   resetSensorConfiguration(id,expectedVersion) { return sensorRequest(sensorPath(id,"configuration/reset"),{method:"POST",params:{expectedVersion}}); },

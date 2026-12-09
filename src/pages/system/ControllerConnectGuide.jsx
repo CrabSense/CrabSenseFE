@@ -14,7 +14,7 @@ import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import { Copy } from "lucide-react";
 import { Panel } from "../../components/system/SystemChrome";
-import { CONTROLLER_KINDS, DEFAULT_KIOSK_DIR, FIRMWARE, checkScript, openPortScript, firmwareScript, guideSteps, isBackendUrl, isControllerOfKind, isIpv4, isWifiName, isWifiPassword, liveCode, setupScript } from "./controllerGuide";
+import { CONTROLLER_KINDS, DEFAULT_KIOSK_DIR, FIRMWARE, checkScript, openPortScript, firmwareScript, guideSteps, isBackendUrl, isControllerOfKind, isDeviceCode, isIpv4, isWifiName, isWifiPassword, liveCode, selectGuideKiosk, setupScript } from "./controllerGuide";
 
 // 2026-12-02 22:15 (+07): nhớ đường dẫn Kiosk và địa chỉ máy chủ trên trình duyệt này.
 const remembered = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
@@ -23,37 +23,41 @@ const apiOrigin = () => String(import.meta.env.VITE_API_BASE_URL || "").replace(
 
 const field = "rounded-lg border border-[#c9dfd9] bg-white px-3 py-1.5 text-sm";
 
-export default function ControllerConnectGuide({ kiosks = [], controllers = [] }) {
+export default function ControllerConnectGuide({ kiosks = [], controllers = [], initialKioskId = "" }) {
   const [kind, setKind] = useState("rail");
   const kindInfo = CONTROLLER_KINDS.find(item => item.key === kind) || CONTROLLER_KINDS[0];
-  const steps = useMemo(() => guideSteps(kiosks, controllers, kind), [kiosks, controllers, kind]);
   const [backend, setBackend] = useState(() => remembered("crabsense.kiosk.backend", apiOrigin()));
   const [dir, setDir] = useState(() => remembered("crabsense.kiosk.dir", DEFAULT_KIOSK_DIR));
   const [fwDir, setFwDir] = useState(() => remembered("crabsense.firmware.dir", ""));
-  const [kioskId, setKioskId] = useState("");
+  const [kioskId, setKioskId] = useState(initialKioskId);
+  const [deviceCode, setDeviceCode] = useState("");
   // Tên và mật khẩu Wi-Fi chỉ giữ trong trang này, không lưu vào trình duyệt.
   const [wifi, setWifi] = useState({ name: "", password: "" });
   const wifiGiven = wifi.name !== "" || wifi.password !== "";
   const wifiOk = !wifiGiven || (isWifiName(wifi.name) && isWifiPassword(wifi.password));
   const needsWifi = kind === "device" || kind === "sensor";
   const [copied, setCopied] = useState("");
-  // 2026-12-03 14:45 (+07): lệnh kiểm tra lấy mã và IP của controller đang xem từ bảng; người dùng có thể sửa IP.
-  const target = (controllers || []).find(item => isControllerOfKind(kind, item.deviceCode));
+  const choices = controllers.filter(item => isControllerOfKind(kind, item.deviceCode));
+  const expectedCode = deviceCode.trim();
+  const codeOk = !expectedCode || (isDeviceCode(expectedCode) && isControllerOfKind(kind, expectedCode));
+  const target = expectedCode && choices.find(item => item.deviceCode.toLowerCase() === expectedCode.toLowerCase());
   const [boardIpInput, setBoardIpInput] = useState("");
   const boardIp = (boardIpInput || target?.ipAddress || "").trim();
   const boardIpOk = boardIp === "" || isIpv4(boardIp);
-  const checkText = useMemo(() => checkScript({ kind, deviceCode: target?.deviceCode, boardIp }), [kind, target?.deviceCode, boardIp]);
-  const live = (kiosks || []).filter(kiosk => kiosk.status !== "Revoked");
-  const chosen = live.find(kiosk => kiosk.id === kioskId) || live[0];
+  const live = kiosks.filter(kiosk => kiosk.status !== "Revoked");
+  const chosen = selectGuideKiosk(kiosks, kioskId);
+  const ownerMismatch = Boolean(chosen && target?.kioskId && target.kioskId !== chosen.id);
+  const steps = guideSteps(kiosks, controllers, kind, { kioskId: chosen?.id, deviceCode: expectedCode });
   const code = liveCode(chosen);
   const backendOk = isBackendUrl(backend);
-  const kioskReady = backendOk && live.length > 0;
-  const controllerReady = kindInfo.auto && backendOk && wifiOk && (!needsWifi || wifiGiven);
-  const options = { backendUrl: backend, kioskDir: dir, code, wifiName: wifi.name, wifiPassword: wifi.password, kind };
+  const kioskReady = backendOk && Boolean(chosen);
+  const controllerReady = kindInfo.auto && kioskReady && codeOk && !ownerMismatch && wifiOk && (!needsWifi || wifiGiven);
+  const checkText = checkScript({ kind, deviceCode: expectedCode, boardIp, kioskId: chosen?.id, kioskCode: chosen?.code });
+  const options = { backendUrl: backend, kioskDir: dir, code, kioskId: chosen?.id, kioskCode: chosen?.code, deviceCode: expectedCode, wifiName: wifi.name, wifiPassword: wifi.password, kind };
   const firmware = FIRMWARE[kind];
   const firmwareText = useMemo(() => firmwareScript({ kind, firmwareDir: fwDir }), [kind, fwDir]);
-  const scripts = useMemo(() => ({ firmware: firmwareText, kiosk: setupScript({ ...options, part: "kiosk" }), controller: setupScript({ ...options, part: "controller" }) }), [backend, dir, code, wifi, kind, firmwareText]);
-  const previews = useMemo(() => ({ kiosk: setupScript({ ...options, part: "kiosk", masked: true }), controller: setupScript({ ...options, part: "controller", masked: true }) }), [backend, dir, code, wifi, kind]);
+  const scripts = { firmware: firmwareText, kiosk: setupScript({ ...options, part: "kiosk" }), controller: setupScript({ ...options, part: "controller" }) };
+  const previews = { kiosk: setupScript({ ...options, part: "kiosk", masked: true }), controller: setupScript({ ...options, part: "controller", masked: true }) };
   const openPortText = useMemo(() => openPortScript(), []);
   async function copyOpenPort() {
     try {
@@ -87,7 +91,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
   }
   const titles = {
     kiosk: "Tạo Kiosk",
-    run: "Kiosk đã đăng ký",
+    run: "Kiosk đang trực tuyến",
     serial: "Controller đã hiện trong danh sách",
     approve: "Controller đã duyệt",
     link: "Controller đang gửi tín hiệu (Trực tuyến)",
@@ -98,20 +102,31 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
       <p className="text-sm text-[#526f79]">Làm lần lượt trên máy chạy Kiosk (máy tính của bạn, không phải máy chủ VPS). Bước 1 tải code, đăng ký và chạy Kiosk. Bước 2 mở cổng tường lửa để mạch gửi dữ liệu vào được Kiosk. Bước 3 nối controller vào Kiosk đang chạy (với khung ray thì cắm cáp USB vào mạch). Bước 4 chỉ cần khi controller chưa Trực tuyến.</p>
       <div className="mt-3 grid gap-3 md:grid-cols-3">
         <label className="text-sm">Loại controller
-          <select className={field + " mt-1 w-full"} value={kind} onChange={event => setKind(event.target.value)}>
+          <select className={field + " mt-1 w-full"} value={kind} onChange={event => { setKind(event.target.value); setDeviceCode(""); setBoardIpInput(""); }}>
             {CONTROLLER_KINDS.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
           </select>
         </label>
         <label className="text-sm">Kiosk sẽ đăng ký
           <select className={field + " mt-1 w-full"} value={chosen?.id || ""} onChange={event => setKioskId(event.target.value)} disabled={!live.length}>
-            {live.length === 0 && <option value="">Chưa có Kiosk</option>}
+            <option value="">{live.length ? "Chọn Kiosk" : "Chưa có Kiosk"}</option>
             {live.map(kiosk => <option key={kiosk.id} value={kiosk.id}>{kiosk.code}{kiosk.name ? " · " + kiosk.name : ""}</option>)}
           </select>
         </label>
+        <label className="text-sm">Mã controller
+          <input className={field + " mt-1 w-full"} value={deviceCode} maxLength={100} autoComplete="off"
+            list="crabsense-controller-codes" placeholder={kind === "rail" ? "Ví dụ RailCam-8546" : "Nhập mã trên mạch"}
+            onChange={event => { setDeviceCode(event.target.value); setBoardIpInput(""); }} />
+          <datalist id="crabsense-controller-codes">
+            {choices.map(item => <option key={item.id} value={item.deviceCode} label={item.kioskCode} />)}
+          </datalist>
+        </label>
       </div>
+      {!codeOk && <p role="alert" className="mt-2 text-xs text-red-700">Mã không hợp lệ hoặc không khớp loại controller đã chọn.</p>}
+      {ownerMismatch && <p role="alert" className="mt-2 text-xs text-red-700">{target.deviceCode} vẫn thuộc {target.kioskCode || "Kiosk khác"}. Cần chuyển liên kết trước khi nối vào {chosen.code}.</p>}
+      {!expectedCode && kind === "rail" && <p className="mt-2 text-xs text-[#526f79]">Nếu cắm nhiều RailCam, nhập mã mạch cần nối. Nếu chỉ cắm một mạch, lệnh có thể tự nhận diện.</p>}
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         <label className="text-sm">Địa chỉ máy chủ (API)
-          <input className={field + " mt-1 w-full"} value={backend} onChange={event => setBackend(event.target.value)} placeholder="https://api.example.com hoặc http://103.69.96.143:5080" />
+          <input className={field + " mt-1 w-full"} value={backend} onChange={event => setBackend(event.target.value)} placeholder="https://api.example.com" />
         </label>
         <label className="text-sm">Thư mục CrabSenseKiosk trên máy này (không bắt buộc)
           <input className={field + " mt-1 w-full"} value={dir} placeholder="Ví dụ E:\CrabSense\CrabSenseKiosk. Để trống: tự tìm hoặc tải về" onChange={event => setDir(event.target.value)} />
@@ -137,8 +152,10 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
         ) : <p className="mt-2 text-xs text-[#8a5a00]">Mạch phân tích nước có hai bo và phải ngắt tải trước khi nạp, nên chưa có lệnh tự động. Nạp thủ công theo README của kho hardware-water-quality-analysis (pio run -e eitek-master, pio run -e esp32-slave).</p>}
       </details>
       <h3 className="mt-4 text-sm font-semibold text-[#1f3a44]">Bước 1. Cài đặt và chạy Kiosk</h3>
+      <p className="mt-1 text-xs text-[#526f79]">Nếu Kiosk đang chạy, PowerShell sẽ hỏi dùng tiếp hay thiết lập lại.</p>
       {!backendOk && <p role="alert" className="mt-2 text-xs text-red-700">Địa chỉ máy chủ phải bắt đầu bằng http:// hoặc https://.</p>}
-      {live.length > 0 && !code && <p role="status" className="mt-2 text-xs text-[#8a5a00]">Kiosk này chưa có mã đăng ký còn hạn. Nếu Kiosk đã đăng ký rồi thì không cần; chưa đăng ký thì bấm Cấp mã mới ở bảng trên rồi sao chép lại.</p>}
+      {live.length > 0 && !chosen && <p role="status" className="mt-2 text-xs text-[#8a5a00]">Chọn Kiosk để tạo lệnh cài đặt.</p>}
+      {chosen && !code && <p role="status" className="mt-2 text-xs text-[#8a5a00]">Kiosk đã đăng ký có thể dùng thông tin hiện tại. Với Kiosk chưa đăng ký, bấm Cấp mã mới ở bảng trên rồi sao chép lại lệnh.</p>}
       {live.length === 0 && <p role="status" className="mt-2 text-xs text-[#8a5a00]">Chưa có Kiosk: tạo Kiosk ở thẻ phía trên trước.</p>}
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <button type="button" className="system-primary-button" disabled={!kioskReady} onClick={() => copyScript("kiosk")}><Copy size={14} aria-hidden="true" /> {copied === "kiosk" ? "Đã sao chép" : "Sao chép lệnh Kiosk"}</button>
@@ -190,7 +207,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
       </div>
       {!boardIpOk && <p role="alert" className="mt-2 text-xs text-red-700">IP mạch phải có dạng 192.168.10.10.</p>}
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <button type="button" className="system-primary-button" disabled={!boardIpOk || !kindInfo.auto} onClick={copyCheck}><Copy size={14} aria-hidden="true" /> {copied === "check" ? "Đã sao chép" : "Sao chép lệnh kiểm tra"}</button>
+        <button type="button" className="system-primary-button" disabled={!chosen || !expectedCode || !codeOk || !boardIpOk || !kindInfo.auto} onClick={copyCheck}><Copy size={14} aria-hidden="true" /> {copied === "check" ? "Đã sao chép" : "Sao chép lệnh kiểm tra"}</button>
         <span className="text-xs text-[#526f79]">Chạy trên máy đang chạy Kiosk. Dán kết quả cho người hỗ trợ nếu còn lỗi.</span>
       </div>
       <details className="mt-2">
@@ -212,4 +229,5 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [] }
 ControllerConnectGuide.propTypes = {
   kiosks: PropTypes.array,
   controllers: PropTypes.array,
+  initialKioskId: PropTypes.string,
 };

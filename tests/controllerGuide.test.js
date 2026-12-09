@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CONTROLLER_KINDS, checkScript, openPortScript, guideSteps, isIpv4, isBackendUrl, isProvisionCode, isRailController, isWifiName, isWifiPassword, kioskCommand, liveCode, MASK, psQuote, setupScript } from "../src/pages/system/controllerGuide.js";
+import { selectGuideKiosk } from "../src/pages/system/controllerGuide.js";
 
 const done = steps => Object.fromEntries(steps.map(step => [step.key, step.done]));
 
@@ -71,6 +72,20 @@ test("setupScript embeds the values and skips a bad code", () => {
   assert.match(setupScript({ backendUrl: "http://x", code: "bad code'" }), /\$code = ''/);
 });
 
+test("Kiosk setup reports skipped updates and existing processes without overwriting local work", () => {
+  const script = setupScript({ backendUrl: "http://x", part: "kiosk" });
+  assert.match(script, /git update-index --refresh/);
+  assert.match(script, /\$dirty = @\(git status --porcelain --untracked-files=no\)/);
+  assert.match(script, /\$dirty \| ForEach-Object/);
+  assert.match(script, /git pull --ff-only/);
+  assert.match(script, /if \(\$LASTEXITCODE -ne 0\)/);
+  assert.match(script, /dùng Kiosk đang chạy, 2: thiết lập lại, 0: hủy/);
+  assert.match(script, /while \(Get-NetTCPConnection -LocalPort 8090/);
+  assert.match(script, /dùng khóa Kiosk hiện tại, 2: đăng ký lại bằng mã mới/);
+  assert.ok(script.indexOf("dùng Kiosk đang chạy") < script.indexOf("git fetch origin"));
+  assert.ok(script.indexOf("$shouldReplaceKey -and (Read-Host") < script.indexOf("-ExpectedKioskId $expectedKioskId"));
+});
+
 test("Wi-Fi fields are validated and only enter the script when valid", () => {
   assert.equal(isWifiName("Nha Cua"), true);
   assert.equal(isWifiName("a|b"), false);
@@ -87,10 +102,42 @@ test("Wi-Fi fields are validated and only enter the script when valid", () => {
   assert.match(setupScript({ backendUrl: "http://x", wifiName: "it's", wifiPassword: "pa'ss word" }), /\$ssid = 'it''s'/);
 });
 
-test("the script never reads $Matches after a second -match", () => {
+test("RailCam discovery snapshots status and refuses ambiguous matches before writing", () => {
   const script = setupScript({ backendUrl: "http://x", wifiName: "Nha Cua", wifiPassword: "12345678" });
   assert.doesNotMatch(script, /\$Matches\[2\] -match/);
-  assert.match(script, /\$nowIp = \$Matches\[2\]/);
+  assert.match(script, /Code = \$Matches\[1\]; Ip = \$Matches\[2\]; Kiosk = \$Matches\[3\]/);
+  assert.match(script, /\$_\.Code -eq \$expectedDevice/);
+  assert.ok(script.indexOf("if ($matching.Count -ne 1)") < script.indexOf("$port.WriteLine('wifi "));
+  assert.match(script, /if \(-not \$status -or \$status\.Code -ne \$selected\.Code\)/);
+  assert.ok(script.indexOf("2: thiết lập lại Wi-Fi") < script.indexOf("$port.WriteLine('wifi "));
+  assert.match(script, /\$writeWifi = \$railChoice -eq '2'/);
+  assert.ok(script.indexOf("Bấm Reset trên RailCam") < script.indexOf("$port.WriteLine('kiosk "));
+  assert.match(script, /\$status\.SsidHex -eq \$expectedSsid/);
+});
+
+test("Kiosk selection never falls back to another Kiosk and progress only counts the selected controller", () => {
+  const kiosks = [{ id: "7", status: "Revoked" }, { id: "8", status: "Online" }, { id: "9", status: "Offline", lanIp: "192.168.1.9" }];
+  const controllers = [
+    { kioskId: "8", deviceCode: "RailCam-1111", edgeState: "Approved", linkStatus: "Online" },
+    { kioskId: "9", deviceCode: "RailCam-2222", edgeState: "Approved", linkStatus: "Online" },
+    { kioskId: "9", deviceCode: "RailCam-8546", edgeState: "Pending" },
+  ];
+  assert.equal(selectGuideKiosk(kiosks, "9").id, "9");
+  assert.equal(selectGuideKiosk(kiosks, "7"), undefined);
+  assert.equal(selectGuideKiosk(kiosks, ""), undefined);
+  assert.deepEqual(done(guideSteps(kiosks, controllers, "rail", { kioskId: "9", deviceCode: "railcam-8546" })), {
+    kiosk: true, run: false, serial: true, approve: false, link: false, register: false,
+  });
+});
+
+test("generated setup and diagnostics verify the running Kiosk before touching a controller", () => {
+  const args = { backendUrl: "https://api.example.com", kioskId: "kiosk-id", kioskCode: "KIOSK-009", deviceCode: "RailCam-8546" };
+  const controller = setupScript({ ...args, part: "controller" });
+  assert.match(controller, /\$expectedKioskId = 'kiosk-id'/);
+  assert.match(controller, /\$expectedDevice = 'RailCam-8546'/);
+  assert.ok(controller.indexOf("if (-not (Confirm-RunningKiosk 8090)) { return }") < controller.indexOf("GetPortNames"));
+  assert.match(setupScript({ ...args, part: "kiosk" }), /-ExpectedKioskId \$expectedKioskId/);
+  assert.match(checkScript(args), /\$info\.deviceCode -ne \$code/);
 });
 
 test("the preview masks the code and the Wi-Fi password but the real script keeps them", () => {
