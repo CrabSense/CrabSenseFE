@@ -7,6 +7,7 @@
 // 2026-12-02 23:35 (+07): thêm lại ô chọn Kiosk: quản trị hệ thống ghép khung với Kiosk của khu (khu có đúng một Kiosk thì tự chọn khi đăng ký).
 import { useCallback, useState } from "react";
 import PropTypes from "prop-types";
+import { Link } from "react-router-dom";
 import railService from "../../../services/railService";
 import systemAdminService from "../../../services/systemAdminService";
 import useRailData, { useRailAction } from "../../../components/rails/useRailData";
@@ -26,7 +27,14 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
     maxZ: rail?.maxZ > 0 ? String(rail.maxZ) : "",
   });
   const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
-  const changeArea = areaId => setForm(current => ({ ...current, areaId, controllerCode: "", kioskId: undefined }));
+  const areaChanged = Boolean(rail && form.areaId !== rail.farmingAreaId);
+  const areaMoveBlocked = areaChanged && rail.enabled;
+  const changeArea = areaId => {
+    setManual(false);
+    const originalArea = areaId === rail?.farmingAreaId;
+    setForm(current => ({ ...current, areaId, controllerCode: originalArea ? rail.controllerCode || "" : "",
+      kioskId: originalArea ? rail.kioskId ?? undefined : undefined }));
+  };
 
   // Kiosk của khu đang chọn; đọc không được thì vẫn lưu khung, chỉ chưa ghép Kiosk.
   const loadKiosks = useCallback(async signal => (form.areaId ? railService.kiosks(form.areaId, signal) : []), [form.areaId]);
@@ -46,33 +54,45 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
   const ai = useRailData(loadServices);
   const services = ai.data || [];
   const aiServiceId = form.aiServiceId ?? (services.length === 1 ? services[0].id : "");
-  const kioskId = pickedKiosk(kioskData.data, form.kioskId, !rail);
+  const kioskId = pickedKiosk(kioskData.data, form.kioskId, !rail || areaChanged);
   const { busy, run, error } = useRailAction();
 
   // Mạch đã gắn khung khác thì không gợi ý.
   const others = rails.filter(item => item.id !== rail?.id);
   const usedDevices = new Set(others.map(item => item.controllerDeviceId));
-  const choices = boardChoices(boardData.data, usedDevices, rail?.controllerCode);
+  const boards = boardData.data || [];
+  const eligibleBoards = areaChanged ? boards.filter(board => board.kioskId === kioskId && kioskId) : boards;
+  const choices = boardChoices(eligibleBoards, usedDevices, areaChanged ? "" : rail?.controllerCode);
   const boardCode = form.controllerCode.trim();
-  const ready = form.areaId && boardCode && form.code.trim();
+  const areaBindingReady = !areaChanged || Boolean(kioskId && choices.some(item => item.code.toLowerCase() === boardCode.toLowerCase()));
+  const ready = form.areaId && boardCode && form.code.trim() && areaBindingReady;
+  const controllerSetupUrl = "/system/devices/controllers?tab=provisioning&areaId=" + encodeURIComponent(form.areaId)
+    + (kioskId ? "&kioskId=" + encodeURIComponent(kioskId) : "");
   const travel = travelBody(form.maxX, form.maxZ);
   const boardChanged = rail && boardCode.toLowerCase() !== String(rail.controllerCode || "").toLowerCase();
 
   const submit = event => {
     event.preventDefault();
-    if (!ready || travel.error) return;
+    if (!ready || travel.error || areaMoveBlocked) return;
     const links = {
       controllerCode: boardCode,
       code: form.code.trim(),
       // Danh sách Kiosk chưa đọc được thì giữ Kiosk đã ghép, không để lưu sớm làm mất liên kết.
-      kioskId: (kioskData.loading || kioskData.error ? rail?.kioskId : kioskId) || null,
-      cameraDeviceId: rail?.cameraDeviceId || null,
+      kioskId: (kioskData.loading || kioskData.error ? (areaChanged ? null : rail?.kioskId) : kioskId) || null,
+      cameraDeviceId: areaChanged ? null : rail?.cameraDeviceId || null,
       ...travel.body,
     };
     run(async () => {
       if (rail) {
-        await railService.update(rail.id, links);
-        onSaved("");
+        if (areaChanged) {
+          const movedId = await railService.movePlatformArea(rail.id, { ...links, farmingAreaId: form.areaId });
+          const targetName = areas.find(area => area.farmingAreaId === form.areaId)?.areaName || "khu đã chọn";
+          const historyNotice = movedId === rail.id ? "" : " Lịch sử chụp vẫn ở khu cũ.";
+          onSaved("", "Đã chuyển khung " + links.code + " sang " + targetName + "." + historyNotice + " Chọn Đang khóa để xem khung ở khu mới.");
+        } else {
+          await railService.update(rail.id, links);
+          onSaved("", "Đã lưu khung " + links.code + ".");
+        }
         return;
       }
       const railId = await railService.register({ farmingAreaId: form.areaId, ...links });
@@ -88,7 +108,16 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
             " Nối lại ở Quản lý dịch vụ AI, thẻ Phân bổ camera.";
         }
       }
-      onSaved(warning);
+      onSaved(warning, warning ? "" : "Đã đăng ký khung " + links.code + ".");
+    });
+  };
+
+  const detach = () => {
+    if (!rail?.controllerDeviceId || rail.enabled) return;
+    if (!window.confirm("Gỡ " + rail.controllerCode + " khỏi khung " + rail.code + "? Lịch sử chụp vẫn được giữ ở khung cũ.")) return;
+    run(async () => {
+      await railService.detachController(rail.id, rail.controllerDeviceId);
+      onSaved("", "Đã gỡ " + rail.controllerCode + " khỏi " + rail.code + ". Bạn có thể gắn mạch này sang khung khác trong cùng khu.");
     });
   };
 
@@ -96,8 +125,8 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
     <RailModal title={rail ? "Sửa khung ray " + rail.code : "Đăng ký khung ray"} busy={busy} onClose={onClose}>
       <form onSubmit={submit} className="rail-stack">
         <div className="rail-form rail-form-start">
-          <Field label="Khu nuôi" hint={rail ? "Không đổi được khu của khung đã đăng ký." : null}>
-            <select value={form.areaId} onChange={e => changeArea(e.target.value)} disabled={Boolean(rail)} required>
+          <Field label="Khu nuôi" hint={rail ? "Kiosk thuộc cố định một khu. Chuyển khung cần Kiosk của khu đích." : null}>
+            <select value={form.areaId} onChange={e => changeArea(e.target.value)} disabled={busy} required>
               <option value="">Chọn khu</option>
               {areas.map(area => <option key={area.farmingAreaId} value={area.farmingAreaId}>{area.areaName}</option>)}
             </select>
@@ -105,8 +134,8 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
           <Field label="Mã khung ray" hint="Tối đa 40 ký tự.">
             <input value={form.code} maxLength={40} onChange={e => set("code", e.target.value)} placeholder="Ví dụ RAY-A01" required />
           </Field>
-          <Field label="Mã bộ mạch (camera và động cơ)" hint={boardData.error ? "Chưa đọc được danh sách mạch, nhập mã tay." : form.areaId && !boardData.loading && !choices.length ? "Chưa thấy RailCam nào nối vào Kiosk của khu này. Chạy lệnh nối controller, hoặc nhập mã tay." : "Các RailCam đang nối vào Kiosk của khu, tự làm mới 10 giây. Mạch chưa có trong hệ thống thì được thêm khi lưu."}>
-            {manual || boardData.error || (form.areaId && !boardData.loading && !choices.length) ? (
+          <Field label="Mã bộ mạch (camera và động cơ)" hint={areaChanged ? "Chỉ chọn mạch đã gắn với Kiosk đích. Chọn Kiosk trước để hiện danh sách." : boardData.error ? "Chưa đọc được danh sách mạch, nhập mã tay." : form.areaId && !boardData.loading && !choices.length ? "Chưa thấy RailCam nào nối vào Kiosk của khu này. Chạy lệnh nối controller, hoặc nhập mã tay." : "Các RailCam đang nối vào Kiosk của khu, tự làm mới 10 giây. Mạch chưa có trong hệ thống thì được thêm khi lưu."}>
+            {!areaChanged && (manual || boardData.error || (form.areaId && !boardData.loading && !choices.length)) ? (
               <input value={form.controllerCode} maxLength={100} onChange={e => set("controllerCode", e.target.value)}
                 placeholder="Ví dụ RailCam-1A2B" disabled={!form.areaId} required autoComplete="off" />
             ) : (
@@ -114,12 +143,12 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
                 <option value="">Chọn mạch</option>
                 {choices.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
                 {form.controllerCode && !choices.some(item => item.code === form.controllerCode) && <option value={form.controllerCode}>{form.controllerCode}</option>}
-                <option value="__manual">Nhập mã khác...</option>
+                {!areaChanged && <option value="__manual">Nhập mã khác...</option>}
               </select>
             )}
           </Field>
           <Field label="Kiosk của khung" hint={kioskData.error ? "Chưa đọc được danh sách Kiosk, ghép sau bằng cách Sửa khung." : form.areaId && !kioskData.loading && !kiosks.length ? "Khu này chưa có Kiosk. Tạo Kiosk ở Quản lý Controller, rồi ghép lại." : "Kiosk điều phối khung này. Kiosk phải thuộc cùng khu."}>
-            <select value={kioskId} onChange={e => set("kioskId", e.target.value)} disabled={!form.areaId || !kiosks.length}>
+            <select value={kioskId} onChange={e => setForm(current => ({ ...current, kioskId: e.target.value, controllerCode: areaChanged ? "" : current.controllerCode }))} disabled={!form.areaId || !kiosks.length}>
               <option value="">Chưa ghép</option>
               {kiosks.map(kiosk => <option key={kiosk.id} value={kiosk.id}>{kioskLabel(kiosk)}</option>)}
             </select>
@@ -139,6 +168,18 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
             </Field>
           )}
         </div>
+        {areaChanged && (
+          <div className="rail-warning">
+            <strong>Chuẩn bị trước khi chuyển khu</strong>
+            <p>{areaMoveBlocked ? "Khóa khung ở danh sách trước khi chuyển khu. " : ""}Gỡ hết hộp khỏi khung. Lịch sử chụp vẫn ở khu cũ.</p>
+            <p>Chọn Kiosk của khu đích. Nếu mang theo mạch cũ, gỡ mạch khỏi khung, thu hồi và gỡ khỏi Kiosk cũ, rồi đổi khu của hồ sơ controller. Gắn mạch với Kiosk đích, chạy lệnh nối và duyệt lại.</p>
+            {!areaBindingReady && <p>{!kioskId ? "Chưa chọn Kiosk đích." : "Chưa chọn được bộ mạch đã gắn với Kiosk đích."}</p>}
+            <div className="rail-actions">
+              <Link className="rail-button" to={controllerSetupUrl} target="_blank" rel="noopener noreferrer">Mở hướng dẫn nối Controller</Link>
+              <button type="button" className="rail-button" onClick={boardData.reload} disabled={boardData.loading}>Làm mới bộ mạch</button>
+            </div>
+          </div>
+        )}
         {boardChanged && (
           <p className="rail-warning">Đổi bộ mạch thì trại phải đặt gốc lại, và mạch mới cần nối lại dịch vụ AI.</p>
         )}
@@ -146,10 +187,16 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
         {rail && travel.body.maxX && (Number(travel.body.maxX) !== Number(rail.maxX) || Number(travel.body.maxZ) !== Number(rail.maxZ)) && (
           <p className="rail-warning">Đổi kích thước thì trại nên kiểm tra lại bốn góc và các điểm dừng của hộp.</p>
         )}
+        {rail?.controllerDeviceId && (
+          <div className="rail-actions">
+            <button type="button" className="rail-button rail-button-danger" disabled={busy || rail.enabled} onClick={detach}>Gỡ bộ mạch</button>
+            {rail.enabled && <small>Khóa khung trước khi gỡ bộ mạch.</small>}
+          </div>
+        )}
         <ActionMessage error={error} />
         <div className="rail-actions rail-actions-end">
           <button type="button" className="rail-button" onClick={onClose} disabled={busy}>Đóng</button>
-          <button type="submit" className="rail-button rail-button-primary" disabled={busy || !ready || Boolean(travel.error)}>
+          <button type="submit" className="rail-button rail-button-primary" disabled={busy || !ready || areaMoveBlocked || Boolean(travel.error)}>
             {busy ? "Đang lưu..." : rail ? "Lưu thay đổi" : "Đăng ký"}
           </button>
         </div>

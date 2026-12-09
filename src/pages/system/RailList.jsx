@@ -25,9 +25,10 @@ export default function RailList() {
   const { data, loading, error, reload } = useRailData(load, 10000);
   const action = useRailAction(reload);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState("enabled");
   const [dialog, setDialog] = useState(null);
   const [warning, setWarning] = useState("");
+  const [formNotice, setFormNotice] = useState("");
 
   const rails = useMemo(() => data?.rails || [], [data]);
   const rows = useMemo(() => {
@@ -36,14 +37,14 @@ export default function RailList() {
     return rails.filter(rail => match(rail) &&
       (!text || (rail.code + " " + rail.farmingAreaName + " " + rail.controllerCode).toLocaleLowerCase("vi").includes(text)));
   }, [rails, search, filter]);
-  const open = (kind, rail) => { action.clear(); setWarning(""); setDialog({ kind, rail }); };
+  const open = (kind, rail) => { action.clear(); setWarning(""); setFormNotice(""); setDialog({ kind, rail }); };
   const close = () => setDialog(null);
   const confirm = async (task, notice) => { if (await action.run(task, notice)) close(); };
 
   const columns = [
     { key: "code", label: "Mã khung", render: rail => <strong>{rail.code}</strong> },
     { key: "area", label: "Khu", render: rail => rail.farmingAreaName || "—" },
-    { key: "device", label: "Bộ mạch", render: rail => rail.controllerCode || "—" },
+    { key: "device", label: "Bộ mạch", render: rail => rail.controllerCode || "Chưa gắn bộ mạch" },
     { key: "kiosk", label: "Kiosk", render: rail => (rail.kioskId ? "Đã ghép" : <Pill tone="warn">Chưa ghép</Pill>) },
     { key: "online", label: "Kết nối", render: rail => (
       <span className="rail-actions">
@@ -55,9 +56,9 @@ export default function RailList() {
     { key: "actions", label: "Thao tác", render: rail => (
       <span className="rail-actions">
         <button type="button" className="rail-button" aria-label={"Sửa khung " + rail.code} onClick={() => open("edit", rail)}>Sửa</button>
-        <button type="button" className="rail-button" aria-label={(rail.enabled ? "Khóa khung " : "Cho dùng khung ") + rail.code}
-          onClick={() => open("toggle", rail)}>{rail.enabled ? "Khóa" : "Cho dùng"}</button>
-        <button type="button" className="rail-button rail-button-danger" aria-label={"Gỡ khung " + rail.code} onClick={() => open("delete", rail)}>Gỡ</button>
+        <button type="button" className="rail-button" aria-label={(rail.enabled ? "Khóa và ẩn khung " : "Cho dùng khung ") + rail.code}
+          disabled={!rail.enabled && !rail.controllerDeviceId} title={!rail.controllerDeviceId ? "Gắn bộ mạch trước khi cho dùng khung." : undefined}
+          onClick={() => open("toggle", rail)}>{rail.enabled ? "Khóa và ẩn" : "Cho dùng"}</button>
       </span>
     ) },
   ];
@@ -91,7 +92,7 @@ export default function RailList() {
                   </select>
                 </Field>
               </div>
-              <ActionMessage error={dialog ? "" : action.error} notice={action.notice} />
+              <ActionMessage error={dialog ? "" : action.error} notice={formNotice || action.notice} />
               {warning && <p role="alert" className="rail-warning">{warning}</p>}
               <DataTable columns={columns} rows={rows} empty={rails.length ? "Không có khung phù hợp." : "Chưa có khung ray. Bấm Đăng ký khung để thêm."} />
             </div>
@@ -99,22 +100,16 @@ export default function RailList() {
         </div>
       </SystemState>
       {(dialog?.kind === "add" || dialog?.kind === "edit") && data && (
-        <RailForm rail={target} rails={rails} areas={data.areas} onClose={close} onSaved={message => { close(); setWarning(message || ""); reload(); }} />
+        <RailForm rail={target} rails={rails} areas={data.areas} onClose={close} onSaved={(warningMessage, notice) => { close(); setWarning(warningMessage || ""); setFormNotice(notice || ""); reload(); }} />
       )}
       {dialog?.kind === "toggle" && (
         <ConfirmModal title={(target.enabled ? "Khóa khung ray " : "Cho dùng khung ray ") + target.code + "?"}
-          confirmLabel={target.enabled ? "Khóa khung" : "Cho dùng"} danger={target.enabled} busy={action.busy} error={action.error} onClose={close}
+          confirmLabel={target.enabled ? "Khóa và ẩn" : "Cho dùng"} danger={target.enabled} busy={action.busy} error={action.error} onClose={close}
           onConfirm={() => confirm(() => railService.setEnabled(target.id, !target.enabled),
-            target.enabled ? "Đã khóa khung " + target.code + "." : "Đã cho trại dùng khung " + target.code + ".")}>
+            target.enabled ? "Đã khóa khung " + target.code + ". Chọn Lọc → Đang khóa để xem lại. Lịch sử chụp vẫn được giữ." : "Đã cho trại dùng khung " + target.code + ".")}>
           {target.enabled
-            ? "Việc đang chạy và yêu cầu chụp đang chờ bị hủy. Trại không điều khiển, không chụp được cho tới khi bạn cho dùng lại. Lịch sử vẫn giữ. Cần dừng động cơ ngay thì vẫn phải ngắt nguồn."
+            ? "Việc đang chạy và yêu cầu chụp đang chờ bị hủy. Trại không điều khiển, không chụp được cho tới khi bạn cho dùng lại. Khung sẽ ẩn khỏi danh sách mặc định. Lịch sử vẫn giữ. Cần dừng động cơ ngay thì vẫn phải ngắt nguồn."
             : "Trại thiết lập và vận hành được khung này trở lại."}
-        </ConfirmModal>
-      )}
-      {dialog?.kind === "delete" && (
-        <ConfirmModal title={"Gỡ khung ray " + target.code + "?"} confirmLabel="Gỡ khung" danger busy={action.busy} error={action.error} onClose={close}
-          onConfirm={() => confirm(() => railService.remove(target.id), "Đã gỡ khung " + target.code + ".")}>
-          Chỉ gỡ được khung chưa có lịch sử chụp và đang không chạy việc. Các ô, lịch của khung sẽ bị xóa theo. Khung đã có lịch sử thì dùng nút Khóa.
         </ConfirmModal>
       )}
     </SystemPage>

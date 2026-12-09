@@ -70,7 +70,8 @@ const railService = {
   setEnabled: (railId, enabled) => request(rail(railId) + "/enabled", { method: "PUT", body: { enabled } }),
   register: body => request("/rails", { method: "POST", body }),
   update: (railId, body) => request(rail(railId), { method: "PUT", body }),
-  remove: railId => request(rail(railId), { method: "DELETE" }),
+  movePlatformArea: (railId, body) => request(rail(railId) + "/platform-area", { method: "PUT", body }),
+  detachController: (railId, expectedControllerId) => request(rail(railId) + "/detach-controller", { method: "POST", body: { expectedControllerId } }),
 
   // Dữ liệu cho biểu mẫu của Quản trị hệ thống
   systemAreas: signal => list("/system/device-monitoring/areas", { signal }),
