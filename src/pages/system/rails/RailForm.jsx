@@ -113,11 +113,13 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
   };
 
   const detach = () => {
-    if (!rail?.controllerDeviceId || rail.enabled) return;
-    if (!window.confirm("Gỡ " + rail.controllerCode + " khỏi khung " + rail.code + "? Lịch sử chụp vẫn được giữ ở khung cũ.")) return;
+    if (!rail?.controllerDeviceId) return;
+    const message = "Gỡ " + rail.controllerCode + " khỏi khung " + rail.code + "? Lịch sử chụp vẫn được giữ."
+      + (rail.enabled ? " Khung sẽ bị khóa và ẩn. Yêu cầu chụp đang chờ sẽ bị hủy." : "");
+    if (!window.confirm(message)) return;
     run(async () => {
       await railService.detachController(rail.id, rail.controllerDeviceId);
-      onSaved("", "Đã gỡ " + rail.controllerCode + " khỏi " + rail.code + ". Bạn có thể gắn mạch này sang khung khác trong cùng khu.");
+      onSaved("", "Đã gỡ " + rail.controllerCode + " khỏi " + rail.code + ". Khung và lịch sử vẫn được giữ. Chọn Đang khóa để xem lại khung.");
     });
   };
 
@@ -189,8 +191,8 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
         )}
         {rail?.controllerDeviceId && (
           <div className="rail-actions">
-            <button type="button" className="rail-button rail-button-danger" disabled={busy || rail.enabled} onClick={detach}>Gỡ bộ mạch</button>
-            {rail.enabled && <small>Khóa khung trước khi gỡ bộ mạch.</small>}
+            <button type="button" className="rail-button rail-button-danger" disabled={busy} onClick={detach}>{rail.enabled ? "Khóa và gỡ bộ mạch" : "Gỡ bộ mạch"}</button>
+            {rail.enabled && <small>Khung sẽ được khóa khi gỡ mạch. Nếu đang chạy tác vụ, hãy đợi tác vụ kết thúc.</small>}
           </div>
         )}
         <ActionMessage error={error} />
