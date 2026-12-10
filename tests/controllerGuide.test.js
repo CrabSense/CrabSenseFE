@@ -63,6 +63,8 @@ test("RailCam onboarding checks the selected Kiosk and board before flashing on 
   assert.match(script, /Read-Host .* -AsSecureString/);
   assert.ok(script.indexOf("Confirm-RunningKiosk $kioskPort") < script.indexOf("git clone"));
   assert.ok(script.indexOf("$before.Code -ne $expectedDevice") < script.indexOf("$provisioningCom flash"));
+  assert.match(script, /Invoke-RailIdf .* '-DSDKCONFIG=sdkconfig\.onboarding' build/);
+  assert.match(script, /Invoke-RailIdf .* '-DSDKCONFIG=sdkconfig\.onboarding' -p \$provisioningCom flash/);
   assert.match(script, /registration.*controller-registration/);
   assert.match(script, /\$_.receivedAt -ge \$started/);
   assert.doesNotMatch(script, /erase-flash|Stop-Process|8090/);
