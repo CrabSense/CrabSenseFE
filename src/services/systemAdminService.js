@@ -69,6 +69,9 @@ const systemAdminService = {
   reactivateKiosk(id) { return sensorRequest("/kiosks/"+encodeURIComponent(id)+"/reactivate",{method:"POST"}); },
   approveEdgeController(id) { return sensorRequest("/controllers/"+encodeURIComponent(id)+"/approve",{method:"POST"}); },
   rejectEdgeController(id) { return sensorRequest("/controllers/"+encodeURIComponent(id)+"/reject",{method:"POST"}); },
+  issueRailBindingTicket(id) {
+    return sensorRequest("/controllers/"+encodeURIComponent(id)+"/rail-binding-ticket",{method:"POST"});
+  },
   changeControllerKiosk(id, kioskId, expectedKioskId) {
     return sensorRequest("/controllers/"+encodeURIComponent(id)+"/kiosk",{method:"PUT",body:{kioskId,expectedKioskId}});
   },

@@ -2,7 +2,80 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CONTROLLER_KINDS, checkScript, openPortScript, guideSteps, isIpv4, isBackendUrl, isProvisionCode, isRailController, isWifiName, isWifiPassword, kioskCommand, liveCode, MASK, psQuote, setupScript } from "../src/pages/system/controllerGuide.js";
-import { selectGuideKiosk } from "../src/pages/system/controllerGuide.js";
+import { isControllerOfKind, isPreparedControllerCode, railOnboardingScript, selectGuideKiosk, selectKioskControllers } from "../src/pages/system/controllerGuide.js";
+
+test("a prepared RailCam command requires explicit COM selection and binding before writing network settings", () => {
+  const profile = {
+    kioskId: "kiosk-011", kioskCode: "KIOSK-011",
+    deviceCode: "CTRL-21CE30E1-5C44-4F10-BA82-9C99187F9565",
+    lanIp: "192.168.1.12", port: 8090,
+  };
+  assert.equal(railOnboardingScript(profile), "");
+  const script = railOnboardingScript({
+    ...profile, binding: { ticket: "test-ticket", url: "https://example.test/api/controllers/bind-prepared-rail" },
+  });
+  assert.match(script, /Chọn cổng COM của ESP cần ghép/);
+  assert.doesNotMatch(script, /\$ports\.Count -eq 1/);
+  assert.match(script, /Nhập GHEP để xác nhận/);
+  assert.ok(script.indexOf("bind-prepared-rail") < script.indexOf("WriteLine('kiosk '"));
+  assert.match(script, /\$bound\.data\.kioskId -ne \$expectedKioskId/);
+  assert.match(script, /\$statusReply = Invoke-RestMethod \$bindingUrl/);
+  assert.doesNotMatch(script, /api\/health\/controller-registration/);
+  assert.match(script, /api\/telemetry\/snapshots/);
+  const preview = railOnboardingScript({
+    ...profile, binding: { url: "https://example.test/api/controllers/bind-prepared-rail" }, masked: true,
+  });
+  assert.ok(preview.indexOf("Write-Warning") < preview.indexOf("if (-not (Confirm-RunningKiosk"));
+  assert.ok(preview.includes("ticket = " + psQuote(MASK)));
+  assert.equal(railOnboardingScript({
+    ...profile, binding: { url: "https://example.test/api/controllers/bind-prepared-rail", ticket: "test-ticket" }, masked: true,
+  }), preview);
+});
+
+test("Controller choices only include the selected Kiosk and separate profiles that have no board", () => {
+  const rail = { deviceCode: "RailCam-8546", kioskId: "kiosk-13" };
+  const draft = { deviceCode: "CTRL-21CE30E1-5C44-4F10-BA82-9C99187F9565", kioskId: "kiosk-13" };
+  const relay = { deviceCode: "CrabSense-1234", kioskId: "kiosk-13" };
+  const controllers = [rail, draft, relay, { deviceCode: "RailCam-0012", kioskId: "kiosk-12" }, { deviceCode: "RailCam-0000" }];
+  assert.deepEqual(selectKioskControllers(controllers, "kiosk-13", "rail"), { registered: [rail], prepared: [draft] });
+  assert.deepEqual(selectKioskControllers(controllers, "kiosk-13", "device"), { registered: [relay], prepared: [draft] });
+  assert.deepEqual(selectKioskControllers(controllers, undefined, "rail"), { registered: [], prepared: [] });
+});
+
+test("manual Controller types stay separate from cameras and draft codes are never offered as hardware", () => {
+  const types = CONTROLLER_KINDS.map(kind => kind.deviceType);
+  assert.equal(new Set(types).size, CONTROLLER_KINDS.length);
+  assert.ok(types.every(type => type.startsWith("esp32-") && !type.includes("cam")));
+  const code = "CTRL-21CE30E1-5C44-4F10-BA82-9C99187F9565";
+  assert.equal(isPreparedControllerCode(code), true);
+  assert.ok(CONTROLLER_KINDS.every(kind => !isControllerOfKind(kind.key, code)));
+  assert.equal(isControllerOfKind("device", "CTRL-ESP32-01"), true);
+});
+
+test("RailCam onboarding checks the selected Kiosk and board before flashing on the selected port", () => {
+  const settings = { kioskId: "kiosk-13", kioskCode: "KIOSK-013", deviceCode: "RailCam-8546", lanIp: "192.168.1.12", port: "8092" };
+  const script = railOnboardingScript(settings);
+  assert.match(script, /\$kioskPort = 8092/);
+  assert.match(script, /Read-Host .* -AsSecureString/);
+  assert.ok(script.indexOf("Confirm-RunningKiosk $kioskPort") < script.indexOf("git clone"));
+  assert.ok(script.indexOf("$before.Code -ne $expectedDevice") < script.indexOf("$provisioningCom flash"));
+  assert.match(script, /registration.*controller-registration/);
+  assert.match(script, /\$_.receivedAt -ge \$started/);
+  assert.doesNotMatch(script, /erase-flash|Stop-Process|8090/);
+  assert.equal(railOnboardingScript({ ...settings, port: "65536" }), "");
+  assert.equal(railOnboardingScript({ ...settings, deviceCode: "ESP32-OTHER" }), "");
+});
+
+test("RailCam transfer connects to the selected Kiosk and checks a fresh signal without flashing", () => {
+  const script = railOnboardingScript({
+    kioskId: "kiosk-new", kioskCode: "KIOSK-013", deviceCode: "RailCam-8546", lanIp: "192.168.1.12", port: 8092, reconnect: true,
+  });
+  assert.match(script, /\$expectedKioskId = 'kiosk-new'/);
+  assert.match(script, /\$kioskPort = 8092/);
+  assert.match(script, /\$before.Code -ne \$expectedDevice/);
+  assert.match(script, /api\/telemetry\/snapshots/);
+  assert.doesNotMatch(script, /idf\.py|git clone|Confirm-Nap|8090/);
+});
 
 const done = steps => Object.fromEntries(steps.map(step => [step.key, step.done]));
 
