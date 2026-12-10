@@ -85,7 +85,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
   const onboardingPreview = profileOptions
     ? railOnboardingScript({ ...profileOptions, binding: { url: bindingEndpoint }, masked: true })
     : onboardingScript;
-  async function copyOnboarding() {
+  async function copyOnboarding(ticketOnly = false) {
     setOnboardingError("");
     setCopyingOnboarding(true);
     try {
@@ -97,13 +97,13 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
         const issued = await api.issueRailBindingTicket(selectedProfile.id);
         if (!issued?.ticket || issued.profileCode !== selectedProfile.deviceCode || issued.kioskId !== chosen.id)
           throw new Error("Máy chủ chưa xác nhận đúng hồ sơ và Kiosk.");
-        script = railOnboardingScript({
+        script = ticketOnly ? issued.ticket : railOnboardingScript({
           ...profileOptions, binding: { ticket: issued.ticket, url: bindingUrl.href },
         });
       }
       if (!script) throw new Error("Kiểm tra hồ sơ và cổng TCP của Kiosk.");
       await navigator.clipboard.writeText(script);
-      setCopied("onboarding");
+      setCopied(ticketOnly ? "bindingTicket" : "onboarding");
       setTimeout(() => setCopied(""), 2000);
     } catch (error) {
       setOnboardingError(canBindProfile && error.status === 404
@@ -242,17 +242,20 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
             {(canBindProfile || (kind === "rail" && chosen && target?.kioskId === chosen.id)) && (
               <div className="mt-4 rounded-lg border border-[#c9dfd9] p-3">
                 <h3 className="text-sm font-semibold">{reconnect ? "Nối lại" : "Cài"} {target?.deviceCode || selectedProfile?.deviceCode} vào {chosen.code}</h3>
-                <p className="mt-1 text-xs text-[#526f79]">{canBindProfile ? "Cắm ESP32-P4 và dán lệnh vào ESP-IDF PowerShell. Lệnh tự dò cổng COM và chỉ hỏi khi còn nhiều cổng phù hợp. Xác nhận mã mạch trước khi ghép hồ sơ." : reconnect ? "Cắm ESP32-P4 vào máy chạy Kiosk đích và mở PowerShell. Nhấn Enter ở ô Wi‑Fi để dùng mạng hiện tại." : "Cắm ESP32-P4 vào máy chạy Kiosk và mở ESP-IDF PowerShell. Lệnh tự dò cổng COM, cho chọn nạp firmware mới và nhập Wi-Fi."} Khi PowerShell báo đã đăng ký, bấm Làm mới rồi Duyệt trên Web để kiểm tra tiếp tín hiệu mới.</p>
+                <p className="mt-1 text-xs text-[#526f79]">{canBindProfile ? "Cắm ESP32-P4 và dán lệnh vào PowerShell. Lệnh tự dò cổng COM. Khi chọn nạp firmware mới, lệnh tự cài công cụ còn thiếu. Xác nhận mã mạch trước khi ghép hồ sơ." : reconnect ? "Cắm ESP32-P4 vào máy chạy Kiosk đích và mở PowerShell. Nhấn Enter ở ô Wi‑Fi để dùng mạng hiện tại." : "Cắm ESP32-P4 vào máy chạy Kiosk và mở PowerShell. Lệnh tự dò cổng COM và tự cài công cụ còn thiếu khi bạn chọn nạp firmware mới."} Khi PowerShell báo đã đăng ký, bấm Làm mới rồi Duyệt trên Web để kiểm tra tiếp tín hiệu mới.</p>
                 <div className="mt-2 flex flex-wrap items-end gap-3">
                   <label className="text-sm">Cổng TCP đang chạy
                     <input className={field + " mt-1 block w-28"} inputMode="numeric" maxLength={5} value={onboardingPort} disabled={copyingOnboarding} onChange={event => setOnboardingPort(event.target.value)} />
                   </label>
-                  <button type="button" className="system-primary-button" disabled={copyingOnboarding || !onboardingPreview} onClick={copyOnboarding}><Copy size={14} aria-hidden="true" /> {copyingOnboarding ? "Đang tạo lệnh…" : copied === "onboarding" ? "Đã sao chép" : reconnect ? "Sao chép lệnh nối lại và kiểm tra" : "Sao chép lệnh cài và kiểm tra RailCam"}</button>
+                  <button type="button" className="system-primary-button" disabled={copyingOnboarding || !onboardingPreview} onClick={() => copyOnboarding()}><Copy size={14} aria-hidden="true" /> {copyingOnboarding ? "Đang tạo lệnh…" : copied === "onboarding" ? "Đã sao chép" : reconnect ? "Sao chép lệnh nối lại và kiểm tra" : "Sao chép lệnh cài và kiểm tra RailCam"}</button>
                 </div>
                 {onboardingError && <p role="alert" className="mt-2 text-xs text-red-700">{onboardingError}</p>}
                 {onboardingPreview && <details className="mt-2">
                   <summary className="cursor-pointer text-sm text-[#13796e]">{canBindProfile ? "Xem nội dung lệnh (mã ghép được che)" : "Xem nội dung lệnh"}</summary>
-                  {canBindProfile && <p className="mt-2 text-xs text-[#526f79]">Bấm nút sao chép để lấy lệnh có mã ghép dùng được trong PowerShell.</p>}
+                  {canBindProfile && <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#526f79]">
+                    <span>Nếu PowerShell báo mã ghép đã hết hạn, sao chép mã mới và dán vào cửa sổ đang chờ.</span>
+                    <button type="button" className="system-secondary-button" disabled={copyingOnboarding} onClick={() => copyOnboarding(true)}>{copied === "bindingTicket" ? "Đã sao chép mã ghép" : "Sao chép mã ghép mới"}</button>
+                  </div>}
                   <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-[#f7fbfa] p-3 text-xs">{onboardingPreview}</pre>
                 </details>}
               </div>
