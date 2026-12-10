@@ -4,7 +4,7 @@ import test from "node:test";
 import { CONTROLLER_KINDS, checkScript, openPortScript, guideSteps, isIpv4, isBackendUrl, isProvisionCode, isRailController, isWifiName, isWifiPassword, kioskCommand, liveCode, MASK, psQuote, setupScript } from "../src/pages/system/controllerGuide.js";
 import { isControllerOfKind, isPreparedControllerCode, railOnboardingScript, selectGuideKiosk, selectKioskControllers } from "../src/pages/system/controllerGuide.js";
 
-test("a prepared RailCam command requires explicit COM selection and binding before writing network settings", () => {
+test("a prepared RailCam command discovers the COM port and requires binding before writing network settings", () => {
   const profile = {
     kioskId: "kiosk-011", kioskCode: "KIOSK-011",
     deviceCode: "CTRL-21CE30E1-5C44-4F10-BA82-9C99187F9565",
@@ -14,8 +14,10 @@ test("a prepared RailCam command requires explicit COM selection and binding bef
   const script = railOnboardingScript({
     ...profile, binding: { ticket: "test-ticket", url: "https://example.test/api/controllers/bind-prepared-rail" },
   });
-  assert.match(script, /Chọn cổng COM của ESP cần ghép/);
-  assert.doesNotMatch(script, /\$ports\.Count -eq 1/);
+  assert.match(script, /Get-RailStatusOnCom \$name/);
+  assert.match(script, /VID_303A&PID_1001/);
+  assert.match(script, /if \(\$choices\.Count -eq 1\) \{\s+\$provisioningCom = \$choices\[0\]\.Name/);
+  assert.match(script, /Chọn cổng COM của ESP cần cài/);
   assert.match(script, /Nhập GHEP để xác nhận/);
   assert.ok(script.indexOf("bind-prepared-rail") < script.indexOf("WriteLine('kiosk '"));
   assert.match(script, /\$bound\.data\.kioskId -ne \$expectedKioskId/);
