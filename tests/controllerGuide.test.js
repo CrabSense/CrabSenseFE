@@ -28,7 +28,9 @@ test("a prepared RailCam command discovers the COM port and requires binding bef
     ...profile, binding: { url: "https://example.test/api/controllers/bind-prepared-rail" }, masked: true,
   });
   assert.ok(preview.indexOf("Write-Warning") < preview.indexOf("if (-not (Confirm-RunningKiosk"));
-  assert.ok(preview.includes("ticket = " + psQuote(MASK)));
+  assert.ok(preview.includes("$bindingTicket = " + psQuote(MASK)));
+  assert.match(script, /Dán mã ghép mới.*-AsSecureString/);
+  assert.ok(script.indexOf("eim install") < script.indexOf("git clone"));
   assert.equal(railOnboardingScript({
     ...profile, binding: { url: "https://example.test/api/controllers/bind-prepared-rail", ticket: "test-ticket" }, masked: true,
   }), preview);
@@ -292,8 +294,8 @@ test("firmware script builds and flashes per controller kind", () => {
   const rail = firmwareScript({ kind: "rail" });
   assert.match(rail, /hardware-rail-camera-controller/);
   assert.match(rail, /\$branch = 'main'/);
-  assert.match(rail, /idf\.py build/);
-  assert.match(rail, /idf\.py -p \$com flash/);
+  assert.match(rail, /Invoke-RailIdf build/);
+  assert.match(rail, /Invoke-RailIdf -p \$com flash/);
   assert.doesNotMatch(rail, /pio run/);
   const device = firmwareScript({ kind: "device", firmwareDir: "D:\\FW" });
   assert.match(device, /\$dir = 'D:\\FW'/);
@@ -311,7 +313,9 @@ test("firmware script builds and flashes per controller kind", () => {
 test("scripts offer to install missing tools instead of stopping", () => {
   const rail = firmwareScript({ kind: "rail" });
   assert.match(rail, /Espressif\.EIM-CLI/);
-  assert.match(rail, /eim install -i v6\.3/);
+  assert.match(rail, /eim install -i [0-9a-f]{40} .*--target esp32p4/);
+  assert.match(rail, /Microsoft\..*PowerShell_profile\.ps1/);
+  assert.match(rail, /eim run .* \$idfName/);
   const device = firmwareScript({ kind: "device" });
   assert.match(device, /pip install platformio/);
   assert.match(device, /Python\.Python\.3\.12/);
