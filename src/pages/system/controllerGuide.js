@@ -261,12 +261,8 @@ const ESP_IDF_SETUP = [
   "$idfActivationDir = Join-Path $idfInstall 'activation'",
   "$idfName = 'crabsense-v6.3'",
   "$activation = Join-Path $idfActivationDir ('Microsoft.' + $idfName + '.PowerShell_profile.ps1')",
-  "if (-not (Get-Command idf.py -ErrorAction SilentlyContinue)) {",
-  "  if (Test-Path -LiteralPath $activation -PathType Leaf) {",
-  "    try { . $activation } catch { Say 'CHU Y' $_.Exception.Message }",
-  "  }",
-  "}",
-  "if (-not (Get-Command idf.py -ErrorAction SilentlyContinue)) {",
+  "$managedIdf = (Test-Path -LiteralPath $activation -PathType Leaf) -and (Get-Command eim -ErrorAction SilentlyContinue)",
+  "if (-not $managedIdf -and -not (Get-Command idf.py -ErrorAction SilentlyContinue)) {",
   "  $drives = @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Root)",
   "  $roots = @(foreach ($drive in $drives) { foreach ($name in 'Espressif', 'esp', 'esp-idf') { Join-Path $drive $name } }) + @((Join-Path $HOME '.espressif'), (Join-Path $HOME 'esp'), $env:IDF_PATH, $env:IDF_TOOLS_PATH)",
   "  $exports = $roots | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) } | Select-Object -Unique | ForEach-Object {",
@@ -282,7 +278,7 @@ const ESP_IDF_SETUP = [
   "    if (Get-Command idf.py -ErrorAction SilentlyContinue) { break }",
   "  }",
   "}",
-  "if (-not (Get-Command idf.py -ErrorAction SilentlyContinue)) {",
+  "if (-not $managedIdf -and -not (Get-Command idf.py -ErrorAction SilentlyContinue)) {",
   "  if (-not (Need 'eim' 'công cụ cài ESP-IDF' 'Espressif.EIM-CLI' $installApproved)) { return }",
   "  if (-not $installApproved -and (Read-Host 'Tải và cài ESP-IDF 6.3 cho ESP32-P4? (Y/N)') -notmatch '^[Yy]') { return }",
   "  Say 'OK' 'Đang tải và cài ESP-IDF 6.3 cho ESP32-P4. Lần đầu có thể tải vài GB.'",
@@ -290,8 +286,14 @@ const ESP_IDF_SETUP = [
   // ESP-IDF 6.3 source revision verified with the RailCam toolchain.
   "  eim install -i ad20ded62a2d67a26e501fdc1905f43ba7ad6c81 --version-name $idfName --target esp32p4 --install-all-prerequisites true --path $idfInstall --activation-script-path-override $idfActivationDir",
   "  if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $activation -PathType Leaf)) { Say 'LOI' 'Cài ESP-IDF chưa thành công. Xem chi tiết của trình cài phía trên rồi chạy lại lệnh.'; return }",
-  "  try { . $activation } catch { Say 'LOI' ('Không nạp được ESP-IDF vừa cài: ' + $_.Exception.Message); return }",
-  "  if (-not (Get-Command idf.py -ErrorAction SilentlyContinue)) { Say 'LOI' 'Trình cài đã chạy nhưng PowerShell chưa nhận được idf.py.'; return }",
+  "  $managedIdf = $true",
+  "}",
+  "function Invoke-RailIdf {",
+  "  if ($managedIdf) { eim run ('idf.py ' + ($args -join ' ')) $idfName } else { idf.py @args }",
+  "}",
+  "if ($managedIdf) {",
+  "  Invoke-RailIdf --version",
+  "  if ($LASTEXITCODE -ne 0) { Say 'LOI' 'ESP-IDF đã được cài nhưng EIM chưa chạy được công cụ. Xem lỗi phía trên.'; return }",
   "}",
   "Say 'OK' 'ESP-IDF đã sẵn sàng. Tiếp tục lấy firmware.'",
 ];
@@ -460,7 +462,7 @@ export function setupScript({ backendUrl, kioskDir = DEFAULT_KIOSK_DIR, code = "
 
 // 2026-12-02 22:20 (+07): lệnh nạp firmware cho mạch (chạy trước, một lần), để người dùng máy mới không phải nhớ các bước build và nạp.
 export const FIRMWARE = {
-  rail: { repo: "https://github.com/CrabSense/hardware-rail-camera-controller.git", name: "hardware-rail-camera-controller", branch: "main", marker: "partitions.csv", tool: "idf", where: "ESP-IDF 6.3 PowerShell (menu Start)" },
+  rail: { repo: "https://github.com/CrabSense/hardware-rail-camera-controller.git", name: "hardware-rail-camera-controller", branch: "main", marker: "partitions.csv", tool: "idf", where: "PowerShell trên máy cắm ESP32-P4" },
   device: { repo: "https://github.com/CrabSense/hardware-device-controller.git", name: "hardware-device-controller", branch: "main", marker: "platformio.ini", tool: "pio", where: "PowerShell có PlatformIO (lệnh pio)" },
   sensor: { repo: "https://github.com/CrabSense/hardware-realtime-sensors.git", name: "hardware-realtime-sensors", branch: "main", marker: "platformio.ini", tool: "pio", where: "PowerShell có PlatformIO (lệnh pio)" },
 };
@@ -472,11 +474,11 @@ export function firmwareScript({ kind = "rail", firmwareDir = "" }) {
   const build = fw.tool === "idf"
     ? [
       "Remove-Item -Recurse -Force sdkconfig, sdkconfig.old, build, dependencies.lock -ErrorAction SilentlyContinue",
-      "idf.py set-target esp32p4",
+      "Invoke-RailIdf set-target esp32p4",
       "if ($LASTEXITCODE -ne 0) { Say 'LOI' 'set-target lỗi. Xem thông báo phía trên.'; return }",
-      "idf.py build",
+      "Invoke-RailIdf build",
       "if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Build lỗi. Dán thông báo lỗi cuối cho người phụ trách firmware.'; return }",
-      "idf.py -p $com flash",
+      "Invoke-RailIdf -p $com flash",
     ]
     : ["if ($pio -eq 'pio') { pio run -t upload --upload-port $com } else { & $pyCmd -m platformio run -t upload --upload-port $com }"];
   const body = [
@@ -700,10 +702,10 @@ export function railOnboardingScript({ kioskId, kioskCode, deviceCode, lanIp, po
       "    if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Không mở được nhánh firmware.'; return }",
       "    git merge --ff-only ('origin/' + $branch)",
       "    if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -ne (git rev-parse ('origin/' + $branch))) { Say 'LOI' 'Bản cục bộ khác bản main. Dừng nạp.'; return }",
-      "    idf.py -B build-onboarding -DIDF_TARGET=esp32p4 -DSDKCONFIG=sdkconfig.onboarding build",
+      "    Invoke-RailIdf -B build-onboarding -DIDF_TARGET=esp32p4 -DSDKCONFIG=sdkconfig.onboarding build",
       "    if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Build firmware thất bại.'; return }",
       "    if ((Read-Host ('Kiểm tra mạch vẫn đang cắm ở ' + $provisioningCom + '. Nhập NAP để xác nhận nạp firmware')).Trim() -ne 'NAP') { return }",
-      "    idf.py -B build-onboarding -DIDF_TARGET=esp32p4 -DSDKCONFIG=sdkconfig.onboarding -p $provisioningCom flash",
+      "    Invoke-RailIdf -B build-onboarding -DIDF_TARGET=esp32p4 -DSDKCONFIG=sdkconfig.onboarding -p $provisioningCom flash",
       "    if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Nạp firmware thất bại.'; return }",
       "    Start-Sleep -Seconds 4",
       "  } finally { Pop-Location }",
