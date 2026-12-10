@@ -2,6 +2,8 @@
 // 2026-12-03 14:45 (+07): thêm bước "controller đang gửi tín hiệu" và lệnh kiểm tra kết nối (Bước 3) tự chỉ ra chỗ nghẽn: Kiosk, mạng Public/tường lửa, địa chỉ Kiosk trong mạch, bản tin tới Kiosk.
 // 2026-12-03 13:50 (+07): lệnh nối Kiosk và nạp firmware khung ray lấy nhánh main (nhánh feat/rail-device-flow đã gộp vào main, nội dung giống hệt).
 // 2026-12-02 21:40 (+07): các bước nối controller khung ray và cách tự nhận biết bước nào đã xong.
+import { RAIL_HOTSPOT_NETWORK, RAIL_HOTSPOT_SERIAL } from "./railHotspotScript.js";
+
 export const KIOSK_PORT = 8090;
 
 export const isRailController = code => /^railcam-/i.test(code || "");
@@ -601,7 +603,7 @@ export function checkScript({ kind = "rail", deviceCode = "", boardIp = "", kios
   ].join("\n");
 }
 
-export function railOnboardingScript({ kioskId, kioskCode, deviceCode, lanIp, port, reconnect = false, binding, masked = false }) {
+export function railOnboardingScript({ kioskId, kioskCode, deviceCode, lanIp, port, reconnect = false, binding, masked = false, useLaptopHotspot = false }) {
   const prepared = isPreparedControllerCode(deviceCode);
   if (!kioskId || !/^[0-9]{1,5}$/.test(String(port)) || port < 1 || port > 65535) return "";
   if (prepared ? !binding?.url || (!masked && !binding.ticket) || reconnect : !/^RailCam-[0-9a-f]{4}$/i.test(deviceCode)) return "";
@@ -612,7 +614,7 @@ export function railOnboardingScript({ kioskId, kioskCode, deviceCode, lanIp, po
     "$expectedKioskId = " + psQuote(kioskId),
     "$expectedKioskCode = " + psQuote(kioskCode),
     "$expectedDevice = " + psQuote(prepared ? "" : deviceCode),
-    "$ip = " + psQuote(isIpv4(lanIp) ? lanIp : ""),
+    ...(!useLaptopHotspot ? ["$ip = " + psQuote(isIpv4(lanIp) ? lanIp : "")] : []),
     "$kioskPort = " + Number(port),
     "function Say($mark, $text) { Write-Host ('[{0}] {1}' -f $mark, $text) }",
     ...KIOSK_SESSION_HELPER,
@@ -622,14 +624,21 @@ export function railOnboardingScript({ kioskId, kioskCode, deviceCode, lanIp, po
     ...(!prepared ? [
       "$registration = $local + '/api/health/controller-registration/' + " + psQuote(deviceCode),
       "try { $null = Invoke-RestMethod $registration -MaximumRedirection 0 -TimeoutSec 5 }",
-      "catch { Say 'LOI' 'Kiosk chưa hỗ trợ kiểm tra đăng ký RailCam. Cập nhật Kiosk rồi chạy lại.'; return }",
+      ...(useLaptopHotspot ? [
+        "catch {",
+        "  if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { $registration = $null }",
+        "  else { Say 'LOI' 'Không xác minh được API đăng ký RailCam của Kiosk.'; return }",
+        "}",
+      ] : ["catch { Say 'LOI' 'Kiosk chưa hỗ trợ kiểm tra đăng ký RailCam. Cập nhật Kiosk rồi chạy lại.'; return }"]),
     ] : []),
-    "$localIps = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.AddressState -eq 'Preferred' -and $_.IPAddress -notmatch '^(127\\.|169\\.254\\.)' } | Select-Object -ExpandProperty IPAddress)",
-    "if ($ip -notin $localIps) {",
-    "  Say 'CHU Y' ('IP LAN của máy này: ' + ($localIps -join ', '))",
-    "  $ip = (Read-Host 'Nhập IP LAN của máy mà RailCam có thể truy cập').Trim()",
-    "  if ($ip -notin $localIps) { Say 'LOI' 'IP không thuộc máy đang chạy Kiosk.'; return }",
-    "}",
+    ...(!useLaptopHotspot ? [
+      "$localIps = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.AddressState -eq 'Preferred' -and $_.IPAddress -notmatch '^(127\\.|169\\.254\\.)' } | Select-Object -ExpandProperty IPAddress)",
+      "if ($ip -notin $localIps) {",
+      "  Say 'CHU Y' ('IP LAN của máy này: ' + ($localIps -join ', '))",
+      "  $ip = (Read-Host 'Nhập IP LAN của máy mà RailCam có thể truy cập').Trim()",
+      "  if ($ip -notin $localIps) { Say 'LOI' 'IP không thuộc máy đang chạy Kiosk.'; return }",
+      "}",
+    ] : []),
     "$ports = @([IO.Ports.SerialPort]::GetPortNames())",
     "if (-not $ports) { Say 'LOI' 'Cắm RailCam bằng USB rồi chạy lại.'; return }",
     "$portDevices = @(Get-CimInstance Win32_PnPEntity -Filter \"PNPClass = 'Ports'\" -ErrorAction SilentlyContinue)",
@@ -711,15 +720,17 @@ export function railOnboardingScript({ kioskId, kioskCode, deviceCode, lanIp, po
       "  } finally { Pop-Location }",
       "}",
     ]),
-    "$ssid = Read-Host 'Tên Wi-Fi 2,4 GHz (Enter để giữ mạng đang dùng)'",
-    "$wpass = ''",
-    "if ($ssid) {",
-    "  if ($ssid -match '[|\\r\\n]' -or [Text.Encoding]::UTF8.GetByteCount($ssid) -gt 32) { Say 'LOI' 'Tên Wi-Fi không hợp lệ.'; return }",
-    "  $wifiKey = Read-Host 'Mật khẩu Wi-Fi (Enter nếu mạng mở)' -AsSecureString",
-    "  $wpass = [Net.NetworkCredential]::new('', $wifiKey).Password",
-    "  $wifiKey.Dispose()",
-    "  if ($wpass -match '[\\r\\n]' -or $wpass.Length -gt 63 -or ($wpass.Length -gt 0 -and $wpass.Length -lt 8)) { Say 'LOI' 'Mật khẩu Wi-Fi phải có 8–63 ký tự hoặc để trống.'; return }",
-    "}",
+    ...(useLaptopHotspot ? RAIL_HOTSPOT_NETWORK : [
+      "$ssid = Read-Host 'Tên Wi-Fi 2,4 GHz (Enter để giữ mạng đang dùng)'",
+      "$wpass = ''",
+      "if ($ssid) {",
+      "  if ($ssid -match '[|\\r\\n]' -or [Text.Encoding]::UTF8.GetByteCount($ssid) -gt 32) { Say 'LOI' 'Tên Wi-Fi không hợp lệ.'; return }",
+      "  $wifiKey = Read-Host 'Mật khẩu Wi-Fi (Enter nếu mạng mở)' -AsSecureString",
+      "  $wpass = [Net.NetworkCredential]::new('', $wifiKey).Password",
+      "  $wifiKey.Dispose()",
+      "  if ($wpass -match '[\\r\\n]' -or $wpass.Length -gt 63 -or ($wpass.Length -gt 0 -and $wpass.Length -lt 8)) { Say 'LOI' 'Mật khẩu Wi-Fi phải có 8–63 ký tự hoặc để trống.'; return }",
+      "}",
+    ]),
     ...(prepared ? [
       "$serial = $null",
       "$hardware = $null",
@@ -754,10 +765,13 @@ export function railOnboardingScript({ kioskId, kioskCode, deviceCode, lanIp, po
       "$expectedDevice = $bound.data.deviceCode",
     ] : []),
     "$started = [DateTimeOffset]::UtcNow",
-    ...RAIL_SERIAL,
+    ...(useLaptopHotspot ? RAIL_HOTSPOT_SERIAL : RAIL_SERIAL),
     "$wpass = ''",
     "$deadline = [DateTimeOffset]::UtcNow.AddSeconds(120)",
     "$announcedPending = $false",
+    ...(!prepared && useLaptopHotspot ? [
+      "if (-not $registration) { Say 'CHU Y' 'Đang kiểm tra tín hiệu trực tiếp tại Kiosk. Nếu Web hiện Chờ duyệt, hãy duyệt controller.' }",
+    ] : []),
     "do {",
     "  try {",
     ...(prepared ? [
@@ -766,8 +780,14 @@ export function railOnboardingScript({ kioskId, kioskCode, deviceCode, lanIp, po
       "    $state = $statusReply.data",
       "    if ($statusReply.success -and $state.deviceCode -eq $expectedDevice -and $state.kioskId -eq $expectedKioskId) {",
     ] : [
-      "    $state = Invoke-RestMethod $registration -MaximumRedirection 0 -TimeoutSec 5",
-      "    if ([DateTimeOffset]$state.reportedAt -ge $started) {",
+      ...(useLaptopHotspot ? [
+        "    if (-not $registration) {",
+        "      $snapshot = (Invoke-RestMethod ($local + '/api/telemetry/snapshots') -MaximumRedirection 0 -TimeoutSec 5).data | Where-Object { $_.deviceCode -eq $expectedDevice -and [DateTimeOffset]$_.receivedAt -ge $started } | Select-Object -First 1",
+        "      if ($snapshot) { Say 'OK' ('Kiosk đã nhận tín hiệu mới từ ' + $expectedDevice + '.'); return }",
+        "    }",
+      ] : []),
+      "    $state = if ($registration) { Invoke-RestMethod $registration -MaximumRedirection 0 -TimeoutSec 5 }",
+      "    if ($state -and [DateTimeOffset]$state.reportedAt -ge $started) {",
     ]),
     "      if ($state.edgeState -eq 'Pending' -and -not $announcedPending) {",
     "        Say 'OK' ('Máy chủ đã nhận đăng ký ' + $expectedDevice + '. Bấm Làm mới và Duyệt trên Web. Lệnh đang chờ tín hiệu của mạch.')",
@@ -785,5 +805,5 @@ export function railOnboardingScript({ kioskId, kioskCode, deviceCode, lanIp, po
     "if ($announcedPending) { Say 'CHU Y' 'Đã xác nhận đăng ký nhưng chưa nhận tín hiệu sau khi duyệt. Kiểm tra trạng thái trên Web.' }",
     "else { Say 'LOI' ('Chưa xác nhận đăng ký hoặc tín hiệu mới của ' + $expectedDevice + '. Kiểm tra mạng LAN, cổng Kiosk và trạng thái trên Web.') }",
   ];
-  return [reconnect ? "# Nối lại RailCam vào Kiosk đích" : "# Cài RailCam đã gán vào Kiosk", "& {", ...body.map(line => "  " + line), "}"].join("\n");
+  return [reconnect ? "# Nối lại RailCam vào Kiosk đích" : "# Cài RailCam đã gán vào Kiosk", "& {", ...body.map(line => line === "'@" ? line : "  " + line), "}"].join("\n");
 }

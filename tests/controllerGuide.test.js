@@ -83,6 +83,20 @@ test("RailCam transfer connects to the selected Kiosk and checks a fresh signal 
   assert.doesNotMatch(script, /idf\.py|git clone|Confirm-Nap|8090/);
 });
 
+test("RailCam hotspot mode gets the laptop address and programs the selected board over USB", () => {
+  const settings = { kioskId: "kiosk-hotspot", kioskCode: "KIOSK-011", deviceCode: "RailCam-8546", lanIp: "10.1.2.3", port: 8092 };
+  const hotspot = railOnboardingScript({ ...settings, useLaptopHotspot: true });
+  assert.match(hotspot, /StartTetheringAsync/);
+  assert.match(hotspot, /^'@$/m);
+  assert.match(hotspot, /Wi-Fi Direct Virtual Adapter/);
+  assert.match(hotspot, /\$ip = \$hotspotIps\[0\]/);
+  assert.match(hotspot, /wifi-hotspot .* \$ssid .* \$wpass/);
+  assert.match(hotspot, /\$status\.SsidHex -eq \$expectedSsid -and \$status\.Kiosk -eq \$want/);
+  assert.match(hotspot, /-eq 404\) \{ \$registration = \$null \}/);
+  assert.doesNotMatch(hotspot, /Read-Host 'Tên Wi-Fi|Nhập IP LAN của máy|Bấm Reset trên RailCam/);
+  assert.doesNotMatch(railOnboardingScript(settings), /StartTetheringAsync|wifi-hotspot/);
+});
+
 const done = steps => Object.fromEntries(steps.map(step => [step.key, step.done]));
 
 test("kioskCommand fills the Kiosk port and keeps a placeholder without an IP", () => {
