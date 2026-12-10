@@ -36,6 +36,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
   const [deviceCode, setDeviceCode] = useState(initialDeviceCode);
   const [controllerId, setControllerId] = useState("");
   const [onboardingPort, setOnboardingPort] = useState(String(KIOSK_PORT));
+  const [useLaptopHotspot, setUseLaptopHotspot] = useState(false);
   const [onboardingError, setOnboardingError] = useState("");
   const [copyingOnboarding, setCopyingOnboarding] = useState(false);
   // Tên và mật khẩu Wi-Fi chỉ giữ trong trang này, không lưu vào trình duyệt.
@@ -72,7 +73,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
     && !["Rejected", "Revoked", "Maintenance"].includes(target.edgeState)
     && target.linkStatus !== "Maintenance";
   const onboardingScript = canOnboard
-    ? railOnboardingScript({ kioskId: chosen.id, kioskCode: chosen.code, deviceCode: target.deviceCode, lanIp: chosen.lanIp, port: onboardingPort, reconnect })
+    ? railOnboardingScript({ kioskId: chosen.id, kioskCode: chosen.code, deviceCode: target.deviceCode, lanIp: chosen.lanIp, port: onboardingPort, reconnect, useLaptopHotspot })
     : "";
   const canBindProfile = Boolean(selectedProfile && kind === "rail" && !reconnect
     && (!selectedProfile.deviceType || selectedProfile.deviceType === kindInfo.deviceType)
@@ -80,7 +81,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
   const bindingEndpoint = (apiOrigin() || "http://localhost:5080") + "/api/controllers/bind-prepared-rail";
   const profileOptions = canBindProfile ? {
     kioskId: chosen.id, kioskCode: chosen.code, deviceCode: selectedProfile.deviceCode,
-    lanIp: chosen.lanIp, port: onboardingPort,
+    lanIp: chosen.lanIp, port: onboardingPort, useLaptopHotspot,
   } : null;
   const onboardingPreview = profileOptions
     ? railOnboardingScript({ ...profileOptions, binding: { url: bindingEndpoint }, masked: true })
@@ -242,7 +243,12 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
             {(canBindProfile || (kind === "rail" && chosen && target?.kioskId === chosen.id)) && (
               <div className="mt-4 rounded-lg border border-[#c9dfd9] p-3">
                 <h3 className="text-sm font-semibold">{reconnect ? "Nối lại" : "Cài"} {target?.deviceCode || selectedProfile?.deviceCode} vào {chosen.code}</h3>
-                <p className="mt-1 text-xs text-[#526f79]">{canBindProfile ? "Cắm ESP32-P4 và dán lệnh vào PowerShell. Lệnh tự dò cổng COM. Khi chọn nạp firmware mới, lệnh tự cài công cụ còn thiếu. Xác nhận mã mạch trước khi ghép hồ sơ." : reconnect ? "Cắm ESP32-P4 vào máy chạy Kiosk đích và mở PowerShell. Nhấn Enter ở ô Wi‑Fi để dùng mạng hiện tại." : "Cắm ESP32-P4 vào máy chạy Kiosk và mở PowerShell. Lệnh tự dò cổng COM và tự cài công cụ còn thiếu khi bạn chọn nạp firmware mới."} Khi PowerShell báo đã đăng ký, bấm Làm mới rồi Duyệt trên Web để kiểm tra tiếp tín hiệu mới.</p>
+                <p className="mt-1 text-xs text-[#526f79]">{canBindProfile ? "Cắm ESP32-P4 và dán lệnh vào PowerShell. Lệnh tự dò cổng COM. Khi chọn nạp firmware mới, lệnh tự cài công cụ còn thiếu. Xác nhận mã mạch trước khi ghép hồ sơ." : reconnect ? "Cắm ESP32-P4 vào máy chạy Kiosk đích và mở PowerShell." : "Cắm ESP32-P4 vào máy chạy Kiosk và mở PowerShell. Lệnh tự dò cổng COM và tự cài công cụ còn thiếu khi bạn chọn nạp firmware mới."} Khi PowerShell báo đã đăng ký, bấm Làm mới rồi Duyệt trên Web để kiểm tra tiếp tín hiệu mới.</p>
+                <label className="mt-3 flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={useLaptopHotspot} disabled={copyingOnboarding} onChange={event => setUseLaptopHotspot(event.target.checked)} />
+                  Dùng Wi-Fi phát từ laptop
+                </label>
+                {useLaptopHotspot && <p className="mt-1 text-xs text-[#526f79]">Lệnh lấy cấu hình hotspot trên máy chạy Kiosk và gửi qua USB. RailCam cần firmware hỗ trợ hotspot tự động. {reconnect ? "Nếu mạch chưa hỗ trợ, cập nhật firmware ở phần Cài Controller trước." : "Lần đầu dùng tính năng này, chọn 1 để nạp firmware mới."}</p>}
                 <div className="mt-2 flex flex-wrap items-end gap-3">
                   <label className="text-sm">Cổng TCP đang chạy
                     <input className={field + " mt-1 block w-28"} inputMode="numeric" maxLength={5} value={onboardingPort} disabled={copyingOnboarding} onChange={event => setOnboardingPort(event.target.value)} />
