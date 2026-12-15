@@ -16,7 +16,7 @@ function DeviceTable({ rows, page, pageSize, onPage, onPageSize, selectedId, onO
         <table className="system-table w-full min-w-[720px] text-left text-sm">
           <thead>
             <tr className="border-b border-[#dcebe8] text-[11px] tracking-[0.08em] text-[#54747e] uppercase">
-              {(controllerView ? ["Controller", "Phần cứng", "Khu vực / vị trí", "IP / kết nối", "Trạng thái", "Heartbeat", "Firmware", "Sensor / RAS", "Thao tác"] : ["Mã / tên", "Loại", "Khu vực", "Kết nối", "Trạng thái", "Last seen", "Thao tác"]).map((label) => (
+              {(controllerView ? ["Mã Controller", "Tên Controller", "Phần cứng", "Khu vực / vị trí", "IP / kết nối", "Trạng thái", "Heartbeat", "Firmware", "Sensor / RAS", "Thao tác"] : ["Mã / tên", "Loại", "Khu vực", "Kết nối", "Trạng thái", "Last seen", "Thao tác"]).map((label) => (
                 <th key={label} className="px-2 py-2 font-semibold">{label}</th>
               ))}
             </tr>
@@ -24,7 +24,7 @@ function DeviceTable({ rows, page, pageSize, onPage, onPageSize, selectedId, onO
           <tbody>
             {visible.length === 0 ? (
               <tr>
-                <td colSpan={controllerView ? 9 : 7} className="px-2 py-6 text-[#526f79]">Không có thiết bị khớp bộ lọc.</td>
+                <td colSpan={controllerView ? 10 : 7} className="px-2 py-6 text-[#526f79]">Không có thiết bị khớp bộ lọc.</td>
               </tr>
             ) : visible.map((row) => (
               <tr
@@ -35,9 +35,13 @@ function DeviceTable({ rows, page, pageSize, onPage, onPageSize, selectedId, onO
                 ].join(" ")}
               >
                 <td className="px-2 py-3">
-                  <button type="button" onClick={() => onOpen(row)} className="font-semibold text-[#13796e] inline-flex items-center gap-2">{controllerView && <Cpu size={17}/>} {row.code}</button>
-                  <div className="text-xs text-[#526f79]">{row.name}</div>
+                  <button type="button" onClick={() => onOpen(row)} className="font-semibold text-[#13796e] inline-flex items-center gap-2 text-left">
+                    {controllerView && <Cpu size={17} className="shrink-0" aria-hidden="true"/>}
+                    <span className={controllerView ? "max-w-60 wrap-anywhere" : undefined}>{row.code}</span>
+                  </button>
+                  {!controllerView && <div className="text-xs text-[#526f79]">{row.name}</div>}
                 </td>
+                {controllerView && <td className="px-2 py-3"><span className="block max-w-48 wrap-anywhere">{row.raw.name?.trim() || "—"}</span></td>}
                 <td className="px-2 py-3">
                   <div>{row.typeLabel}</div>
                   {row.hardware ? <div className="text-xs text-[#54747e]">{row.hardware}</div> : null}

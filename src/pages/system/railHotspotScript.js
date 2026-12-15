@@ -80,7 +80,7 @@ export const RAIL_HOTSPOT_SERIAL = [
   "  $ack = $serial.ReadExisting()",
   "  if ($ack -match 'hotspot-busy') { Say 'LOI' 'Ray đang chạy. Chờ ray đứng yên rồi chạy lại lệnh.'; return }",
   "  if ($ack -match 'hotspot-invalid|hotspot-save-failed') { Say 'LOI' 'RailCam chưa lưu được cấu hình hotspot.'; return }",
-  "  if ($ack -notmatch 'hotspot-saved' -and $ack -match 'khong hieu lenh') { Say 'LOI' 'Firmware chưa hỗ trợ hotspot tự động. Ở Bước 3 chọn 1 để cập nhật firmware rồi thử lại.'; return }",
+  "  if ($ack -notmatch 'hotspot-saved' -and $ack -match 'khong hieu lenh') { Say 'LOI' 'Mạch chưa hỗ trợ hotspot qua USB. Chạy lại Bước 3 với Wi-Fi 2,4 GHz có sẵn.'; return }",
   "} catch {",
   "  # Sau khi nhận lệnh, mạch có thể khởi động lại và làm COM biến mất trước khi đọc được phản hồi.",
   "  if (-not $status) { Say 'LOI' 'Không đọc được mạch qua cổng COM đã chọn.'; return }",

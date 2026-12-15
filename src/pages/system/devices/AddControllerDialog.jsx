@@ -21,7 +21,7 @@ export default function AddControllerDialog({ areas, onClose, onCreated, onProvi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
-  const profileCode = useRef("");
+  const preparationId = useRef("");
   const selectedKind = CONTROLLER_KINDS.find(item => item.key === kind);
   const usesKiosk = Boolean(selectedKind && (mode === "auto" || kind !== "sensor"));
   const area = areas.find(item => item.id === areaId && item.isActive);
@@ -74,9 +74,9 @@ export default function AddControllerDialog({ areas, onClose, onCreated, onProvi
     lock.current = true;
     setBusy(true);
     try {
-      profileCode.current ||= "CTRL-" + crypto.randomUUID().toUpperCase();
-      await api.createDevice({
-        deviceCode: profileCode.current,
+      preparationId.current ||= crypto.randomUUID();
+      const created = await api.createDevice({
+        preparationId: preparationId.current,
         deviceType: selectedKind.deviceType,
         prepareOnly: true,
         kioskId: kiosk?.id ?? null,
@@ -84,7 +84,8 @@ export default function AddControllerDialog({ areas, onClose, onCreated, onProvi
         farmingAreaId: area.id,
         installationLocation: location.trim() || null,
       });
-      onCreated(profileCode.current);
+      if (!created?.deviceCode) throw new Error("Backend chưa trả mã hồ sơ Controller.");
+      onCreated(created.deviceCode);
     } catch (err) {
       setError(err.message || "Không tạo được hồ sơ Controller.");
     } finally {
@@ -146,11 +147,12 @@ export default function AddControllerDialog({ areas, onClose, onCreated, onProvi
             <label className="block text-sm">Vị trí lắp đặt
               <input maxLength={200} className={field} value={location} disabled={busy} onChange={event => setLocation(event.target.value)} />
             </label>
-            <p className="text-xs text-[#54747e]">Hệ thống cấp mã hồ sơ khi lưu. Mã mạch và MAC sẽ được firmware báo khi đăng ký thiết bị.</p>
+            <p className="text-xs text-[#54747e]">Mỗi hồ sơ có một mã riêng. Với RailCam, mã này được giữ nguyên khi gán mạch.</p>
           </> : selectedKind && (
             <p className="text-xs text-[#54747e]">{kind === "sensor"
               ? "Cảm biến gửi dữ liệu trực tiếp lên máy chủ. Xem hướng dẫn kết nối ở bước tiếp theo."
-              : "Màn tiếp theo mở hướng dẫn theo loại Controller đã chọn."}</p>
+              : kind === "rail" ? "RailCam dùng mã từ mạch. Nếu mạch khác đã dùng mã đó, hệ thống thêm hậu tố số."
+                : "Màn tiếp theo mở hướng dẫn theo loại Controller đã chọn."}</p>
           )}
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <div className="flex justify-end gap-2">
