@@ -27,11 +27,11 @@ test("a prepared RailCam command gets the MAC from the connected board and binds
   assert.match(script, /\$profileCode -and \$bound\.data\.deviceCode -ne \$profileCode/);
   assert.match(script, /\/api\/info/);
   assert.match(script, /api\/health\/controller-registration/);
-  assert.match(script, /api\/telemetry\/snapshots/);
+  assert.match(script, /api\/telemetry\/latest\?mac=/);
   const preview = railOnboardingScript({
     ...profile, binding: { url: "https://example.test/api/controllers/bind-prepared-rail" }, masked: true,
   });
-  assert.ok(preview.indexOf("Write-Warning") < preview.indexOf("if (-not (Confirm-RunningKiosk"));
+  assert.ok(preview.indexOf("Write-Warning") < preview.indexOf("$kioskPort = Find-RunningKioskPort"));
   assert.ok(preview.includes("$bindingTicket = " + psQuote(MASK)));
   assert.match(script, /Dán mã ghép mới.*-AsSecureString/);
   assert.doesNotMatch(script, /idf\.py|git clone|WriteLine\('identity /);
@@ -46,7 +46,7 @@ test("automatic RailCam setup checks the code allocated by the backend at the Ki
   assert.match(script, /Đăng ký tự động mạch/);
   assert.match(script, /\$expectedDevice = \$bound\.data\.deviceCode/);
   assert.match(script, /\$registrationPath \+ \[Uri\]::EscapeDataString\(\$expectedDevice\)/);
-  assert.match(script, /\$_.deviceCode -eq \$expectedDevice -and \$_.mac -eq \$hardware.mac/);
+  assert.match(script, /\$snap.deviceCode -eq \$expectedDevice -and \$snap.mac -eq \$hardware.mac/);
 });
 
 test("Controller choices only include the selected Kiosk and separate profiles that have no board", () => {
@@ -74,11 +74,11 @@ test("RailCam onboarding checks the selected Kiosk and connects using the instal
   const script = railOnboardingScript(settings);
   assert.match(script, /\$kioskPort = 8092/);
   assert.match(script, /Read-Host .* -AsSecureString/);
-  assert.ok(script.indexOf("Confirm-RunningKiosk $kioskPort") < script.indexOf("GetPortNames"));
+  assert.ok(script.indexOf("$kioskPort = Find-RunningKioskPort") < script.indexOf("GetPortNames"));
   assert.doesNotMatch(script, /Invoke-RailIdf|git clone|firmware mới/);
   assert.match(script, /registration.*controller-registration/);
-  assert.match(script, /\$_.receivedAt -ge \$started/);
-  assert.doesNotMatch(script, /erase-flash|Stop-Process|8090/);
+  assert.match(script, /\$snapshot.receivedAt -ge \$started/);
+  assert.doesNotMatch(script, /erase-flash|Stop-Process|\$kioskPort = 8090/);
   assert.equal(railOnboardingScript({ ...settings, port: "65536" }), "");
   assert.equal(railOnboardingScript({ ...settings, deviceCode: "ESP32-OTHER" }), "");
 });
@@ -92,8 +92,10 @@ test("RailCam transfer connects to the selected Kiosk and checks a fresh signal 
   assert.match(script, /\$kioskPort = 8092/);
   assert.match(script, /\$physicalCode = 'RailCam-8546'/);
   assert.match(script, /\$hardware.mac -replace ':', ''\) -ne \$expectedMac/);
-  assert.match(script, /api\/telemetry\/snapshots/);
-  assert.doesNotMatch(script, /idf\.py|git clone|Confirm-Nap|8090/);
+  assert.match(script, /api\/telemetry\/latest\?mac=/);
+  assert.match(script, /Watch-RailConnection \$snapshot/);
+  assert.match(script, /Ctrl\+C/);
+  assert.doesNotMatch(script, /idf\.py|git clone|Confirm-Nap|\$kioskPort = 8090/);
 });
 
 test("RailCam hotspot mode gets the laptop address and programs the selected board over USB", () => {
@@ -186,7 +188,10 @@ test("Kiosk setup reports skipped updates and existing processes without overwri
   assert.match(script, /git pull --ff-only/);
   assert.match(script, /if \(\$LASTEXITCODE -ne 0\)/);
   assert.match(script, /dùng Kiosk đang chạy, 2: thiết lập lại, 0: hủy/);
-  assert.match(script, /while \(Get-NetTCPConnection -LocalPort 8090/);
+  assert.match(script, /Find-FreeKioskPort \$kioskPort/);
+  assert.match(script, /Confirm-RunningKiosk \$kioskPort -Probe/);
+  assert.match(script, /CrabSense\\Kiosks/);
+  assert.doesNotMatch(script, /Stop-Process/);
   assert.match(script, /dùng khóa Kiosk hiện tại, 2: đăng ký lại bằng mã mới/);
   assert.ok(script.indexOf("dùng Kiosk đang chạy") < script.indexOf("git fetch origin"));
   assert.ok(script.indexOf("$shouldReplaceKey -and (Read-Host") < script.indexOf("-ExpectedKioskId $expectedKioskId"));
@@ -241,7 +246,7 @@ test("generated setup and diagnostics verify the running Kiosk before touching a
   const controller = setupScript({ ...args, part: "controller" });
   assert.match(controller, /\$expectedKioskId = 'kiosk-id'/);
   assert.match(controller, /\$expectedDevice = 'RailCam-8546'/);
-  assert.ok(controller.indexOf("if (-not (Confirm-RunningKiosk 8090)) { return }") < controller.indexOf("GetPortNames"));
+  assert.ok(controller.indexOf("$kioskPort = Find-RunningKioskPort") < controller.indexOf("GetPortNames"));
   assert.match(setupScript({ ...args, part: "kiosk" }), /-ExpectedKioskId \$expectedKioskId/);
   assert.match(checkScript(args), /\$info\.deviceCode -ne \$code/);
 });
@@ -307,7 +312,7 @@ test("the script splits into a Kiosk part and a controller part wrapped in one b
   assert.match(controller, /SerialPort/);
   assert.match(controller, /\$ssid = 'Nha Cua'/);
   assert.doesNotMatch(controller, /git clone|dotnet run|\$code/);
-  assert.match(controller, /Kiosk chưa chạy ở cổng 8090/);
+  assert.match(controller, /\$kioskPort = Find-RunningKioskPort \$kioskPort/);
   assert.match(all, /clone/);
   assert.match(all, /SerialPort/);
   for (const script of [kiosk, controller, all]) {
@@ -392,11 +397,12 @@ test("open-port script is idempotent, needs admin and only opens the local subne
   assert.match(text, /-RemoteAddress LocalSubnet/);
   assert.match(text, /Remove-NetFirewallRule/);
   assert.match(text, /\$rule = 'CrabSense Kiosk 8090'/);
+  assert.match(openPortScript({ kioskId: "kiosk-012" }), /\$port = Find-RunningKioskPort \$port[\s\S]*New-NetFirewallRule/);
 });
 
 test("steps are numbered 1 kiosk, 2 open port, 3 controller, 4 check", () => {
   assert.match(setupScript({ backendUrl: "http://x", part: "kiosk" }), /bước 1/);
   assert.match(setupScript({ backendUrl: "http://x", part: "controller" }), /bước 3/);
   assert.match(checkScript({ kind: "rail" }), /bước 4/);
-  assert.match(setupScript({ backendUrl: "http://x", part: "kiosk" }), /bước 2/);
+  assert.match(setupScript({ backendUrl: "http://x", part: "kiosk" }), /Bước 2–4/);
 });

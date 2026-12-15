@@ -6,7 +6,7 @@ import {Panel,DataTable,SystemState} from "../../components/system/SystemChrome"
 import {controllerLinkReason} from "./controllerLinkReason.js";
 import {formatWhen} from "./deviceModel";
 import ControllerConnectGuide from "./ControllerConnectGuide";
-import { CONTROLLER_KINDS, isPreparedControllerCode, isRailController, liveCode, needsRailBoard } from "./controllerGuide";
+import { CONTROLLER_KINDS, isRailController, liveCode, needsRailBoard } from "./controllerGuide";
 const field="mt-1 w-full rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] px-3 py-2 text-sm";
 const col=(key,label,render)=>({key,label,render});
 const areaStorageKey="crabsense.kiosk.selectedArea";
@@ -106,20 +106,23 @@ export default function ControllerProvisioning({deviceNames}){
      }:current);
    }
    setTransferTargets(current=>({...current,[device.id]:""}));
-   if(isPreparedControllerCode(device.deviceCode)&&!device.mac)
-     return "Đã chuyển hồ sơ "+device.deviceCode+" sang "+target.code+". Hồ sơ đang chờ lắp đặt.";
+   const moved=updated?.id===device.id?{...device,...updated}:device;
+   const needsBoard=needsRailBoard(moved);
    setParams(current=>{
      const next=new URLSearchParams(current);
      next.set("areaId",area);
      next.set("kioskId",target.id);
-     next.set("setupCode",device.deviceCode);
-     next.delete("setupId");
-     next.set("reconnect","1");
-     if(device.deviceType==="esp32-rail")next.set("controllerKind","rail");
+     next.set("setupCode",moved.deviceCode);
+     next.set("setupId",moved.id);
+     if(needsBoard)next.delete("reconnect");
+     else next.set("reconnect","1");
+     if(moved.deviceType==="esp32-rail"||isRailController(moved.deviceCode))next.set("controllerKind","rail");
      else next.delete("controllerKind");
      return next;
    });
-   return "Đã chuyển "+device.deviceCode+" sang "+target.code+". Nối lại mạch và duyệt khi yêu cầu đăng ký xuất hiện.";
+   return "Đã chuyển "+moved.deviceCode+" sang "+target.code+". "+(needsBoard
+     ?"Sao chép lệnh gán mạch ở Bước 3."
+     :"Nối lại mạch và duyệt khi yêu cầu đăng ký xuất hiện.");
  }
  function kioskActions(kiosk) {
    const revoked=kiosk.status==="Revoked";
