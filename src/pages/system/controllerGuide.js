@@ -24,14 +24,23 @@ export const CONTROLLER_KINDS = [
   { key: "water", label: "Phân tích chất lượng nước", deviceType: "esp32-waterbench", auto: false },
 ];
 export const isPreparedControllerCode = code => /^CTRL-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(code || "");
-export const isControllerOfKind = (kind, code) => !isPreparedControllerCode(code)
-  && (kind === "rail" ? isRailController(code) : Boolean(code) && !isRailController(code));
+export const isControllerOfKind = (kind, code, deviceType) => {
+  const rail = isRailController(code) || deviceType === "esp32-rail";
+  return kind === "rail" ? rail : Boolean(code) && !isPreparedControllerCode(code) && !rail;
+};
+export function needsRailBoard(controller) {
+  return (controller.deviceType === "esp32-rail" || isRailController(controller.deviceCode)) && !controller.mac
+    && (isPreparedControllerCode(controller.deviceCode) || ["Rejected", "Revoked", "Unprovisioned"].includes(controller.edgeState));
+}
 
 export function selectKioskControllers(controllers, kioskId, kind) {
   const assigned = kioskId ? controllers.filter(controller => controller.kioskId === kioskId) : [];
+  const needsBoard = controller => needsRailBoard(controller)
+    || (!controller.deviceType && isPreparedControllerCode(controller.deviceCode));
   return {
-    registered: assigned.filter(controller => isDeviceCode(controller.deviceCode) && isControllerOfKind(kind, controller.deviceCode)),
-    prepared: assigned.filter(controller => isPreparedControllerCode(controller.deviceCode)),
+    registered: assigned.filter(controller => !needsBoard(controller) && isDeviceCode(controller.deviceCode)
+      && isControllerOfKind(kind, controller.deviceCode, controller.deviceType)),
+    prepared: assigned.filter(needsBoard),
   };
 }
 
@@ -50,7 +59,7 @@ const online = state => state === "Approved" || state === "Online";
  */
 export function guideSteps(kiosks = [], controllers = [], kind = "rail", scope) {
   const live = kiosks.filter(kiosk => kiosk.status !== "Revoked" && (!scope || kiosk.id === scope.kioskId));
-  const rails = controllers.filter(item => isControllerOfKind(kind, item.deviceCode) && (!scope ||
+  const rails = controllers.filter(item => isControllerOfKind(kind, item.deviceCode, item.deviceType) && (!scope ||
     (scope.kioskId && scope.deviceCode && item.kioskId === scope.kioskId && item.deviceCode.toLowerCase() === scope.deviceCode.toLowerCase())));
   const approved = rails.filter(item => online(item.edgeState));
   const pending = rails.filter(item => item.edgeState === "Pending" || item.edgeState === "Rejected");
@@ -111,7 +120,7 @@ export const isWifiPassword = value => { const text = String(value ?? ""); retur
 export const MASK = "••••••••";
 
 const RAIL_STATUS_HELPERS = [
-  "$pattern = '(RailCam-[0-9A-Fa-f]{4}) ip (.+?) kiosk (\\S+)'",
+  "$pattern = '(?m)^(RailCam-[0-9A-Fa-f]{4}(?:-[0-9]+)?|CTRL-[0-9A-Fa-f-]{36}) ip (.+?) kiosk (\\S+)'",
   "$isIp = '^(?!192\\.168\\.4\\.1$)\\d+\\.\\d+\\.\\d+\\.\\d+$'",
   "function Read-RailStatus($port) {",
   "  $port.DiscardInBuffer()",
@@ -120,7 +129,7 @@ const RAIL_STATUS_HELPERS = [
   "  if ($reply -match $pattern) {",
   "    $result = @{ Code = $Matches[1]; Ip = $Matches[2]; Kiosk = $Matches[3]; SsidHex = '' }",
   "    if ($reply -match '(?m)^ssid_hex ([0-9a-f]+|-)\\r?$') { $result.SsidHex = $Matches[1] }",
-  "    return $result",
+    "    return $result",
   "  }",
   "}",
   "function Open-RailPort($name) {",
@@ -143,7 +152,7 @@ const RAIL_STATUS_HELPERS = [
 
 const RAIL_SERIAL = [
   "$ports = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\\((COM\\d+)\\)' -and $_.Name -notmatch 'Bluetooth' } | ForEach-Object { [void]($_.Name -match '\\((COM\\d+)\\)'); $Matches[1] } | Sort-Object -Unique)",
-  "if (-not $ports) { $ports = @([IO.Ports.SerialPort]::GetPortNames()) }",
+  "if ($provisioningCom) { $ports = @($provisioningCom) } elseif (-not $ports) { $ports = @([IO.Ports.SerialPort]::GetPortNames()) }",
   "if ($provisioningCom) { $ports = @($provisioningCom) }",
   "$candidates = @(foreach ($name in $ports) {",
   "  try {",
@@ -179,8 +188,8 @@ const RAIL_SERIAL = [
   "    Start-Sleep -Milliseconds 800",
   "    if ($port.ReadExisting() -notmatch 'da luu wifi') { Say 'LOI' 'Mạch chưa báo đã lưu Wi-Fi.'; return }",
   "    $port.Dispose(); $port = $null",
-  "    $resetChoice = (Read-Host 'Bấm Reset trên RailCam, rồi nhấn Enter để xác nhận mạng mới, hoặc 0 để dừng').Trim()",
-  "    if ($resetChoice -eq '0') { return }",
+  "    $resetChoice = (Read-Host 'Bấm Reset trên RailCam. 1: kiểm tra mạng mới, 0: hủy').Trim()",
+  "    if ($resetChoice -ne '1') { return }",
   "    for ($attempt = 0; $attempt -lt 14; $attempt++) {",
   "      Start-Sleep -Seconds 4; $status = $null",
   "      try { if (-not $port) { $port = Open-RailPort $selected.Name }; $status = Read-RailStatus $port }",
@@ -562,7 +571,7 @@ export function openPortScript({ port = KIOSK_PORT } = {}) {
 export const isIpv4 = value => /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/.test(String(value || "").trim());
 
 /** boardIp: IP mạch lấy từ bảng Controller (có thể trống: lệnh sẽ hỏi). deviceCode: mã controller cần kiểm tra. */
-export function checkScript({ kind = "rail", deviceCode = "", boardIp = "", kioskId = "", kioskCode = "", port = KIOSK_PORT } = {}) {
+export function checkScript({ kind = "rail", deviceCode = "", boardMac = "", boardIp = "", kioskId = "", kioskCode = "", port = KIOSK_PORT } = {}) {
   const code = isDeviceCode(deviceCode.trim()) ? deviceCode.trim() : "";
   const board = isIpv4(boardIp) ? String(boardIp).trim() : "";
   const checkBoard = kind === "rail";
@@ -574,6 +583,7 @@ export function checkScript({ kind = "rail", deviceCode = "", boardIp = "", kios
     "  $expectedKioskId = " + psQuote(kioskId),
     "  $expectedKioskCode = " + psQuote(kioskCode),
     "  $code = " + psQuote(code),
+    "  $expectedMac = " + psQuote(boardMac.replace(/[:-]/g, "")),
     "  $boardIp = " + psQuote(board),
     "  function Say($mark, $text) { Write-Host ('[{0}] {1}' -f $mark, $text) }",
     ...KIOSK_SESSION_HELPER.map(line => "  " + line),
@@ -592,7 +602,7 @@ export function checkScript({ kind = "rail", deviceCode = "", boardIp = "", kios
       "  # 3. Mạch có trả lời và đang trỏ đúng Kiosk không",
       "  if (-not $boardIp) { $boardIp = Read-Host 'IP của mạch (xem cột IP ở bảng Controller tự đăng ký)' }",
       "  if ($boardIp -notmatch '^((25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1?\\d?\\d)$') { Say 'LOI' 'Địa chỉ IP mạch không hợp lệ.'; return }",
-      "  try { $info = Invoke-RestMethod ('http://' + $boardIp + '/api/info') -MaximumRedirection 0 -TimeoutSec 6; if ($code -and $info.deviceCode -ne $code) { Say 'LOI' ('IP này thuộc mạch ' + $info.deviceCode + ', cần ' + $code + '.'); return }; $code = $info.deviceCode; Say 'OK' ('Mạch ' + $code + ' trả lời, địa chỉ Kiosk trong mạch: ' + $info.kioskUrl); $want = 'http://' + $ip + ':' + $port; if ($info.kioskUrl -ne $want) { Say 'CHU Y' ('Mạch đang trỏ ' + $info.kioskUrl + ' nhưng Kiosk ở ' + $want + '. Chạy lại lệnh nối controller ở Bước 3.') } } catch { Say 'LOI' ('Không gọi được mạch ' + $boardIp + '. Kiểm tra mạch bật nguồn và cùng Wi-Fi với máy này.'); return }",
+      "  try { $info = Invoke-RestMethod ('http://' + $boardIp + '/api/info') -MaximumRedirection 0 -TimeoutSec 6; if (($expectedMac -and ($info.mac -replace '[:-]', '') -ne $expectedMac) -or (-not $expectedMac -and $code -and $info.deviceCode -ne $code)) { Say 'LOI' ('IP này thuộc mạch ' + $info.deviceCode + ' · ' + $info.mac + '. Kiểm tra lại IP của hồ sơ ' + $code + '.'); return }; if (-not $code) { $code = $info.deviceCode }; Say 'OK' ('Mạch ' + $info.deviceCode + ' trả lời, địa chỉ Kiosk: ' + $info.kioskUrl); $want = 'http://' + $ip + ':' + $port; if ($info.kioskUrl -ne $want) { Say 'CHU Y' ('Mạch đang trỏ ' + $info.kioskUrl + ' nhưng Kiosk ở ' + $want + '. Chạy lại lệnh nối controller ở Bước 3.') } } catch { Say 'LOI' ('Không gọi được mạch ' + $boardIp + '. Kiểm tra mạch bật nguồn và cùng Wi-Fi với máy này.'); return }",
     ] : []),
     "  # 4. Kiosk có nhận tín hiệu của controller không",
     "  try { $snap = Invoke-RestMethod ('http://localhost:' + $port + '/api/telemetry/snapshots') -TimeoutSec 6 } catch { Say 'LOI' 'Không đọc được danh sách tín hiệu của Kiosk.'; return }",
@@ -603,17 +613,21 @@ export function checkScript({ kind = "rail", deviceCode = "", boardIp = "", kios
   ].join("\n");
 }
 
-export function railOnboardingScript({ kioskId, kioskCode, deviceCode, lanIp, port, reconnect = false, binding, masked = false, useLaptopHotspot = false }) {
-  const prepared = isPreparedControllerCode(deviceCode);
+export function railOnboardingScript({ kioskId, kioskCode, deviceCode, boardMac, lanIp, port, reconnect = false, binding, masked = false, useLaptopHotspot = false }) {
+  const prepared = Boolean(binding);
+  const validCode = isPreparedControllerCode(deviceCode) || /^RailCam-[0-9a-f]{4}(?:-[0-9]+)?$/i.test(deviceCode || "");
   if (!kioskId || !/^[0-9]{1,5}$/.test(String(port)) || port < 1 || port > 65535) return "";
-  if (prepared ? !binding?.url || (!masked && !binding.ticket) || reconnect : !/^RailCam-[0-9a-f]{4}$/i.test(deviceCode)) return "";
-  const fw = FIRMWARE.rail;
+  if (prepared ? !binding.url || (!masked && !binding.ticket) || reconnect || (!binding.automatic && !validCode) : !validCode) return "";
+  const macKey = String(boardMac || "").replace(/[:-]/g, "");
+  const physicalCode = /^[0-9a-f]{12}$/i.test(macKey) ? "RailCam-" + macKey.slice(-4) : /^RailCam-[0-9a-f]{4}$/i.test(deviceCode || "") ? deviceCode : "";
   const body = [
     "$ErrorActionPreference = 'Stop'",
     ...(prepared && masked ? ["Write-Warning 'Bản xem trước. Bấm Sao chép lệnh trên Web để lấy mã ghép.'; return"] : []),
     "$expectedKioskId = " + psQuote(kioskId),
     "$expectedKioskCode = " + psQuote(kioskCode),
     "$expectedDevice = " + psQuote(prepared ? "" : deviceCode),
+    "$expectedMac = " + psQuote(prepared ? "" : macKey),
+    "$physicalCode = " + psQuote(prepared ? "" : physicalCode),
     ...(!useLaptopHotspot ? ["$ip = " + psQuote(isIpv4(lanIp) ? lanIp : "")] : []),
     "$kioskPort = " + Number(port),
     "function Say($mark, $text) { Write-Host ('[{0}] {1}' -f $mark, $text) }",
@@ -621,16 +635,9 @@ export function railOnboardingScript({ kioskId, kioskCode, deviceCode, lanIp, po
     ...RAIL_STATUS_HELPERS,
     "if (-not (Confirm-RunningKiosk $kioskPort)) { return }",
     "$local = 'http://127.0.0.1:' + $kioskPort",
-    ...(!prepared ? [
-      "$registration = $local + '/api/health/controller-registration/' + " + psQuote(deviceCode),
-      "try { $null = Invoke-RestMethod $registration -MaximumRedirection 0 -TimeoutSec 5 }",
-      ...(useLaptopHotspot ? [
-        "catch {",
-        "  if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { $registration = $null }",
-        "  else { Say 'LOI' 'Không xác minh được API đăng ký RailCam của Kiosk.'; return }",
-        "}",
-      ] : ["catch { Say 'LOI' 'Kiosk chưa hỗ trợ kiểm tra đăng ký RailCam. Cập nhật Kiosk rồi chạy lại.'; return }"]),
-    ] : []),
+    "$registrationPath = $local + '/api/health/controller-registration/'",
+    "try { $probe = Invoke-RestMethod ($registrationPath + 'RailCam-0000') -MaximumRedirection 0 -TimeoutSec 5 } catch { Say 'LOI' 'Không gọi được kiểm tra đăng ký của Kiosk.'; return }",
+    "if ($probe.railProfileMapping -ne $true) { Say 'LOI' 'Kiosk chưa hỗ trợ nối RailCam theo MAC. Cập nhật phần mềm Kiosk rồi chạy lại.'; return }",
     ...(!useLaptopHotspot ? [
       "$localIps = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.AddressState -eq 'Preferred' -and $_.IPAddress -notmatch '^(127\\.|169\\.254\\.)' } | Select-Object -ExpandProperty IPAddress)",
       "if ($ip -notin $localIps) {",
@@ -641,85 +648,36 @@ export function railOnboardingScript({ kioskId, kioskCode, deviceCode, lanIp, po
     ] : []),
     "$ports = @([IO.Ports.SerialPort]::GetPortNames())",
     "if (-not $ports) { Say 'LOI' 'Cắm RailCam bằng USB rồi chạy lại.'; return }",
-    "$portDevices = @(Get-CimInstance Win32_PnPEntity -Filter \"PNPClass = 'Ports'\" -ErrorAction SilentlyContinue)",
-    "$portDetails = @(foreach ($device in $portDevices) {",
-    "  if ($device.Name -match '\\((COM\\d+)\\)' -and $Matches[1] -in $ports) {",
-    "    [PSCustomObject]@{ Name = $Matches[1]; Label = $device.Name; NativeEsp = $device.PNPDeviceID -match 'VID_303A&PID_1001(?:[&\\\\]|$)' }",
+    "$bluetoothPorts = @(Get-CimInstance Win32_PnPEntity -Filter \"PNPClass = 'Ports'\" -ErrorAction SilentlyContinue |",
+    "  Where-Object { $_.Name -match 'Bluetooth' -and $_.Name -match '\\((COM\\d+)\\)' } | ForEach-Object { [regex]::Match($_.Name, '\\((COM\\d+)\\)').Groups[1].Value })",
+    "Say 'OK' ('Đang dò RailCam trên ' + ($ports -join ', '))",
+    "$choices = @(foreach ($name in ($ports | Where-Object { $_ -notin $bluetoothPorts })) {",
+    "  try { $detectedStatus = Get-RailStatusOnCom $name 1 } catch { continue }",
+    "  if ($detectedStatus -and (-not $physicalCode -or $detectedStatus.Code -eq $physicalCode)) {",
+    "    [PSCustomObject]@{ Name = $name; Status = $detectedStatus }",
     "  }",
     "})",
-    "$bluetoothPorts = @($portDetails | Where-Object { $_.Label -match 'Bluetooth' } | Select-Object -ExpandProperty Name)",
-    "$ports = @($ports | Where-Object { $_ -notin $bluetoothPorts })",
-    "if (-not $ports) { Say 'LOI' 'Chưa thấy cổng USB của RailCam. Kiểm tra cáp dữ liệu rồi chạy lại.'; return }",
-    "Say 'OK' ('Đang dò RailCam trên ' + ($ports -join ', '))",
-    "$detected = @(foreach ($name in $ports) {",
-    "  $status = $null",
-    "  try { $status = Get-RailStatusOnCom $name } catch { }",
-    "  $detail = $portDetails | Where-Object Name -eq $name | Select-Object -First 1",
-    "  [PSCustomObject]@{ Name = $name; Status = $status; Detail = $detail }",
-    "})",
-    "$choices = @(if ($expectedDevice) {",
-    "  $detected | Where-Object { $_.Status.Code -eq $expectedDevice }",
-    "} else {",
-    "  $detected | Where-Object { $_.Status -or $_.Detail.NativeEsp }",
-    "})",
-    "if (-not $choices) { $choices = $detected }",
+    "if (-not $choices) { Say 'LOI' 'Không tìm thấy RailCam phù hợp qua USB. Kiểm tra cáp hoặc đóng cửa sổ monitor serial.'; return }",
     "if ($choices.Count -eq 1) {",
     "  $provisioningCom = $choices[0].Name",
-    "  Say 'OK' ('Đã tự chọn cổng ' + $provisioningCom + $(if ($choices[0].Status) { ' · ' + $choices[0].Status.Code }))",
+    "  Say 'OK' ('Đã tự chọn cổng ' + $provisioningCom + ' · ' + $choices[0].Status.Code)",
     "} else {",
-    "  foreach ($item in $choices) {",
-    "    $label = if ($item.Status) { $item.Status.Code } elseif ($item.Detail) { $item.Detail.Label } else { 'Chưa nhận diện được mạch' }",
-    "    Write-Host ('  ' + $item.Name + ' · ' + $label)",
+    "  for ($i = 0; $i -lt $choices.Count; $i++) {",
+    "    $item = $choices[$i]",
+    "    Write-Host ('  {0}. {1} · {2} · {3}' -f ($i + 1), $item.Name, $item.Status.Code, $item.Status.Ip)",
     "  }",
-    "  $provisioningCom = (Read-Host 'Chọn cổng COM của ESP cần cài (Enter để hủy)').Trim()",
-    "  if (-not $provisioningCom) { return }",
+    "  do {",
+    "    $portChoice = (Read-Host 'Nhập số thứ tự của cổng COM (0: hủy)').Trim()",
+    "    if ($portChoice -in '', '0') { return }",
+    "    $portNumber = 0",
+    "    $validPort = [int]::TryParse($portChoice, [ref]$portNumber) -and $portNumber -ge 1 -and $portNumber -le $choices.Count",
+    "    if (-not $validPort) { Say 'CHU Y' ('Chọn một số từ 1 đến ' + $choices.Count + '.') }",
+    "  } until ($validPort)",
+    "  $provisioningCom = $choices[$portNumber - 1].Name",
     "}",
-    "if ($provisioningCom -notin $choices.Name) { Say 'LOI' 'Cổng COM không hợp lệ.'; return }",
-    "try { $before = Get-RailStatusOnCom $provisioningCom 1 }",
-    "catch { Say 'LOI' 'Không mở được cổng COM. Đóng cửa sổ monitor serial rồi thử lại.'; return }",
-    "$knownCode = ($choices | Where-Object Name -eq $provisioningCom).Status.Code",
-    "if ($knownCode -and $before.Code -ne $knownCode) { Say 'LOI' 'Mạch trên cổng COM đã thay đổi. Kiểm tra cáp rồi chạy lại.'; return }",
-    "if ($expectedDevice -and $before -and $before.Code -ne $expectedDevice) { Say 'LOI' ('Cổng COM đang thuộc ' + $before.Code + ', cần ' + $expectedDevice + '.'); return }",
-    ...(reconnect ? [
-      "if (-not $before) { Say 'LOI' 'Mạch chưa trả lời status. Kiểm tra dây USB và cổng COM.'; return }",
-    ] : [
-      "$choice = (Read-Host ('Cổng ' + $provisioningCom + ' cho ' + " + psQuote(deviceCode) + " + '. 1: lấy firmware mới và nạp ESP32-P4, 2: dùng firmware hiện tại, Enter: hủy')).Trim()",
-      "if ($choice -notin '1','2') { return }",
-      "if ($choice -eq '2' -and -not $before) { Say 'LOI' 'Mạch chưa trả lời status. Kiểm tra cáp hoặc chọn nạp firmware.'; return }",
-      "if ($choice -eq '1') {",
-      ...NEED_HELPER.map(line => "  " + line),
-      "  $installApproved = $true",
-      "  if (-not (Need 'git' 'Git' 'Git.Git' $installApproved)) { Say 'LOI' 'Cần Git để tải firmware.'; return }",
-      ...ESP_IDF_SETUP.map(line => "  " + line),
-      "  $repo = " + psQuote(fw.repo),
-      "  $dir = Join-Path $HOME 'CrabSense\\Firmware\\hardware-rail-camera-controller'",
-      "  $branch = " + psQuote(fw.branch),
-      "  if (-not (Test-Path -LiteralPath $dir)) {",
-      "    New-Item -ItemType Directory -Path (Split-Path -Parent $dir) -Force | Out-Null",
-      "    git clone --branch $branch --single-branch $repo $dir",
-      "    if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Không tải được firmware từ GitHub.'; return }",
-      "  }",
-      "  Push-Location -LiteralPath $dir",
-      "  try {",
-      "    $origin = git remote get-url origin",
-      "    if ($LASTEXITCODE -ne 0 -or $origin -ne $repo) { Say 'LOI' 'Thư mục firmware không trỏ đến kho CrabSense.'; return }",
-      "    git fetch origin $branch",
-      "    if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Không lấy được phiên bản mới.'; return }",
-      "    $localChanges = @(git status --porcelain --untracked-files=no)",
-      "    if ($LASTEXITCODE -ne 0 -or $localChanges.Count) { Say 'LOI' 'Thư mục firmware có thay đổi. Lưu thay đổi rồi chạy lại.'; return }",
-      "    git switch $branch",
-      "    if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Không mở được nhánh firmware.'; return }",
-      "    git merge --ff-only ('origin/' + $branch)",
-      "    if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -ne (git rev-parse ('origin/' + $branch))) { Say 'LOI' 'Bản cục bộ khác bản main. Dừng nạp.'; return }",
-      "    Invoke-RailIdf -B build-onboarding '-DIDF_TARGET=esp32p4' '-DSDKCONFIG=sdkconfig.onboarding' build",
-      "    if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Build firmware thất bại.'; return }",
-      "    if ((Read-Host ('Kiểm tra mạch vẫn đang cắm ở ' + $provisioningCom + '. Nhập NAP để xác nhận nạp firmware')).Trim() -ne 'NAP') { return }",
-      "    Invoke-RailIdf -B build-onboarding '-DIDF_TARGET=esp32p4' '-DSDKCONFIG=sdkconfig.onboarding' -p $provisioningCom flash",
-      "    if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Nạp firmware thất bại.'; return }",
-      "    Start-Sleep -Seconds 4",
-      "  } finally { Pop-Location }",
-      "}",
-    ]),
+    "$before = ($choices | Where-Object Name -eq $provisioningCom).Status",
+    "$profileDevice = $expectedDevice",
+    "$expectedDevice = $before.Code",
     ...(useLaptopHotspot ? RAIL_HOTSPOT_NETWORK : [
       "$ssid = Read-Host 'Tên Wi-Fi 2,4 GHz (Enter để giữ mạng đang dùng)'",
       "$wpass = ''",
@@ -731,71 +689,87 @@ export function railOnboardingScript({ kioskId, kioskCode, deviceCode, lanIp, po
       "  if ($wpass -match '[\\r\\n]' -or $wpass.Length -gt 63 -or ($wpass.Length -gt 0 -and $wpass.Length -lt 8)) { Say 'LOI' 'Mật khẩu Wi-Fi phải có 8–63 ký tự hoặc để trống.'; return }",
       "}",
     ]),
+    "function Get-SelectedRailInfo {",
+    "  $current = Get-RailStatusOnCom $provisioningCom 1",
+    "  if (-not $current -or $current.Code -ne $expectedDevice -or $current.Ip -notmatch $isIp) { throw 'RailCam đã đổi hoặc chưa vào mạng.' }",
+    "  $info = Invoke-RestMethod ('http://' + $current.Ip + '/api/info') -MaximumRedirection 0 -TimeoutSec 5",
+    "  if ($info.deviceCode -ne $current.Code -or $info.ipAddress -ne $current.Ip -or $info.kioskUrl -ne $current.Kiosk -or $info.mac -notmatch '^([0-9a-f]{2}:){5}[0-9a-f]{2}$') { throw 'Không xác minh được mã, MAC và địa chỉ Kiosk của mạch.' }",
+    "  return $info",
+    "}",
+    "if (-not $isIp) { $isIp = '^((25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1?\\d?\\d)$' }",
+    "if ($expectedMac -and $before.Ip -match $isIp) {",
+    "  try { $initialInfo = Get-SelectedRailInfo } catch { $initialInfo = $null }",
+    "  if ($initialInfo -and ($initialInfo.mac -replace ':', '') -ne $expectedMac) { Say 'LOI' 'Cổng COM đang thuộc mạch khác MAC của hồ sơ.'; return }",
+    "}",
+    "$started = [DateTimeOffset]::UtcNow",
+    ...(useLaptopHotspot ? RAIL_HOTSPOT_SERIAL : RAIL_SERIAL),
+    "$wpass = ''",
+    "try { $hardware = Get-SelectedRailInfo } catch { Say 'LOI' ('Không đọc được MAC từ RailCam qua mạng LAN. ' + $_.Exception.Message); return }",
+    "if ($expectedMac -and ($hardware.mac -replace ':', '') -ne $expectedMac) { Say 'LOI' 'Mạch vừa nối khác MAC của hồ sơ. Kiểm tra lại cổng COM.'; return }",
     ...(prepared ? [
-      "$serial = $null",
-      "$hardware = $null",
-      "try {",
-      "  $serial = Open-RailPort $provisioningCom",
-      "  for ($attempt = 0; $attempt -lt 4 -and -not $hardware; $attempt++) { $hardware = Read-RailStatus $serial }",
-      "} catch { Say 'LOI' 'Không đọc được mã mạch qua COM.'; return }",
-      "finally { if ($serial) { $serial.Dispose() } }",
-      "if (-not $hardware) { Say 'LOI' 'Mạch chưa trả lời status.'; return }",
-      "if ($before -and $hardware.Code -ne $before.Code) { Say 'LOI' 'Mạch trên cổng COM đã thay đổi.'; return }",
       "$profileCode = " + psQuote(deviceCode),
-      "if ((Read-Host ('Ghép ' + $hardware.Code + ' với hồ sơ ' + $profileCode + ' trên ' + $expectedKioskCode + '? Nhập GHEP để xác nhận')).Trim() -ne 'GHEP') { return }",
+      "$bindingAction = if ($profileCode) { 'Ghép ' + $hardware.mac + ' với hồ sơ ' + $profileCode } else { 'Đăng ký tự động mạch ' + $hardware.mac }",
+      "if ((Read-Host ($bindingAction + ' trên ' + $expectedKioskCode + '. 1: xác nhận ghép, 0: hủy')).Trim() -ne '1') { return }",
       "$bindingUrl = " + psQuote(binding.url),
       "$bindingTicket = " + psQuote(masked ? MASK : binding.ticket),
-      "for ($attempt = 0; $attempt -lt 2; $attempt++) {",
-      "  $bindingBody = @{ ticket = $bindingTicket; deviceCode = $hardware.Code } | ConvertTo-Json -Compress",
+      "if (-not $bindingTicket) { return }",
+      "$reuseOwnerId = $null",
+      "while ($true) {",
+      "  $payload = @{ ticket = $bindingTicket; mac = $hardware.mac }",
+      "  if ($reuseOwnerId) { $payload.reuseOwnerId = $reuseOwnerId }",
+      "  $bindingBody = $payload | ConvertTo-Json -Compress",
       "  try {",
       "    $bound = Invoke-RestMethod $bindingUrl -Method Post -ContentType 'application/json' -Body $bindingBody -MaximumRedirection 0 -TimeoutSec 15",
-      "    if (-not $bound.success -or $bound.data.deviceCode -ne $hardware.Code -or $bound.data.kioskId -ne $expectedKioskId) { Say 'LOI' 'Máy chủ chưa xác nhận ghép đúng mạch và Kiosk.'; return }",
+      "    $boundMac = $bound.data.mac -replace '[:-]', ''",
+      "    if (-not $bound.success -or $boundMac -ne ($hardware.mac -replace '[:-]', '') -or $bound.data.kioskId -ne $expectedKioskId -or ($profileCode -and $bound.data.deviceCode -ne $profileCode)) { Say 'LOI' 'Máy chủ chưa xác nhận ghép đúng mạch và Kiosk.'; return }",
       "    break",
       "  } catch {",
-      "    $reason = ''; try { $reason = ($_.ErrorDetails.Message | ConvertFrom-Json -ErrorAction Stop).message } catch { }",
-      "    if ($attempt -ne 0 -or $reason -notmatch 'Lệnh ghép không còn hiệu lực') { Say 'LOI' ('Không ghép được mạch. ' + $reason); return }",
-      "    Say 'CHU Y' 'Đã nạp xong nhưng mã ghép đã hết hạn. Trên Web, ở Bước 3 của đúng hồ sơ, mở Xem nội dung lệnh rồi chọn Sao chép mã ghép mới.'",
+      "    $failure = $null; try { $failure = $_.ErrorDetails.Message | ConvertFrom-Json -ErrorAction Stop } catch { }",
+      "    $reason = $failure.message",
+      "    if ($failure.boardOwnerId) {",
+      "      Say 'CHU Y' $reason",
+      "      if ($failure.canReuse) {",
+      "        if ((Read-Host '1: dùng lại mạch cho hồ sơ đang cài, 0: hủy').Trim() -ne '1') { return }",
+      "        $reuseOwnerId = $failure.boardOwnerId",
+      "      } else {",
+      "        $reuseOwnerId = $null",
+      "        if ((Read-Host '1: kiểm tra lại sau khi thu hồi và dừng tác vụ, 0: hủy').Trim() -ne '1') { return }",
+      "      }",
+      "      try { $connected = Get-SelectedRailInfo } catch { $connected = $null }",
+      "      if ($connected.mac -ne $hardware.mac) { Say 'LOI' 'Mạch trên cổng COM đã thay đổi hoặc ngắt kết nối.'; return }",
+      "      continue",
+      "    }",
+      "    if ($reason -notmatch 'Lệnh ghép không còn hiệu lực') {",
+      "      if (-not $reason) { $reason = $_.Exception.Message }",
+      "      Say 'LOI' ('Không ghép được mạch. ' + $reason); return",
+      "    }",
+      "    Say 'CHU Y' 'Mạch đã nối mạng nhưng mã ghép đã hết hạn. Trên Web, ở Bước 3 của đúng hồ sơ, mở Xem nội dung lệnh rồi chọn Sao chép mã ghép mới.'",
       "    $replacement = Read-Host 'Dán mã ghép mới rồi nhấn Enter (Enter để hủy)' -AsSecureString",
       "    if (-not $replacement.Length) { return }",
       "    $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($replacement)",
       "    try { $bindingTicket = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr).Trim() }",
       "    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }",
+      "    $reuseOwnerId = $null",
       "  }",
       "}",
       "$expectedDevice = $bound.data.deviceCode",
-    ] : []),
-    "$started = [DateTimeOffset]::UtcNow",
-    ...(useLaptopHotspot ? RAIL_HOTSPOT_SERIAL : RAIL_SERIAL),
-    "$wpass = ''",
+      "if ($expectedDevice -notmatch '^(RailCam-[0-9a-f]{4}(-[0-9]+)?|CTRL-[0-9a-f-]{36})$') { Say 'LOI' 'Máy chủ trả mã controller không hợp lệ.'; return }",
+      "Say 'OK' ('Kiosk sẽ nhận mạch ' + $hardware.deviceCode + ' theo mã hồ sơ ' + $expectedDevice + '.')",
+    ] : ["$expectedDevice = $profileDevice"]),
+    "$registration = $registrationPath + [Uri]::EscapeDataString($expectedDevice)",
     "$deadline = [DateTimeOffset]::UtcNow.AddSeconds(120)",
     "$announcedPending = $false",
-    ...(!prepared && useLaptopHotspot ? [
-      "if (-not $registration) { Say 'CHU Y' 'Đang kiểm tra tín hiệu trực tiếp tại Kiosk. Nếu Web hiện Chờ duyệt, hãy duyệt controller.' }",
-    ] : []),
     "do {",
     "  try {",
-    ...(prepared ? [
-      "    # Repeat the exact binding request to read the current state of the same profile.",
-      "    $statusReply = Invoke-RestMethod $bindingUrl -Method Post -ContentType 'application/json' -Body $bindingBody -MaximumRedirection 0 -TimeoutSec 5",
-      "    $state = $statusReply.data",
-      "    if ($statusReply.success -and $state.deviceCode -eq $expectedDevice -and $state.kioskId -eq $expectedKioskId) {",
-    ] : [
-      ...(useLaptopHotspot ? [
-        "    if (-not $registration) {",
-        "      $snapshot = (Invoke-RestMethod ($local + '/api/telemetry/snapshots') -MaximumRedirection 0 -TimeoutSec 5).data | Where-Object { $_.deviceCode -eq $expectedDevice -and [DateTimeOffset]$_.receivedAt -ge $started } | Select-Object -First 1",
-        "      if ($snapshot) { Say 'OK' ('Kiosk đã nhận tín hiệu mới từ ' + $expectedDevice + '.'); return }",
-        "    }",
-      ] : []),
-      "    $state = if ($registration) { Invoke-RestMethod $registration -MaximumRedirection 0 -TimeoutSec 5 }",
-      "    if ($state -and [DateTimeOffset]$state.reportedAt -ge $started) {",
-    ]),
+    "    $state = Invoke-RestMethod $registration -MaximumRedirection 0 -TimeoutSec 5",
+    "    if ($state -and [DateTimeOffset]$state.reportedAt -ge $started) {",
     "      if ($state.edgeState -eq 'Pending' -and -not $announcedPending) {",
     "        Say 'OK' ('Máy chủ đã nhận đăng ký ' + $expectedDevice + '. Bấm Làm mới và Duyệt trên Web. Lệnh đang chờ tín hiệu của mạch.')",
     "        $announcedPending = $true",
     "      }",
     "      if ($state.edgeState -in 'Rejected','Revoked','Maintenance') { Say 'LOI' ('Máy chủ báo ' + $state.edgeState + '. Kiểm tra hồ sơ Controller trên Web.'); return }",
     "      if ($state.edgeState -in 'Approved','Online') {",
-    "        $snapshot = (Invoke-RestMethod ($local + '/api/telemetry/snapshots') -MaximumRedirection 0 -TimeoutSec 5).data | Where-Object { $_.deviceCode -eq $expectedDevice -and [DateTimeOffset]$_.receivedAt -ge $started } | Select-Object -First 1",
+    "        $snapshot = (Invoke-RestMethod ($local + '/api/telemetry/snapshots') -MaximumRedirection 0 -TimeoutSec 5).data | Where-Object { $_.deviceCode -eq $expectedDevice -and $_.mac -eq $hardware.mac -and [DateTimeOffset]$_.receivedAt -ge $started } | Select-Object -First 1",
     "        if ($snapshot) { Say 'OK' ('Kiosk đã nhận tín hiệu mới từ ' + $expectedDevice + '.'); return }",
     "      }",
     "    }",
@@ -805,5 +779,5 @@ export function railOnboardingScript({ kioskId, kioskCode, deviceCode, lanIp, po
     "if ($announcedPending) { Say 'CHU Y' 'Đã xác nhận đăng ký nhưng chưa nhận tín hiệu sau khi duyệt. Kiểm tra trạng thái trên Web.' }",
     "else { Say 'LOI' ('Chưa xác nhận đăng ký hoặc tín hiệu mới của ' + $expectedDevice + '. Kiểm tra mạng LAN, cổng Kiosk và trạng thái trên Web.') }",
   ];
-  return [reconnect ? "# Nối lại RailCam vào Kiosk đích" : "# Cài RailCam đã gán vào Kiosk", "& {", ...body.map(line => line === "'@" ? line : "  " + line), "}"].join("\n");
+  return [reconnect ? "# Nối lại RailCam vào Kiosk đích" : "# Nối RailCam vào Kiosk", "& {", ...body.map(line => line === "'@" ? line : "  " + line), "}"].join("\n");
 }

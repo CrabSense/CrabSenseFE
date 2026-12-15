@@ -72,6 +72,9 @@ const systemAdminService = {
   issueRailBindingTicket(id) {
     return sensorRequest("/controllers/"+encodeURIComponent(id)+"/rail-binding-ticket",{method:"POST"});
   },
+  issueAutomaticRailTicket(kioskId) {
+    return sensorRequest("/kiosks/"+encodeURIComponent(kioskId)+"/rail-registration-ticket",{method:"POST"});
+  },
   changeControllerKiosk(id, kioskId, expectedKioskId) {
     return sensorRequest("/controllers/"+encodeURIComponent(id)+"/kiosk",{method:"PUT",body:{kioskId,expectedKioskId}});
   },

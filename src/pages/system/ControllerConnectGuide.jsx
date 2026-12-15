@@ -25,16 +25,17 @@ const apiOrigin = () => String(import.meta.env.VITE_API_BASE_URL || "").replace(
 const field = "rounded-lg border border-[#c9dfd9] bg-white px-3 py-1.5 text-sm";
 const step = "rounded-lg border border-[#c9dfd9]";
 const stepSummary = "cursor-pointer px-3 py-3 text-sm font-semibold text-[#1f3a44]";
+const automaticRail = "<automatic>";
 
-export default function ControllerConnectGuide({ kiosks = [], controllers = [], initialKioskId = "", initialDeviceCode = "", initialKind = "", reconnect = false }) {
+export default function ControllerConnectGuide({ kiosks = [], controllers = [], initialKioskId = "", initialDeviceCode = "", initialControllerId = "", initialKind = "", reconnect = false }) {
   const [kind, setKind] = useState(() => initialKind || (reconnect && !isRailController(initialDeviceCode) ? "device" : "rail"));
   const kindInfo = CONTROLLER_KINDS.find(item => item.key === kind) || CONTROLLER_KINDS[0];
   const [backend, setBackend] = useState(() => remembered("crabsense.kiosk.backend", apiOrigin()));
   const [dir, setDir] = useState(() => remembered("crabsense.kiosk.dir", DEFAULT_KIOSK_DIR));
   const [fwDir, setFwDir] = useState(() => remembered("crabsense.firmware.dir", ""));
   const [kioskId, setKioskId] = useState(initialKioskId);
-  const [deviceCode, setDeviceCode] = useState(initialDeviceCode);
-  const [controllerId, setControllerId] = useState("");
+  const [deviceCode, setDeviceCode] = useState(initialDeviceCode || (initialKind === "rail" ? automaticRail : ""));
+  const [controllerId, setControllerId] = useState(initialControllerId);
   const [onboardingPort, setOnboardingPort] = useState(String(KIOSK_PORT));
   const [useLaptopHotspot, setUseLaptopHotspot] = useState(false);
   const [onboardingError, setOnboardingError] = useState("");
@@ -50,9 +51,11 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
   const { registered, prepared } = selectKioskControllers(controllers, chosen?.id, kind);
   const isSelected = item => controllerId ? item.id === controllerId : item.deviceCode.toLowerCase() === deviceCode.toLowerCase();
   const target = registered.find(isSelected);
-  const selectedProfile = prepared.find(isSelected);
+  const selectedProfile = prepared.find(isSelected)
+    || (!reconnect && target?.id === initialControllerId && target?.edgeState === "Unprovisioned" ? target : undefined);
   const expectedCode = target?.deviceCode || "";
-  const selectionUnavailable = Boolean(chosen && deviceCode && !target && !selectedProfile);
+  const registerAutomatically = Boolean(chosen && kind === "rail" && deviceCode === automaticRail);
+  const selectionUnavailable = Boolean(chosen && deviceCode && !registerAutomatically && !target && !selectedProfile);
   const [boardIpInput, setBoardIpInput] = useState("");
   const boardIp = (boardIpInput || target?.ipAddress || "").trim();
   const boardIpOk = boardIp === "" || isIpv4(boardIp);
@@ -61,7 +64,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
   const backendOk = isBackendUrl(backend);
   const kioskReady = backendOk && Boolean(chosen);
   const controllerReady = kindInfo.auto && kioskReady && Boolean(target) && wifiOk && (!needsWifi || wifiGiven);
-  const checkText = checkScript({ kind, deviceCode: expectedCode, boardIp, kioskId: chosen?.id, kioskCode: chosen?.code });
+  const checkText = checkScript({ kind, deviceCode: expectedCode, boardMac: target?.mac || "", boardIp, kioskId: chosen?.id, kioskCode: chosen?.code });
   const kioskOptions = { backendUrl: backend, kioskDir: dir, code, kioskId: chosen?.id, kioskCode: chosen?.code };
   const controllerOptions = { ...kioskOptions, deviceCode: expectedCode, wifiName: wifi.name, wifiPassword: wifi.password, kind };
   const firmware = FIRMWARE[kind];
@@ -69,37 +72,39 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
   const scripts = { firmware: firmwareText, kiosk: setupScript({ ...kioskOptions, part: "kiosk" }), controller: setupScript({ ...controllerOptions, part: "controller" }) };
   const previews = { kiosk: setupScript({ ...kioskOptions, part: "kiosk", masked: true }), controller: setupScript({ ...controllerOptions, part: "controller", masked: true }) };
   const openPortText = useMemo(() => openPortScript(), []);
-  const canOnboard = kind === "rail" && chosen && target?.kioskId === chosen.id
+  const canOnboard = kind === "rail" && !selectedProfile && chosen && target?.kioskId === chosen.id
     && !["Rejected", "Revoked", "Maintenance"].includes(target.edgeState)
     && target.linkStatus !== "Maintenance";
   const onboardingScript = canOnboard
-    ? railOnboardingScript({ kioskId: chosen.id, kioskCode: chosen.code, deviceCode: target.deviceCode, lanIp: chosen.lanIp, port: onboardingPort, reconnect, useLaptopHotspot })
+    ? railOnboardingScript({ kioskId: chosen.id, kioskCode: chosen.code, deviceCode: target.deviceCode, boardMac: target.mac, lanIp: chosen.lanIp, port: onboardingPort, reconnect, useLaptopHotspot })
     : "";
   const canBindProfile = Boolean(selectedProfile && kind === "rail" && !reconnect
-    && (!selectedProfile.deviceType || selectedProfile.deviceType === kindInfo.deviceType)
-    && selectedProfile.edgeState === "Unprovisioned");
+    && (!selectedProfile.deviceType || selectedProfile.deviceType === kindInfo.deviceType || isRailController(selectedProfile.deviceCode))
+    && ["Unprovisioned", "Rejected", "Revoked"].includes(selectedProfile.edgeState));
+  const canAssignBoard = canBindProfile || registerAutomatically;
   const bindingEndpoint = (apiOrigin() || "http://localhost:5080") + "/api/controllers/bind-prepared-rail";
-  const profileOptions = canBindProfile ? {
-    kioskId: chosen.id, kioskCode: chosen.code, deviceCode: selectedProfile.deviceCode,
+  const profileOptions = canAssignBoard ? {
+    kioskId: chosen.id, kioskCode: chosen.code, deviceCode: selectedProfile?.deviceCode || "",
     lanIp: chosen.lanIp, port: onboardingPort, useLaptopHotspot,
   } : null;
   const onboardingPreview = profileOptions
-    ? railOnboardingScript({ ...profileOptions, binding: { url: bindingEndpoint }, masked: true })
+    ? railOnboardingScript({ ...profileOptions, binding: { url: bindingEndpoint, automatic: registerAutomatically }, masked: true })
     : onboardingScript;
   async function copyOnboarding(ticketOnly = false) {
     setOnboardingError("");
     setCopyingOnboarding(true);
     try {
       let script = onboardingScript;
-      if (canBindProfile) {
+      if (canAssignBoard) {
         const bindingUrl = new URL(bindingEndpoint);
         if (bindingUrl.protocol !== "https:" && !["127.0.0.1", "localhost", "[::1]"].includes(bindingUrl.hostname))
           throw new Error("Địa chỉ API ghép mạch phải dùng HTTPS.");
-        const issued = await api.issueRailBindingTicket(selectedProfile.id);
-        if (!issued?.ticket || issued.profileCode !== selectedProfile.deviceCode || issued.kioskId !== chosen.id)
+        const issued = registerAutomatically ? await api.issueAutomaticRailTicket(chosen.id)
+          : await api.issueRailBindingTicket(selectedProfile.id);
+        if (!issued?.ticket || issued.profileCode !== profileOptions.deviceCode || issued.kioskId !== chosen.id)
           throw new Error("Máy chủ chưa xác nhận đúng hồ sơ và Kiosk.");
         script = ticketOnly ? issued.ticket : railOnboardingScript({
-          ...profileOptions, binding: { ticket: issued.ticket, url: bindingUrl.href },
+          ...profileOptions, binding: { ticket: issued.ticket, url: bindingUrl.href, automatic: registerAutomatically },
         });
       }
       if (!script) throw new Error("Kiểm tra hồ sơ và cổng TCP của Kiosk.");
@@ -107,7 +112,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
       setCopied(ticketOnly ? "bindingTicket" : "onboarding");
       setTimeout(() => setCopied(""), 2000);
     } catch (error) {
-      setOnboardingError(canBindProfile && error.status === 404
+      setOnboardingError(canAssignBoard && error.status === 404
         ? "Backend chưa hỗ trợ lệnh ghép hồ sơ. Cập nhật backend rồi thử lại."
         : error.message || "Không sao chép được lệnh cài đặt.");
     } finally {
@@ -146,7 +151,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
   }
   function selectKiosk(value) {
     setKioskId(value);
-    setDeviceCode("");
+    setDeviceCode(current => current === automaticRail ? current : "");
     setControllerId("");
     setBoardIpInput("");
     setOnboardingError("");
@@ -219,7 +224,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
                 </select>
               </label>
               <label className="text-sm">Controller của Kiosk
-                <select className={field + " mt-1 w-full"} value={selectionUnavailable ? "<unavailable>" : selectedProfile?.deviceCode || expectedCode} disabled={!chosen || copyingOnboarding}
+                <select className={field + " mt-1 w-full"} value={selectionUnavailable ? "<unavailable>" : registerAutomatically ? automaticRail : selectedProfile?.deviceCode || expectedCode} disabled={!chosen || copyingOnboarding}
                   onChange={event => {
                     const code = event.target.value;
                     setDeviceCode(code);
@@ -229,6 +234,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
                   }}>
                   {selectionUnavailable && <option value="<unavailable>" disabled>Controller không còn trong danh sách. Chọn lại.</option>}
                   <option value="" disabled>{chosen ? "Chọn Controller" : "Chọn Kiosk ở Bước 1"}</option>
+                  {kind === "rail" && <option value={automaticRail}>Đăng ký tự động từ mạch</option>}
                   {registered.map(item => <option key={item.id} value={item.deviceCode}>{item.deviceCode}</option>)}
                   {prepared.length>0 && (
                     <optgroup label="Hồ sơ chưa ghép mạch">
@@ -238,17 +244,19 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
                 </select>
               </label>
             </div>
-            {chosen && !registered.length && !prepared.length && <p role="status" className="mt-2 text-xs text-[#526f79]">Kiosk này chưa có Controller thuộc loại đã chọn.</p>}
+            {chosen && !registerAutomatically && !registered.length && !prepared.length && <p role="status" className="mt-2 text-xs text-[#526f79]">Kiosk này chưa có Controller thuộc loại đã chọn.</p>}
             {selectedProfile && !canBindProfile && <p role="status" className="mt-2 text-xs text-[#526f79]">Hồ sơ {selectedProfile.deviceCode} chưa có mã mạch thật. Sao chép lệnh cài hồ sơ hiện hỗ trợ RailCam.</p>}
-            {(canBindProfile || (kind === "rail" && chosen && target?.kioskId === chosen.id)) && (
+            {(canAssignBoard || (kind === "rail" && chosen && target?.kioskId === chosen.id)) && (
               <div className="mt-4 rounded-lg border border-[#c9dfd9] p-3">
-                <h3 className="text-sm font-semibold">{reconnect ? "Nối lại" : "Cài"} {target?.deviceCode || selectedProfile?.deviceCode} vào {chosen.code}</h3>
-                <p className="mt-1 text-xs text-[#526f79]">{canBindProfile ? "Cắm ESP32-P4 và dán lệnh vào PowerShell. Lệnh tự dò cổng COM. Khi chọn nạp firmware mới, lệnh tự cài công cụ còn thiếu. Xác nhận mã mạch trước khi ghép hồ sơ." : reconnect ? "Cắm ESP32-P4 vào máy chạy Kiosk đích và mở PowerShell." : "Cắm ESP32-P4 vào máy chạy Kiosk và mở PowerShell. Lệnh tự dò cổng COM và tự cài công cụ còn thiếu khi bạn chọn nạp firmware mới."} Khi PowerShell báo đã đăng ký, bấm Làm mới rồi Duyệt trên Web để kiểm tra tiếp tín hiệu mới.</p>
+                <h3 className="text-sm font-semibold">{registerAutomatically ? "Đăng ký RailCam tự động" : `${reconnect ? "Nối lại" : "Cài"} ${target?.deviceCode || selectedProfile?.deviceCode}`} vào {chosen.code}</h3>
+                {registerAutomatically && <p className="mt-1 text-xs text-[#526f79]">Hệ thống lấy mã từ mạch và thêm hậu tố số nếu một mạch khác đã dùng mã đó.</p>}
+                <p className="mt-1 text-xs text-[#526f79]">Cắm ESP32-P4 vào máy chạy Kiosk và dán lệnh vào PowerShell. Lệnh tự dò cổng COM, thiết lập mạng và kiểm tra MAC của mạch. Khi PowerShell báo Chờ duyệt, bấm Duyệt trên Web.</p>
+                {canBindProfile && <p className="mt-1 text-xs text-[#526f79]">Nếu dùng lại mạch đã gán, PowerShell sẽ báo hồ sơ đang giữ mạch và chờ bạn thu hồi trên Web. Sau đó tiếp tục ngay trong cửa sổ PowerShell.</p>}
                 <label className="mt-3 flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={useLaptopHotspot} disabled={copyingOnboarding} onChange={event => setUseLaptopHotspot(event.target.checked)} />
                   Dùng Wi-Fi phát từ laptop
                 </label>
-                {useLaptopHotspot && <p className="mt-1 text-xs text-[#526f79]">Lệnh lấy cấu hình hotspot trên máy chạy Kiosk và gửi qua USB. RailCam cần firmware hỗ trợ hotspot tự động. {reconnect ? "Nếu mạch chưa hỗ trợ, cập nhật firmware ở phần Cài Controller trước." : "Lần đầu dùng tính năng này, chọn 1 để nạp firmware mới."}</p>}
+                {useLaptopHotspot && <p className="mt-1 text-xs text-[#526f79]">Lệnh lấy cấu hình hotspot trên máy chạy Kiosk và gửi qua USB. Nếu mạch chưa hỗ trợ hotspot qua USB, dùng Wi-Fi 2,4 GHz có sẵn.</p>}
                 <div className="mt-2 flex flex-wrap items-end gap-3">
                   <label className="text-sm">Cổng TCP đang chạy
                     <input className={field + " mt-1 block w-28"} inputMode="numeric" maxLength={5} value={onboardingPort} disabled={copyingOnboarding} onChange={event => setOnboardingPort(event.target.value)} />
@@ -257,8 +265,8 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
                 </div>
                 {onboardingError && <p role="alert" className="mt-2 text-xs text-red-700">{onboardingError}</p>}
                 {onboardingPreview && <details className="mt-2">
-                  <summary className="cursor-pointer text-sm text-[#13796e]">{canBindProfile ? "Xem nội dung lệnh (mã ghép được che)" : "Xem nội dung lệnh"}</summary>
-                  {canBindProfile && <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#526f79]">
+                  <summary className="cursor-pointer text-sm text-[#13796e]">{canAssignBoard ? "Xem nội dung lệnh (mã ghép được che)" : "Xem nội dung lệnh"}</summary>
+                  {canAssignBoard && <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#526f79]">
                     <span>Nếu PowerShell báo mã ghép đã hết hạn, sao chép mã mới và dán vào cửa sổ đang chờ.</span>
                     <button type="button" className="system-secondary-button" disabled={copyingOnboarding} onClick={() => copyOnboarding(true)}>{copied === "bindingTicket" ? "Đã sao chép mã ghép" : "Sao chép mã ghép mới"}</button>
                   </div>}
@@ -266,7 +274,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
                 </details>}
               </div>
             )}
-            {target && <details className="mt-3" open={!canOnboard}>
+            {target && kind !== "rail" && <details className="mt-3" open={!canOnboard}>
               <summary className="cursor-pointer text-sm text-[#13796e]">Nối Controller bằng lệnh riêng</summary>
               <details className="mt-4 rounded-lg border border-[#c9dfd9] p-3">
                 <summary className="cursor-pointer text-sm font-semibold text-[#1f3a44]">Nạp firmware cho mạch</summary>
@@ -349,6 +357,7 @@ ControllerConnectGuide.propTypes = {
   controllers: PropTypes.array,
   initialKioskId: PropTypes.string,
   initialDeviceCode: PropTypes.string,
+  initialControllerId: PropTypes.string,
   initialKind: PropTypes.string,
   reconnect: PropTypes.bool,
 };
