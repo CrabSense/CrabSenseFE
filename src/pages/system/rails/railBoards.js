@@ -1,23 +1,36 @@
-// 2026-12-02 23:45 (+07): danh sách bộ mạch RailCam đang nối vào Kiosk của khu để chọn khi đăng ký hoặc sửa khung ray.
-const isBoard = controller => /^RailCam-/i.test(String(controller?.deviceCode || ""));
+import { isControllerOfKind } from "../controllerGuide.js";
+
+const isBoard = controller => Boolean(controller?.deviceCode)
+  && isControllerOfKind("rail", controller.deviceCode, controller.deviceType);
 
 const hhmm = value => {
   const time = new Date(value);
   return Number.isNaN(time.getTime()) ? "" : time.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 };
 
-const STATE = { Online: "Online", Approved: "Đã duyệt", Pending: "Chờ duyệt", Rejected: "Bị từ chối", Revoked: "Bị thu hồi" };
+const STATE = { Online: "Online", Approved: "Đã duyệt", Pending: "Chờ duyệt", Unprovisioned: "Chờ đăng ký" };
 
 /** Bộ mạch RailCam của các Kiosk trong khu, bỏ mạch đang gắn khung khác; mạch của khung đang sửa luôn có mặt. */
-export function boardChoices(controllers, usedDeviceIds = new Set(), currentCode = "") {
+export function boardChoices(controllers, usedDeviceIds = new Set(), currentCode = "", kioskId) {
   const current = String(currentCode || "").toLowerCase();
   return (Array.isArray(controllers) ? controllers : [])
     .filter(isBoard)
+    .filter(item => kioskId === undefined || Boolean(kioskId && item.kioskId === kioskId))
     .filter(item => !usedDeviceIds.has(item.id) || String(item.deviceCode).toLowerCase() === current)
-    .filter(item => item.edgeState !== "Revoked")
+    .filter(item => !["Revoked", "Rejected"].includes(item.edgeState))
     .map(item => ({
       code: item.deviceCode,
       label: [item.deviceCode, item.ipAddress || "chưa có IP", STATE[item.edgeState] || item.edgeState,
         item.lastSeenAt ? "thấy " + hhmm(item.lastSeenAt) : "chưa có tín hiệu"].join(" · "),
     }));
+}
+
+export function nextRailCode(rails, areaId) {
+  if (!areaId) return "";
+  const used = new Set(rails.filter(rail => rail.farmingAreaId === areaId)
+    .map(rail => String(rail.code || "").trim().toUpperCase()));
+  let number = 1;
+  const format = () => "RAY-" + String(number).padStart(3, "0");
+  while (used.has(format())) number++;
+  return format();
 }
