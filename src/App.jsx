@@ -40,6 +40,7 @@ import AlertManagement from "./pages/AlertManagement";
 import RasManagement from "./pages/RasManagement";
 import WaterBenchWorkspace from "./pages/WaterBenchWorkspace";
 import OperationalReports from "./pages/OperationalReports";
+import MoltingAiHistory from "./pages/MoltingAiHistory";
 import {
   FARM_ADMINISTRATOR_ROLE,
   FARM_PORTAL_ROLES,
@@ -94,6 +95,7 @@ function App() {
 
           <Route path="/monitoring" element={<Monitoring />} />
           <Route path="/water-bench" element={<ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}><WaterBenchWorkspace /></ProtectedRoute>} />
+          <Route path="/molting-ai" element={<ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}><MoltingAiHistory /></ProtectedRoute>} />
 
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/rail-setup" element={<ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}><RailSetup /></ProtectedRoute>} />
