@@ -333,9 +333,9 @@ function DeviceManagement({ kind = "all", navigation, onControllerTab }) {
         load(true);
       }} onProvision={(areaId,kioskId,controllerKind)=>{
         setCreating(false);
-        const query=new URLSearchParams({tab:"provisioning",areaId,controllerKind});
+        const query=new URLSearchParams({areaId,controllerKind});
         if(kioskId) query.set("kioskId",kioskId);
-        navigate("/system/devices/controllers?"+query.toString());
+        navigate("/system/devices/kiosks?"+query.toString());
       }}/> : creating ? (
         <AddDeviceWizard
           initialKind={kind === "all" ? undefined : kind}

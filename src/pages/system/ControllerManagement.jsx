@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import PropTypes from "prop-types";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { Activity, AlertTriangle, Cable, Clock, Cpu, List, Settings, Workflow } from "lucide-react";
 import api from "../../services/systemAdminService";
 import { DataTable, KpiGrid, Panel, SystemPage, SystemState } from "../../components/system/SystemChrome";
 import DeviceManagement from "./DeviceManagement";
 import "./controller-management.css";
-import ControllerProvisioning from "./ControllerProvisioning";
 import { formatWhen, statusClass } from "./deviceModel";
 import { mapDeviceRows, STATUS_LABEL } from "./devices/rows";
 
@@ -20,7 +19,6 @@ const TABS = [
   ["history", "Lịch sử điều khiển", Clock],
   ["events", "Cảnh báo kỹ thuật", AlertTriangle],
   ["config", "Cấu hình kỹ thuật", Settings],
-  ["provisioning", "Kiosk / Đăng ký", Cpu],
 ];
 const COMMAND_STATES = {
   pending: "Chờ gửi", delivered: "Đã giao", acknowledged: "Đã phản hồi",
@@ -551,13 +549,12 @@ function Workspace({ tab, controllerId, onChange }) {
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision(v => v + 1), []);
   const load = useCallback(signal => api.getDevices(signal), []);
-  const state = useResource(load, revision, true, tab === "provisioning" ? 0 : 15_000);
+  const state = useResource(load, revision, true, 15_000);
   const rows = useMemo(() => mapDeviceRows(state.value || [], [], state.observedAt).filter(r => r.type === "controller"), [state.value, state.observedAt]);
-  const deviceNames = useMemo(() => new Map((state.value || []).map(device => [device.id, device.name])), [state.value]);
   const row = controllerId ? rows.find(r => r.id === controllerId) : rows[0];
   return <SystemPage title="Quản lý Controller" description="Giám sát phần cứng, ánh xạ thiết bị, lịch sử lệnh và cấu hình kỹ thuật." actions={<button className="system-secondary-button" type="button" onClick={refresh}>Làm mới</button>}>
     <Tabs tab={tab} controllerId={row?.id || controllerId} onChange={onChange}/>
-    {tab === "provisioning" ? <ControllerProvisioning deviceNames={deviceNames}/> : <SystemState loading={state.loading && !state.value} error={state.error} onRetry={refresh}>
+    <SystemState loading={state.loading && !state.value} error={state.error} onRetry={refresh}>
       {!rows.length ? <Panel title="Chưa có Controller"><Link to={BASE} className="text-[#13796e] underline">Mở danh sách để đăng ký Controller</Link></Panel> : <>
         <div className="ctrl-context">
           <span className="ctrl-context-icon"><Cpu size={24}/></span>
@@ -572,7 +569,7 @@ function Workspace({ tab, controllerId, onChange }) {
           {tab === "config" && <Configuration row={row} revision={revision} refresh={refresh}/>}
         </div>}
       </>}
-    </SystemState>}
+    </SystemState>
   </SystemPage>;
 }
 Workspace.propTypes = { tab: PropTypes.string.isRequired, controllerId: PropTypes.string, onChange: PropTypes.func.isRequired };
@@ -580,6 +577,11 @@ Workspace.propTypes = { tab: PropTypes.string.isRequired, controllerId: PropType
 export default function ControllerManagement() {
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
+  if (requested === "provisioning") {
+    const next = new URLSearchParams(params);
+    next.delete("tab");
+    return <Navigate replace to={{ pathname: "/system/devices/kiosks", search: next.toString() }} />;
+  }
   const tab = TABS.some(([id]) => id === requested) ? requested : "list";
   const controllerId = params.get("controllerId") || "";
   const navigate = (nextTab, id) => {

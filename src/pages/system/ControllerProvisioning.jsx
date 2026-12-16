@@ -1,8 +1,7 @@
 import {useEffect,useState,useRef} from "react";
 import {Link,useSearchParams} from "react-router-dom";
-import PropTypes from "prop-types";
 import api from "../../services/systemAdminService";
-import {Panel,DataTable,SystemState} from "../../components/system/SystemChrome";
+import {Panel,DataTable,SystemPage,SystemState} from "../../components/system/SystemChrome";
 import {controllerLinkReason} from "./controllerLinkReason.js";
 import {formatWhen} from "./deviceModel";
 import ControllerConnectGuide from "./ControllerConnectGuide";
@@ -17,7 +16,7 @@ const readSavedArea=()=>{
 // 2026-12-03 14:15 (+07): trạng thái Kiosk và Kết nối controller hiện nhãn tiếng Việt có màu (Online / Cảnh báo / Mất kết nối...), lấy theo heartbeat do BE tính.
 const LINK={Approved:["Đã duyệt","bg-[#dff5e8] text-[#13794e]"],Unprovisioned:["Chờ đăng ký","bg-[#eef2f3] text-[#526f79]"],Provisioning:["Chờ đăng ký","bg-[#eef2f3] text-[#526f79]"],Online:["Trực tuyến","bg-[#dff5e8] text-[#13794e]"],Warning:["Chậm heartbeat","bg-[#fdf1d6] text-[#9a6a0c]"],Offline:["Mất kết nối","bg-[#eef2f3] text-[#526f79]"],Pending:["Chờ duyệt","bg-[#fdf1d6] text-[#9a6a0c]"],Rejected:["Bị từ chối","bg-[#fde4e4] text-[#b93838]"],Revoked:["Đã thu hồi","bg-[#fde4e4] text-[#b93838]"],Created:["Chưa đăng ký","bg-[#eef2f3] text-[#526f79]"],Maintenance:["Bảo trì","bg-[#e6eefb] text-[#2a5fa8]"]};
 const linkBadge=value=>{const [label,tone]=LINK[value]||[value||"—","bg-[#eef2f3] text-[#526f79]"];return <span className={"inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold "+tone}>{label}</span>};
-export default function ControllerProvisioning({deviceNames}){
+export default function KioskManagement(){
  const [params,setParams]=useSearchParams();const initialArea=params.get("areaId");const initialKiosk=params.get("kioskId")||"";const setupCode=params.get("setupCode")||"";
  const setupId=params.get("setupId")||"";
  const initialKind=CONTROLLER_KINDS.find(kind=>kind.key===params.get("controllerKind"))?.key||"";
@@ -30,6 +29,14 @@ export default function ControllerProvisioning({deviceNames}){
  const reconnectSection=useRef(null);
  const [transferTargets,setTransferTargets]=useState({});
  const [feedback,setFeedback]=useState(null);
+ const [deviceNames,setDeviceNames]=useState(()=>new Map());
+ useEffect(()=>{
+   const abort=new AbortController();
+   api.getDevices(abort.signal).then(devices=>{
+     if(!abort.signal.aborted)setDeviceNames(new Map(devices.map(device=>[device.id,device.name])));
+   }).catch(()=>{ /* Controller codes remain available if names cannot be loaded. */ });
+   return()=>abort.abort();
+ },[revision]);
  const [showRevokedKiosks,setShowRevokedKiosks]=useState(false);
  const revokedKioskCount=rows?.[0].filter(kiosk=>kiosk.status==="Revoked").length??0;
  const visibleKiosks=showRevokedKiosks?rows?.[0]:rows?.[0].filter(kiosk=>kiosk.status!=="Revoked");
@@ -184,7 +191,8 @@ export default function ControllerProvisioning({deviceNames}){
  }
  const guide =<ControllerConnectGuide key={area+":"+initialKiosk+":"+setupCode+":"+setupId+":"+initialKind+":"+reconnect} initialKioskId={area===initialArea?initialKiosk:""} initialDeviceCode={area===initialArea?setupCode:""} initialControllerId={area===initialArea?setupId:""} initialKind={area===initialArea?initialKind:""} reconnect={reconnect&&area===initialArea}
    kiosks={rows?rows[0]:[]} controllers={rows?rows[1]:[]}/>;
- return <div className="space-y-4">
+ return <SystemPage title="Quản lý Kiosk" description="Đăng ký Kiosk theo khu nuôi, theo dõi kết nối và quản lý Controller của từng Kiosk.">
+ <div className="space-y-4">
  <Panel title="Đăng ký và quản lý Kiosk"><p className="mb-3 text-sm text-[#526f79]">Chọn khu nuôi để quản lý Kiosk và Controller tự đăng ký. Mã provisioning có thời hạn, chỉ cung cấp cho kỹ thuật viên được ủy quyền. Không phải mật khẩu thiết bị.</p>
  <div className="grid gap-3 md:grid-cols-3"><label>Khu nuôi<select className={field} value={area} disabled={busy} onChange={e=>selectArea(e.target.value)}><option value="">Chọn khu</option>{areas.map(a=><option key={a.id} value={a.id}>{a.name||a.code}</option>)}</select></label><label>Tên Kiosk<input className={field} value={name} maxLength={100} disabled={busy} onChange={e=>setName(e.target.value)}/></label><div className="flex items-end gap-2">{action("Tạo Kiosk",()=>api.createKiosk({farmingAreaId:area,name:name.trim()||null}),!area||!areas.find(a=>a.id===area)?.isActive,"Tạo Kiosk trong khu đang chọn?","Đã tạo Kiosk. Mã đăng ký nằm trong danh sách Kiosk.")}<button className="system-secondary-button" disabled={busy||!area} onClick={()=>setRevision(v=>v+1)}>Làm mới</button></div></div>
  </Panel>
@@ -208,8 +216,7 @@ export default function ControllerProvisioning({deviceNames}){
    <button type="button" className="ml-auto px-1" aria-label="Đóng thông báo thao tác" onClick={()=>setFeedback(null)}>×</button>
  </div>}
  <div ref={reconnectSection}>{guide}</div>
-</div>;
+ </div>
+ </SystemPage>;
 // 2026-12-02 21:45 (+07): thêm thẻ hướng dẫn nối controller; trả nút Duyệt cho mọi controller kể cả RailCam.
 }
-
-ControllerProvisioning.propTypes={deviceNames:PropTypes.instanceOf(Map).isRequired};

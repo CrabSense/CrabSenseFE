@@ -1,4 +1,4 @@
-import { UsersRound, Gauge, Cpu, MoveHorizontal, Radio, Activity, Brain, Camera, HardDrive, DatabaseBackup, Shield, ScrollText, Terminal } from "lucide-react";
+import { UsersRound, Gauge, Cpu, Router, MoveHorizontal, Radio, Activity, Brain, Camera, HardDrive, DatabaseBackup, Shield, ScrollText, Terminal } from "lucide-react";
 
 export const SYSTEM_ADMIN_GROUPS = [
   { labelKey: "nav.systemOverviewGroup", items: [
@@ -7,6 +7,7 @@ export const SYSTEM_ADMIN_GROUPS = [
   { labelKey: "nav.systemDevicesGroup", items: [
     { to: "/system/devices", labelKey: "nav.deviceManagement", icon: Cpu },
     { to: "/system/devices/controllers", labelKey: "nav.manageControllers", icon: Cpu, child: true },
+    { to: "/system/devices/kiosks", labelKey: "nav.manageKiosks", icon: Router, child: true },
     { to: "/system/devices/sensors", labelKey: "nav.manageSensors", icon: Radio, child: true },
     { to: "/system/devices/cameras", labelKey: "nav.manageCameras", icon: Camera, child: true },
     // 2026-12-01 10:21 (+07): đưa khung ray vào submenu Quản lý thiết bị.
@@ -16,8 +17,6 @@ export const SYSTEM_ADMIN_GROUPS = [
   ] },
   { labelKey: "nav.systemAiGroup", items: [
     { to: "/system/ai", labelKey: "nav.aiManager", icon: Brain },
-    // 2026-12-03 19:15 (+07): chụp và gán nhãn ảnh huấn luyện cua lột.
-    { to: "/system/ai/training", labelKey: "nav.aiTraining", icon: Camera },
     // 2026-12-04 14:10 (+07): hướng dẫn nối dịch vụ AI cua lột (lệnh PowerShell, khóa API, kiểm tra kết nối).
     { to: "/system/ai/setup", labelKey: "nav.aiSetup", icon: Terminal },
   ] },

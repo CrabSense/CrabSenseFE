@@ -36,6 +36,7 @@ export const translations = {
       manageCameras: "Camera Management",
       manageSensors: "Sensor Management",
       manageControllers: "Controller Management",
+      manageKiosks: "Kiosk Management",
       // 2026-11-30 00:25 (+07): mục khung ray camera.
       railManagement: "Camera Rail",
       // 2026-12-01 00:29 (+07): trang này nay gồm cả thiết lập và điều khiển khung.
@@ -829,6 +830,7 @@ export const translations = {
       manageCameras: "Quản lý Camera",
       manageSensors: "Quản lý Sensor",
       manageControllers: "Quản lý Controller",
+      manageKiosks: "Quản lý Kiosk",
       // 2026-11-30 00:25 (+07): mục khung ray camera.
       railManagement: "Khung ray camera",
       // 2026-12-01 00:29 (+07): trang này nay gồm cả thiết lập và điều khiển khung.
