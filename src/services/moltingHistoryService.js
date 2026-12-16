@@ -38,6 +38,14 @@ const moltingHistoryService = {
     }
     return data;
   },
+
+  image(detectionId, signal) {
+    return fetchAPI(
+      `/ai/detections/${encodeURIComponent(detectionId)}/image`,
+      { signal, cache: "no-store" },
+      { responseType: "image", maxBytes: 8 * 1024 * 1024 },
+    );
+  },
 };
 
 export default moltingHistoryService;

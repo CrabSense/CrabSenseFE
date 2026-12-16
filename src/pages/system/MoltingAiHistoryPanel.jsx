@@ -27,6 +27,50 @@ function percent(value) {
   return `${Math.round(number * 100)}%`;
 }
 
+function DetectionThumb({ detectionId, label }) {
+  const [src, setSrc] = useState("");
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!detectionId) {
+      setFailed(true);
+      return undefined;
+    }
+    const controller = new AbortController();
+    let url = "";
+    moltingHistoryService.image(detectionId, controller.signal)
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        url = URL.createObjectURL(blob);
+        setSrc(url);
+      })
+      .catch((error) => {
+        if (error?.name !== "AbortError") setFailed(true);
+      });
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [detectionId]);
+
+  if (failed) {
+    return <span className="text-xs text-[#94a3b8]">Không có ảnh</span>;
+  }
+  if (!src) {
+    return <span className="text-xs text-[#94a3b8]">Đang tải…</span>;
+  }
+  return (
+    <a href={src} target="_blank" rel="noreferrer" className="block">
+      <img
+        src={src}
+        alt={label || "Ảnh AI cua lột"}
+        className="h-16 w-24 rounded-md border border-[#c9dfd9] object-cover"
+        loading="lazy"
+      />
+    </a>
+  );
+}
+
 export default function MoltingAiHistoryPanel() {
   const today = dayInput(new Date());
   const monthAgo = dayInput(new Date(Date.now() - 29 * 24 * 60 * 60 * 1000));
@@ -137,9 +181,10 @@ export default function MoltingAiHistoryPanel() {
       )}
       {rows.length > 0 && (
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm text-[#153b56]">
+          <table className="w-full min-w-[900px] text-left text-sm text-[#153b56]">
             <thead className="text-[#526f79]">
               <tr>
+                <th className="py-2 pr-3 font-medium">Ảnh</th>
                 <th className="py-2 pr-3 font-medium">Thời điểm</th>
                 <th className="py-2 pr-3 font-medium">Hộp</th>
                 <th className="py-2 pr-3 font-medium">Cua</th>
@@ -152,6 +197,12 @@ export default function MoltingAiHistoryPanel() {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.detectionId} className="border-t border-[#dcebe8]">
+                  <td className="py-2 pr-3">
+                    <DetectionThumb
+                      detectionId={row.detectionId}
+                      label={`${row.boxCode || ""} ${row.crabCode || ""}`.trim()}
+                    />
+                  </td>
                   <td className="py-2 pr-3">{formatWhen(row.detectedAt)}</td>
                   <td className="py-2 pr-3">{row.boxCode || "—"}</td>
                   <td className="py-2 pr-3">{row.crabCode || "—"}</td>
