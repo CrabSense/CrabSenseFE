@@ -5,6 +5,7 @@ import {Panel,DataTable,SystemPage,SystemState} from "../../components/system/Sy
 import {controllerLinkReason} from "./controllerLinkReason.js";
 import {formatWhen} from "./deviceModel";
 import ControllerConnectGuide from "./ControllerConnectGuide";
+import KioskHdf5PolicyPanel from "./KioskHdf5PolicyPanel";
 import { CONTROLLER_KINDS, isRailController, liveCode, needsRailBoard } from "./controllerGuide";
 const field="mt-1 w-full rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] px-3 py-2 text-sm";
 const col=(key,label,render)=>({key,label,render});
@@ -216,6 +217,7 @@ export default function KioskManagement(){
    <button type="button" className="ml-auto px-1" aria-label="Đóng thông báo thao tác" onClick={()=>setFeedback(null)}>×</button>
  </div>}
  <div ref={reconnectSection}>{guide}</div>
+ {area && <KioskHdf5PolicyPanel key={area} areaId={area} kiosks={visibleKiosks ?? []} />}
  </div>
  </SystemPage>;
 // 2026-12-02 21:45 (+07): thêm thẻ hướng dẫn nối controller; trả nút Duyệt cho mọi controller kể cả RailCam.
