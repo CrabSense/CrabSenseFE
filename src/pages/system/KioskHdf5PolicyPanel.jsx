@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import api from "../../services/systemAdminService";
-import { Panel } from "../../components/system/SystemChrome";
+import { Panel, SystemState } from "../../components/system/SystemChrome";
 import { formatBytes, formatWhen } from "./deviceModel";
 
 const field = "mt-1 w-full rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] px-3 py-2";
@@ -13,9 +13,13 @@ KioskHdf5PolicyPanel.propTypes = {
   kiosks: PropTypes.arrayOf(PropTypes.shape({
     id: PropTypes.string.isRequired, code: PropTypes.string, name: PropTypes.string,
   })).isRequired,
+  areaPicker: PropTypes.node.isRequired,
+  loading: PropTypes.bool.isRequired,
+  loadError: PropTypes.string,
+  onRetry: PropTypes.func,
 };
 
-export default function KioskHdf5PolicyPanel({ areaId, kiosks }) {
+export default function KioskHdf5PolicyPanel({ areaId, kiosks, areaPicker, loading, loadError, onRetry }) {
   const [kioskId, setKioskId] = useState("");
   const [form, setForm] = useState(null);
   const [error, setError] = useState("");
@@ -67,9 +71,10 @@ export default function KioskHdf5PolicyPanel({ areaId, kiosks }) {
   const activeForm = form?.kioskId === selected ? form : null;
   const applied = activeForm?.version === activeForm?.appliedVersion;
   const failed = Boolean(activeForm?.failedVersion && activeForm.failedVersion === activeForm.version);
-  return <Panel title="Lưu trữ HDF5">
+  return <Panel title="Cấu hình lưu trữ theo Kiosk">
     <div className="mb-3 flex flex-wrap items-end gap-3">
-      <label className="min-w-56">Kiosk<select className={field} value={selected} disabled={busy}
+      <div className="w-full sm:w-64">{areaPicker}</div>
+      <label className="w-full sm:w-72">Kiosk<select className={field} value={selected} disabled={busy || !kiosks.length}
         onChange={event => { setKioskId(event.target.value); setForm(null); setError(""); }}>
         <option value="">Chọn Kiosk</option>
         {kiosks.map(kiosk => <option key={kiosk.id} value={kiosk.id}>{kiosk.code} · {kiosk.name}</option>)}
@@ -79,6 +84,9 @@ export default function KioskHdf5PolicyPanel({ areaId, kiosks }) {
       {selected && <Link className="system-secondary-button"
         to={"/system/storage?" + new URLSearchParams({ areaId, kioskId: selected })}>Xem file HDF5</Link>}
     </div>
+    <SystemState loading={loading && !kiosks.length} error={loadError} onRetry={areaId ? onRetry : undefined}>
+      {areaId && !kiosks.length && <p className="text-sm text-[#526f79]">Khu này chưa có Kiosk để cấu hình lưu trữ.</p>}
+    </SystemState>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {selected && !activeForm && !error && <p role="status">Đang tải cấu hình…</p>}
     {activeForm && <form onSubmit={save} className="space-y-3">
