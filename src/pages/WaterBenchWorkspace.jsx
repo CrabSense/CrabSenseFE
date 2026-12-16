@@ -1,10 +1,12 @@
+import PropTypes from "prop-types";
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect,useMemo,useState } from "react";
 import { FlaskConical,RefreshCw } from "lucide-react";
 import useSelectedArea from "../hooks/useSelectedArea";
 import useTranslation from "../hooks/useTranslation";
+import authService from "../services/authService";
 import waterBench from "../services/waterBenchService";
-import { batchKey,channels,verifySnapshot,verifyEstimates } from "../services/waterBenchModel";
+import { batchKey,channels,loadReviews,verifySnapshot,verifyEstimates } from "../services/waterBenchModel";
 import { StationOperations, BatchOperations } from "./waterBench/Operations";
 import SensorDiagnosticPanel from "./waterBench/SensorDiagnosticPanel";
 import ControlPanel from "./waterBench/ControlPanel";
@@ -13,6 +15,10 @@ const panel="rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5";
 const field="rounded-lg border border-[#c9dfd9] bg-[#edf6f5] px-3 py-2 text-sm text-[#153b56]";
 const display=(v)=>v===null||v===undefined?"—":String(v);
 const states={
+  failed:["Thất bại","Failed"],assessment_rejected:["Từ chối kết quả","Assessment rejected"],
+  review_unavailable:["Chưa xác minh được hồ sơ duyệt","Review unavailable"],
+  pending_review:["Chờ duyệt","Pending review"],rejected:["Đã từ chối","Rejected"],
+  approved:["Đã duyệt","Approved"],published:["Đã công bố trong WaterBench","Published in WaterBench"],
   not_attempted:["Chưa phân tích","Not attempted"],inference_running:["Đang phân tích","Inference running"],
   retry_available:["Có thể thử lại","Retry available"],retry_backoff:["Chờ thử lại","Retry backoff"],
   retry_exhausted:["Hết lượt thử","Retry exhausted"],technical_review_required:["Cần kiểm tra kỹ thuật","Technical review required"],
@@ -26,6 +32,7 @@ const states={
   completed:["Hoàn tất xử lý","Processing complete"],missing_session:["Thiếu phiên","Missing session"]
 };
 function ScopeWorkspace({areaId,language}) {
+  const canOperate=authService.getStoredUser()?.role==="FarmAdministrator";
   const en=language==="en", tr=(vi,eng)=>en?eng:vi;
   const label=(status)=>states[status]?.[en?1:0]??display(status);
   const [stationRevision,setStationRevision]=useState(0);
@@ -62,7 +69,9 @@ function ScopeWorkspace({areaId,language}) {
         verifySnapshot(batch,timeline?.timeline,receipts,[results,readiness,retry]);
         await verifyEstimates(batch,results,receipts,(analyte,signal)=>waterBench.evidence(areaId,batch,analyte,signal),controller.signal);
         if(!active)return;
-        setDetail({loading:false,error:null,data:{timeline,results,readiness,retry,receipts,key:batchKey(batch),revision:batchRevision}});
+        const reviews=await loadReviews(results,(a,signal)=>waterBench.review(areaId,batch,a,signal),controller.signal);
+        if(!active)return;
+        setDetail({loading:false,error:null,data:{reviews,timeline,results,readiness,retry,receipts,key:batchKey(batch),revision:batchRevision}});
       }).catch(error=>{if(active)setDetail({loading:false,error:error.message,data:null});});
     return ()=>{active=false;controller.abort();};
   },[areaId,batch,batchRevision]);
@@ -85,12 +94,12 @@ function ScopeWorkspace({areaId,language}) {
           <div>{tr("Giờ chạy","Schedule times")}: {overview.station.times?.join(", ")||"—"} ({display(overview.station.timezone)})</div>
         </dl>:<p className="mt-2 text-sm">{tr("Chưa đăng ký trạm.","No station registered.")}</p>}
       </section>
-      {overview.station&&<ControlPanel key={overview.station.stationId} areaId={areaId} station={overview.station} language={language} onBatchChange={control=>{
+      {canOperate&&overview.station&&<ControlPanel key={overview.station.stationId} areaId={areaId} station={overview.station} language={language} onBatchChange={control=>{
         if(control?.status?.activeBatch&&control.status.gatewayBootId)setSelected(batchKey({stationId:control.stationId,bootId:control.status.gatewayBootId,firmwareBatchId:control.status.activeBatch}));
         setStationRevision(n=>n+1);setBatchRevision(n=>n+1);
       }}/>}
       <SensorDiagnosticPanel key={areaId} areaId={areaId} language={language}/>
-      <fieldset disabled={overview.refreshing} className="min-w-0 disabled:opacity-60"><StationOperations key={(overview.station?.stationId??"unregistered")+":"+overview.loadedRevision} areaId={areaId} station={overview.station} language={language} onChanged={()=>setStationRevision(n=>n+1)}/></fieldset>
+      {canOperate&&<fieldset disabled={overview.refreshing} className="min-w-0 disabled:opacity-60"><StationOperations key={(overview.station?.stationId??"unregistered")+":"+overview.loadedRevision} areaId={areaId} station={overview.station} language={language} onChanged={()=>setStationRevision(n=>n+1)}/></fieldset>}
       <section className={panel}>
         <label className="block font-semibold" htmlFor="bench-batch">{tr("Phiên phân tích","Analysis batch")}</label>
         {overview.batches.length===0?<p className="mt-2">{tr("Chưa có phiên.","No batches.")}</p>:
@@ -108,10 +117,10 @@ function ScopeWorkspace({areaId,language}) {
           <p className="mt-2 text-sm">{tr("Biên nhận","Receipts")}: {display(data.receipts?.total)} · {tr("Ảnh","Images")}: {display(data.receipts?.mediaCount)}</p>
         </section>
         <div className="grid gap-3 lg:grid-cols-3">
-          {channels(data.results,data.readiness,data.retry).map(c=><section key={c.analyte} className={panel}>
+          {channels(data.results,data.readiness,data.retry,data.reviews).map(c=><section key={c.analyte} className={panel}>
             <h3 className="text-xl font-semibold">{c.analyte}</h3>
             <p className="mt-3 text-2xl font-semibold">{display(c.estimate)} {c.unit??""}</p>
-            <p className="mt-2 text-sm text-amber-300">{tr("Ước tính, chưa xác thực hóa học.","Estimate, not chemically validated.")}</p>
+            {c.estimate!=null&&<p className="mt-2 text-sm text-amber-800">{tr("Ước tính, chưa xác thực hóa học.","Estimate, not chemically validated.")}</p>}
             <dl className="mt-4 space-y-2 text-sm">
               <div>{tr("Kết quả","Result")}: {label(c.resultStatus)}</div>
               <div>{tr("Điều kiện AI","AI readiness")}: {label(c.readiness)}</div>
@@ -121,7 +130,7 @@ function ScopeWorkspace({areaId,language}) {
             </dl>
           </section>)}
         </div>
-        <BatchOperations key={selected} areaId={areaId} batch={batch} data={data} language={language} onChanged={()=>setBatchRevision(n=>n+1)}/>
+        {canOperate&&<BatchOperations key={selected} areaId={areaId} batch={batch} data={data} language={language} onChanged={()=>setBatchRevision(n=>n+1)}/>}
       </>}
     </>}
   </div>;
@@ -143,3 +152,7 @@ export default function WaterBenchWorkspace() {
     {area&&<ScopeWorkspace key={area.id} areaId={area.id} language={language}/>}
   </div>;
 }
+
+ScopeWorkspace.propTypes = {
+  areaId: PropTypes.string.isRequired, language: PropTypes.string,
+};

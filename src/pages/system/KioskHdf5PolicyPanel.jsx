@@ -1,4 +1,6 @@
+import PropTypes from "prop-types";
 import { useEffect, useState } from "react";
+import { archiveWarnings } from "./archiveHealth";
 import { Link } from "react-router-dom";
 import api from "../../services/systemAdminService";
 import { Panel } from "../../components/system/SystemChrome";
@@ -8,6 +10,11 @@ const field = "mt-1 w-full rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] px-3 
 const periods = [5, 15, 30, 60, 120, 360, 720, 1440];
 
 export default function KioskHdf5PolicyPanel({ areaId, kiosks }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
   const [kioskId, setKioskId] = useState("");
   const [form, setForm] = useState(null);
   const [error, setError] = useState("");
@@ -76,6 +83,8 @@ export default function KioskHdf5PolicyPanel({ areaId, kiosks }) {
       <p className="text-sm text-[#526f79]">{activeForm.version === "00000000-0000-0000-0000-000000000000"
         ? "Chưa cấu hình"
         : applied ? "Kiosk đã áp dụng · " + formatWhen(activeForm.appliedAt) : "Chờ Kiosk áp dụng"}</p>
+      {archiveWarnings(activeForm, now).map(text =>
+        <p key={text} role="status" className="text-sm text-amber-800">{text}</p>)}
       {activeForm.lastReportAt && <dl className="grid gap-2 rounded-lg bg-[#f7fbfa] p-3 text-sm md:grid-cols-3">
         <div><dt>Ổ đĩa còn trống</dt><dd>{activeForm.localFreeBytes == null ? "—" : formatBytes(activeForm.localFreeBytes)}</dd></div>
         <div><dt>File chờ gửi / mẫu đang giữ</dt><dd>{activeForm.pendingFiles ?? "—"} / {activeForm.queuedSamples ?? "—"}</dd></div>
@@ -86,7 +95,7 @@ export default function KioskHdf5PolicyPanel({ areaId, kiosks }) {
       <fieldset disabled={busy} className="grid gap-3 md:grid-cols-3">
         {[
           ["enabled", "Bật lưu HDF5"], ["includeSensors", "Cảm biến và Edge V2"], ["includeUps", "Dữ liệu UPS"],
-          ["includeWaterBench", "pH và nhiệt độ WaterBench"],
+          ["includeWaterBench", "pH và nhiệt độ mẫu NH3 của WaterBench (không gồm nồng độ AI)"],
         ].map(([name, label]) => <label key={name} className="flex items-center gap-2">
           <input type="checkbox" checked={Boolean(activeForm[name])} onChange={event => change(name, event.target.checked)} />{label}
         </label>)}
@@ -112,3 +121,10 @@ export default function KioskHdf5PolicyPanel({ areaId, kiosks }) {
     </form>}
   </Panel>;
 }
+
+KioskHdf5PolicyPanel.propTypes = {
+  areaId: PropTypes.string,
+  kiosks: PropTypes.arrayOf(PropTypes.shape({
+    id: PropTypes.string.isRequired, code: PropTypes.string, name: PropTypes.string,
+  })).isRequired,
+};

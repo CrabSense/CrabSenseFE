@@ -21,14 +21,32 @@ export function unwrapStation(response) {
   if (response?.success === true && !Object.hasOwn(response, "data")) return null;
   return unwrap(response);
 }
-export function channels(results,readiness,retry) {
+export async function loadReviews(results, read, signal) {
+  const pairs = await Promise.all(results.channels
+    .filter(r => r.assessment?.status === "estimate_review_required")
+    .map(async ({analyte, assessment}) => {
+      try {
+        const value = await read(analyte, signal);
+        return [analyte, verifyReview(value, assessment.id, assessment.unit).status];
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        return [analyte, "review_unavailable"];
+      }
+    }));
+  return Object.fromEntries(pairs);
+}
+
+export function channels(results,readiness,retry,reviews) {
   const find = (rows,a) => (Array.isArray(rows?.channels)?rows.channels:[]).find(x=>x.analyte===a);
   return analytes.map(analyte=>{
     const result=find(results,analyte), ready=find(readiness,analyte), attempt=find(retry,analyte);
     const a=result?.assessment;
     const unitOk=analyte==="NH3"?["mg/L NH3","mg/L NH4","mg/L TAN-N"].includes(a?.unit):a?.unit==="mg/L "+analyte;
-    const estimate=a?.status==="estimate_review_required" && unitOk && typeof a.estimatedValue==="number" && Number.isFinite(a.estimatedValue) && a.estimatedValue>=0;
-    return {analyte,resultStatus:result?.status??null,readiness:ready?.status??null,retryStatus:attempt?.status??null,
+    const review = reviews?.[analyte];
+    const failed = ["failed","rejected","needs_retest","assessment_rejected"].includes(result?.status);
+    const visible = !failed && (!reviews || ["pending_review","approved","published"].includes(review));
+    const estimate=visible && a?.status==="estimate_review_required" && unitOk && typeof a.estimatedValue==="number" && Number.isFinite(a.estimatedValue) && a.estimatedValue>=0;
+    return {analyte,resultStatus:failed ? result.status : review??result?.status??null,readiness:ready?.status??null,retryStatus:attempt?.status??null,
       attempts:Number.isInteger(attempt?.attempts)?attempt.attempts:null,maxAttempts:attempt?.maxAttempts??null,
       assessmentId:a?.id??null,estimate:estimate?a.estimatedValue:null,unit:estimate?a.unit:null,
       holdoutError:estimate&&typeof a.holdoutError==="number"?a.holdoutError:null};

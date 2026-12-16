@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -18,10 +19,11 @@ function ArchivePreview({ file, download }) {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     const abort = new AbortController();
-    const [source, deviceCode, sensorCode] = seriesKey ? JSON.parse(seriesKey) : [];
+    const [source, deviceCode, sensorCode, unit] = seriesKey ? JSON.parse(seriesKey) : [];
+    setPreview(null);
     setLoading(true);
     setError("");
-    api.previewKioskArchiveFile(file.id, { source, deviceCode, sensorCode, offset }, abort.signal)
+    api.previewKioskArchiveFile(file.id, { source, deviceCode, sensorCode, unit, unitless: unit === "", offset }, abort.signal)
       .then(value => { if (!abort.signal.aborted) setPreview(value); })
       .catch(err => { if (!abort.signal.aborted) setError(err.message); })
       .finally(() => { if (!abort.signal.aborted) setLoading(false); });
@@ -29,7 +31,7 @@ function ArchivePreview({ file, download }) {
   }, [file.id, seriesKey, offset]);
   const groups = preview?.available
     .filter((item, index, all) => all.findIndex(other =>
-      other.source === item.source && other.deviceCode === item.deviceCode && other.sensorCode === item.sensorCode) === index) ?? [];
+      other.source === item.source && other.deviceCode === item.deviceCode && other.sensorCode === item.sensorCode && other.unit === item.unit) === index) ?? [];
 
   return <section className="mt-4 space-y-3 rounded-lg border border-[#c9dfd9] p-4" aria-label="Nội dung file HDF5">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -43,8 +45,8 @@ function ArchivePreview({ file, download }) {
         onChange={event => { setSeriesKey(event.target.value); setOffset(0); }}>
         <option value="">Tất cả cảm biến</option>
         {groups.map(item => {
-          const key = JSON.stringify([item.source, item.deviceCode, item.sensorCode]);
-          return <option key={key} value={key}>{sourceLabels[item.source]} · {item.deviceCode} · {item.sensorCode}</option>;
+          const key = JSON.stringify([item.source, item.deviceCode, item.sensorCode, item.unit]);
+          return <option key={key} value={key}>{sourceLabels[item.source]} · {item.deviceCode} · {item.sensorCode} · {item.unit || "—"}</option>;
         })}
       </select></label>
       <button type="button" className="system-secondary-button" aria-pressed={mode === "table"}
@@ -225,3 +227,10 @@ export default function Hdf5FilesPanel() {
     </div>}
   </Panel>;
 }
+
+ArchivePreview.propTypes = {
+  file: PropTypes.shape({
+    id: PropTypes.string.isRequired, fileName: PropTypes.string.isRequired, backupStatus: PropTypes.string,
+  }).isRequired,
+  download: PropTypes.func.isRequired,
+};
