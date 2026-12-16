@@ -51,9 +51,10 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
   const [copied, setCopied] = useState("");
   const live = kiosks.filter(kiosk => kiosk.status !== "Revoked");
   const chosen = selectGuideKiosk(kiosks, kioskId);
-  const { registered, prepared } = selectKioskControllers(controllers, chosen?.id, kind);
+  const { registered, prepared, unclassified } = selectKioskControllers(controllers, chosen?.id, kind);
+  const selectable = [...registered, ...unclassified];
   const isSelected = item => controllerId ? item.id === controllerId : item.deviceCode.toLowerCase() === deviceCode.toLowerCase();
-  const target = registered.find(isSelected);
+  const target = selectable.find(isSelected);
   const selectedProfile = prepared.find(isSelected)
     || (!reconnect && target?.id === initialControllerId && target?.edgeState === "Unprovisioned" ? target : undefined);
   const expectedCode = target?.deviceCode || "";
@@ -258,7 +259,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
                   onChange={event => {
                     const code = event.target.value;
                     setDeviceCode(code);
-                    setControllerId(registered.find(item => item.deviceCode === code)?.id || prepared.find(item => item.deviceCode === code)?.id || "");
+                    setControllerId(selectable.find(item => item.deviceCode === code)?.id || prepared.find(item => item.deviceCode === code)?.id || "");
                     setBoardIpInput("");
                     setOnboardingError("");
                   }}>
@@ -266,6 +267,11 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
                   <option value="" disabled>{chosen ? "Chọn Controller" : "Chọn Kiosk ở Bước 1"}</option>
                   {kind === "rail" && <option value={automaticRail}>Đăng ký tự động từ mạch</option>}
                   {registered.map(item => <option key={item.id} value={item.deviceCode}>{item.deviceCode}</option>)}
+                  {unclassified.length > 0 && (
+                    <optgroup label="Controller cũ chưa phân loại">
+                      {unclassified.map(item => <option key={item.id} value={item.deviceCode}>{item.deviceCode}</option>)}
+                    </optgroup>
+                  )}
                   {prepared.length>0 && (
                     <optgroup label="Hồ sơ chưa ghép mạch">
                       {prepared.map(item => <option key={item.id} value={item.deviceCode}>{item.deviceCode}</option>)}
@@ -274,7 +280,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
                 </select>
               </label>
             </div>
-            {chosen && !registerAutomatically && !registered.length && !prepared.length && <p role="status" className="mt-2 text-xs text-[#526f79]">Kiosk này chưa có Controller thuộc loại đã chọn.</p>}
+            {chosen && !registerAutomatically && !selectable.length && !prepared.length && <p role="status" className="mt-2 text-xs text-[#526f79]">Kiosk này chưa có Controller thuộc loại đã chọn.</p>}
             {selectedProfile && !canBindProfile && <p role="status" className="mt-2 text-xs text-[#526f79]">Hồ sơ {selectedProfile.deviceCode} chưa có mã mạch thật. Sao chép lệnh cài hồ sơ hiện hỗ trợ RailCam.</p>}
             {(canAssignBoard || (kind === "rail" && chosen && target?.kioskId === chosen.id)) && (
               <div className="mt-4 rounded-lg border border-[#c9dfd9] p-3">

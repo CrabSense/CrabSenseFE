@@ -99,8 +99,8 @@ export default function KioskHdf5PolicyPanel({ areaId, kiosks }) {
       </dl>}
       <fieldset disabled={busy} className="grid gap-3 md:grid-cols-3">
         {[
-          ["enabled", "Bật lưu HDF5"], ["includeSensors", "Cảm biến và Edge V2"], ["includeUps", "Dữ liệu UPS"],
-          ["includeWaterBench", "pH và nhiệt độ WaterBench"],
+          ["enabled", "Bật lưu HDF5"], ["includeSensors", "Cảm biến, Edge V2, RailCam và relay"], ["includeUps", "Dữ liệu UPS"],
+          ["includeWaterBench", "Số đo và chẩn đoán WaterBench"],
         ].map(([name, label]) => <label key={name} className="flex items-center gap-2">
           <input type="checkbox" checked={Boolean(activeForm[name])} onChange={event => change(name, event.target.checked)} />{label}
         </label>)}
