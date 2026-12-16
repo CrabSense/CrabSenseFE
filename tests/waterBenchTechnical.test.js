@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {technicalPage,pageCounters} from "../src/pages/system/waterBenchTechnicalModel.js";
+import {technicalPage,pageCounters,kioskHeartbeatStatus} from "../src/pages/system/waterBenchTechnicalModel.js";
 const row={id:"11111111-1111-1111-1111-111111111111",kioskId:"22222222-2222-2222-2222-222222222222",
  stationRevoked:false,technicalReceiptFreshness:"stale",configurationVersion:2,technicalReceipts24h:5,cameraErrors24h:1,
  clockObservations24h:3,retryableFailures24h:2,contractBlocked24h:1,expiredRunningLeases24h:1,activeRunningLeases24h:0,
@@ -21,4 +21,13 @@ test("reject incorrect flags, malformed counters or page identity",()=>{
  for(const patch of [{chemicalDataIncluded:true},{commandsEnabled:true},{liveHardwareVerified:true},{page:2},{items:[{...row,cameraErrors24h:-1}]}]){
    assert.throws(()=>technicalPage({success:true,data:{...fixture.data,...patch}},1,25));
  }
+});
+test("a persisted Online status is displayed using the age of the Kiosk heartbeat", () => {
+ const now = "2026-12-16T02:53:22Z";
+ const seen = kioskLastSeenAt => ({ kioskLastSeenAt, kioskReportedStatus: "Online" });
+ assert.equal(kioskHeartbeatStatus(seen("2026-12-07T09:50:52Z"), now), "Offline");
+ assert.equal(kioskHeartbeatStatus(seen("2026-12-16T02:51:50Z"), now), "Warning");
+ assert.equal(kioskHeartbeatStatus(seen("2026-12-16T02:53:00Z"), now), "Online");
+ assert.equal(kioskHeartbeatStatus(seen(null), now), "Unobserved");
+ assert.equal(kioskHeartbeatStatus({ ...seen("2026-12-16T02:53:00Z"), kioskReportedStatus: "Revoked" }, now), "Revoked");
 });
