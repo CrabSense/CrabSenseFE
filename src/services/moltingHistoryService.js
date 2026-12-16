@@ -8,6 +8,22 @@ function unwrap(response) {
 }
 
 const moltingHistoryService = {
+  async areas() {
+    const data = unwrap(await fetchAPI("/ai/molting-service/areas"));
+    if (!Array.isArray(data)) {
+      throw new Error("Invalid molting areas response.");
+    }
+    return data.map((row) => {
+      const id = String(row.farmingAreaId ?? row.FarmingAreaId ?? "");
+      const code = String(row.code ?? row.Code ?? "").trim();
+      const name = String(row.name ?? row.Name ?? "").trim();
+      return {
+        id,
+        label: [code, name].filter(Boolean).join(" — ") || id,
+      };
+    }).filter((row) => row.id);
+  },
+
   async list({ farmingAreaId, from, to, outcome, search } = {}) {
     const params = new URLSearchParams();
     params.set("farmingAreaId", farmingAreaId);
