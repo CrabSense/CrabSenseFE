@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Copy, KeyRound, RefreshCw } from "lucide-react";
 import { Panel, SystemPage } from "../../components/system/SystemChrome";
 import systemAdminService from "../../services/systemAdminService";
+import MoltingAiHistoryPanel from "./MoltingAiHistoryPanel";
 import {
   DEFAULT_PORT, MODEL_FILES, aiScript, beEnvText, formatDetectView, generateKey, isApiKey, isPort, isServiceUrl, isVersion, ngrokScript, statusDots, trainScript, tunnelScript,
 } from "./moltingSetupModel";
@@ -306,6 +307,8 @@ export default function MoltingSetup() {
           <p role="status" className="mt-2 text-xs text-[#526f79]">Chưa tải được ảnh AI trả về.</p>
         ))}
       </Panel>
+
+      <MoltingAiHistoryPanel />
     </SystemPage>
   );
 }
