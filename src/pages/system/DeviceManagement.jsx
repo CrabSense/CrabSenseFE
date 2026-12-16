@@ -16,6 +16,9 @@ import { deviceKind } from "./deviceModel";
 
 function DeviceManagement({ kind = "all", navigation, onControllerTab }) {
   const [devices, setDevices] = useState([]);
+  const [inventoryTime, setInventoryTime] = useState(Date.now);
+  const requestVersion = useRef(0);
+  const activeLoad = useRef(null);
   const [sensors, setSensors] = useState([]);
   const [areas, setAreas] = useState([]);
   const [locationError, setLocationError] = useState("");
@@ -38,24 +41,41 @@ function DeviceManagement({ kind = "all", navigation, onControllerTab }) {
   const [pending, setPending] = useState(null);
   const navigate = useNavigate();
 
-  const load = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    setError("");
+  const load = useCallback(async (silent = false, catalogOnly = false, signal) => {
+    if (catalogOnly && activeLoad.current !== null) return;
+    const request = ++requestVersion.current;
+    activeLoad.current = request;
+    if (!catalogOnly) {
+      if (!silent) setLoading(true);
+      setError("");
+    }
     try {
+      if (catalogOnly) {
+        const freshDevices = await systemAdminService.getDevices(signal);
+        if (!signal?.aborted && request === requestVersion.current) setDevices(freshDevices);
+        return;
+      }
       const [deviceRows, sensorRows, areaRows, scheduleRows] = await Promise.all([
         systemAdminService.getDevices(),
         kind === "controller" ? Promise.resolve([]) : systemAdminService.getSensorInventory({}),
         systemAdminService.getDeviceLocations().then(value => { setLocationError(""); return value; }).catch(err => { setLocationError(err?.message || "Không tải được khu/dãy."); return null; }),
         kind === "controller" ? Promise.resolve([]) : systemAdminService.getRecordingSchedules().catch(() => []),
       ]);
+      if (request !== requestVersion.current) return;
       setDevices(deviceRows);
       setSensors(sensorRows);
       if (areaRows !== null) setAreas(areaRows);
       setSchedules(scheduleRows);
     } catch (loadError) {
-      setError(loadError?.message || "Không tải được danh sách thiết bị.");
+      if (!catalogOnly && request === requestVersion.current) setError(loadError?.message || "Không tải được danh sách thiết bị.");
     } finally {
-      setLoading(false);
+      if (activeLoad.current === request) {
+        activeLoad.current = null;
+        if (!signal?.aborted) {
+          setInventoryTime(Date.now());
+          if (!catalogOnly) setLoading(false);
+        }
+      }
     }
   }, [kind]);
 
@@ -63,7 +83,16 @@ function DeviceManagement({ kind = "all", navigation, onControllerTab }) {
     load();
   }, [load]);
 
-  const rows = useMemo(() => mapDeviceRows(devices, sensors).filter(row => kind === "all" || row.type === kind), [devices, sensors, kind]);
+  useEffect(() => {
+    if (kind !== "controller") return;
+    const controller = new AbortController();
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") load(true, true, controller.signal);
+    }, 15_000);
+    return () => { clearInterval(timer); controller.abort(); };
+  }, [kind, load]);
+
+  const rows = useMemo(() => mapDeviceRows(devices, sensors, inventoryTime).filter(row => kind === "all" || row.type === kind), [devices, sensors, kind, inventoryTime]);
   const areaOptions = useMemo(
     () => [...new Set(rows.map((row) => row.area).filter(Boolean))].sort(),
     [rows],
@@ -289,7 +318,7 @@ function DeviceManagement({ kind = "all", navigation, onControllerTab }) {
       </div>
       {selected ? (
         <DeviceDetailDrawer
-          row={selected}
+          row={rows.find(row => row.id === selected.id) || selected}
           areas={areas}
           locationsAvailable={!locationError}
           schedule={schedule}
