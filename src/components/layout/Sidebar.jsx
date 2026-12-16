@@ -17,7 +17,6 @@ import {
   SlidersHorizontal,
   ClipboardList,
   FlaskConical,
-  History,
   MoveHorizontal,
 } from "lucide-react";
 
@@ -33,7 +32,6 @@ const NAV = {
   monitoring: { to: "/monitoring", labelKey: "nav.monitoring", icon: MonitorDot },
   analytics: { to: "/analytics", labelKey: "nav.analytics", icon: BarChart3 },
   waterBench: { to: "/water-bench", labelKey: "nav.waterBench", icon: FlaskConical, adminOnly: true },
-  moltingAi: { to: "/molting-ai", labelKey: "nav.moltingAiHistory", icon: History, adminOnly: true },
   farmManagement: { to: "/farm-management", labelKey: "nav.farmManagement", icon: Warehouse },
   // 2026-11-30 00:25 (+07): Quản trị viên trại xếp hộp vào ô khung ray; cũng là nơi thiết lập và điều khiển khung.
   railSetup: { to: "/rail-setup", labelKey: "nav.railSetup", icon: MoveHorizontal, adminOnly: true },
@@ -48,7 +46,7 @@ const NAV = {
 // Nhóm menu giống System Admin (tiêu đề nhóm + các mục).
 const FARM_GROUPS = [
   { labelKey: "nav.farmGroupOverview", items: [NAV.dashboard] },
-  { labelKey: "nav.farmGroupMonitoring", items: [NAV.monitoring, NAV.analytics, NAV.waterBench, NAV.moltingAi] },
+  { labelKey: "nav.farmGroupMonitoring", items: [NAV.monitoring, NAV.analytics, NAV.waterBench] },
   { labelKey: "nav.farmGroupOperations", items: [NAV.farmManagement, NAV.railSetup, NAV.ras, NAV.users] },
   { labelKey: "nav.farmGroupAlerts", items: [NAV.alerts, NAV.thresholds, NAV.reports] },
   { labelKey: "nav.farmGroupPreferences", items: [NAV.settings] },

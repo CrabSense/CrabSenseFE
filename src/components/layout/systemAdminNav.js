@@ -1,4 +1,4 @@
-import { UsersRound, Gauge, Cpu, Router, MoveHorizontal, Radio, Activity, Brain, Camera, HardDrive, DatabaseBackup, Shield, ScrollText, Terminal } from "lucide-react";
+import { UsersRound, Gauge, Cpu, Router, MoveHorizontal, Radio, Activity, Brain, Camera, HardDrive, DatabaseBackup, Shield, ScrollText, Terminal, History } from "lucide-react";
 
 export const SYSTEM_ADMIN_GROUPS = [
   { labelKey: "nav.systemOverviewGroup", items: [
@@ -19,6 +19,7 @@ export const SYSTEM_ADMIN_GROUPS = [
     { to: "/system/ai", labelKey: "nav.aiManager", icon: Brain },
     // 2026-12-04 14:10 (+07): hướng dẫn nối dịch vụ AI cua lột (lệnh PowerShell, khóa API, kiểm tra kết nối).
     { to: "/system/ai/setup", labelKey: "nav.aiSetup", icon: Terminal },
+    { to: "/system/ai/history", labelKey: "nav.moltingAiHistory", icon: History },
   ] },
   { labelKey: "nav.systemDataGroup", items: [
     { to: "/system/storage", labelKey: "nav.storageManagement", icon: HardDrive },
