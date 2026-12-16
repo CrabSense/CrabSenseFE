@@ -1,11 +1,11 @@
 import {useEffect,useState} from "react";
-import {fetchQualifiedAreaLive} from "../services/api";
+import {accessToken,fetchQualifiedAreaLive} from "../services/api";
 import {explicitArea,qualifiedAreaReadings,visibleAreaReadings} from "../services/rasWaterModel";
 
 function identity(){
   try {
     const user=JSON.parse(localStorage.getItem("user")||"null");
-    const token=localStorage.getItem("accessToken");
+    const token=accessToken();
     return user?.role==="FarmAdministrator"&&typeof user.id==="string"&&user.id&&token
       ? JSON.stringify([user.id,token]) : null;
   }catch{return null;}

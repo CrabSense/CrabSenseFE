@@ -37,7 +37,7 @@ export default function EnvironmentalThresholds() {
   // 2026-12-02 (+07): theo khu đã chọn ở thanh trên: lọc danh sách ngưỡng, sensor, và tự chọn khu khi tạo ngưỡng mới.
   const { selectedAreaId } = useSelectedArea();
   const [params]=useSearchParams();
-  const canEdit=[FARM_ADMINISTRATOR_ROLE,"FarmOwner"].includes(authService.getStoredUser()?.role);
+  const canEdit=authService.getStoredUser()?.role === FARM_ADMINISTRATOR_ROLE;
   const [thresholds, setThresholds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);

@@ -1,13 +1,15 @@
 // 2026-12-03 01:45 (+07): header giống System Admin: tiêu đề lớn bên trái, chuông, avatar tròn + tên + vai trò, nút đăng xuất dạng icon; giữ bộ chọn khu nuôi.
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
+import PropTypes from "prop-types";
 import { useState } from "react";
 
-import { Bell, LogOut, Menu, UserRound } from "lucide-react";
+import { Bell, LogOut, Menu } from "lucide-react";
 
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 
+import AccountMenu from "./AccountMenu";
 import authService from "../../services/authService";
 import { isSystemAdministratorRole } from "../../constants/roles";
 import FarmingAreaSelector from "../filters/FarmingAreaSelector";
@@ -49,8 +51,7 @@ function AdminHeader({ onOpenSidebar }) {
 
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const user = authService.getStoredUser();
-  const isSystemAdmin = isSystemAdministratorRole(user?.role);
+  const isSystemAdmin = isSystemAdministratorRole(authService.getStoredUser()?.role);
 
   const titleKey = PAGE_TITLE_KEYS[location.pathname];
 
@@ -216,31 +217,7 @@ function AdminHeader({ onOpenSidebar }) {
           <Bell size={21} aria-hidden="true" />
         </Link>
 
-        {/* ACCOUNT */}
-        <div className="group flex items-center gap-2 border-l border-[#dcebe9] pl-3">
-          {/* AVATAR */}
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#168b7e] text-white">
-            <UserRound size={19} aria-hidden="true" />
-          </div>
-
-          {/* USER INFO */}
-          <div
-            className={[
-              "flex max-w-[165px]",
-              "min-w-0 flex-col",
-
-              "max-[1100px]:hidden",
-            ].join(" ")}
-          >
-            <strong className="truncate text-xs font-bold text-[#153b56]">
-              {user?.fullName || user?.username || t("common.administrator")}
-            </strong>
-
-            <span className="truncate text-[10px] text-[#66858d]">
-              {isSystemAdmin ? "System Administrator" : "Farm Administrator"}
-            </span>
-          </div>
-        </div>
+        <AccountMenu />
 
         {/* LOGOUT */}
         <button
@@ -257,5 +234,7 @@ function AdminHeader({ onOpenSidebar }) {
     </header>
   );
 }
+
+AdminHeader.propTypes = { onOpenSidebar: PropTypes.func };
 
 export default AdminHeader;

@@ -1,4 +1,8 @@
+import { useAccountPage } from "../hooks/useAccountPage";
+import { AccountPagination } from "../components/AccountPagination";
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
+import { validNewPassword } from "../utils/passwordPolicy";
+import PropTypes from "prop-types";
 import {
   useCallback,
   useEffect,
@@ -217,6 +221,7 @@ export default function FarmUsersPage({
         user.username,
         user.fullName,
         user.email,
+        user.userCode,
         user.employeeId,
       ]
         .filter(Boolean)
@@ -226,6 +231,7 @@ export default function FarmUsersPage({
       return content.includes(query);
     });
   }, [areaUsers, search, roleFilter, statusFilter]);
+  const page = useAccountPage(filtered, [search, roleFilter, statusFilter, selectedAreaId]);
   const counts = useMemo(
     () => ({
       total: users.length,
@@ -701,9 +707,9 @@ export default function FarmUsersPage({
   function confirmResetPassword() {
     if (!selected) return;
 
-    if (password.length < 8) {
+    if (!validNewPassword(password)) {
       setModalError(
-        "New password must contain at least 8 characters."
+        "Use at least 8 characters and at most 72 UTF-8 bytes."
       );
       return;
     }
@@ -885,7 +891,7 @@ export default function FarmUsersPage({
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((user) => (
+                  page.rows.map((user) => (
                     <tr
                       key={user.id}
                       className="transition-colors hover:bg-[#e8f5ef]"
@@ -961,7 +967,7 @@ export default function FarmUsersPage({
           </div>
 
           <div className="border-t border-[#dcebe8]/[0.07] px-5 py-3 text-xs text-[#64818b]">
-            Showing {filtered.length} of {users.length} employees
+            <AccountPagination page={page} english />
           </div>
         </section>
       </PageReveal>
@@ -1450,7 +1456,7 @@ export default function FarmUsersPage({
 
                 <button
                   type="submit"
-                  disabled={busy || password.length < 8}
+                  disabled={busy || !validNewPassword(password)}
                   className="rounded-xl bg-[#147e75] px-4 py-2.5 text-sm font-bold text-[#f7fbfa] disabled:opacity-50"
                 >
                   {busy ? "Saving..." : "Reset Password"}
@@ -1481,3 +1487,17 @@ export default function FarmUsersPage({
     </div>
   );
 }
+
+MetricCard.propTypes = {
+  icon: PropTypes.elementType.isRequired,
+  label: PropTypes.string.isRequired,
+  value: PropTypes.node,
+};
+StatusBadge.propTypes = { active: PropTypes.bool };
+Modal.propTypes = {
+  title: PropTypes.node.isRequired,
+  onClose: PropTypes.func.isRequired,
+  children: PropTypes.node.isRequired,
+  busy: PropTypes.bool,
+};
+FarmUsersPage.propTypes = { enableUpdateRole: PropTypes.bool };

@@ -1,41 +1,52 @@
-import { canUseWeb } from "../constants/roles";
+import { canUseWeb } from "../constants/roles.js";
 
-const IS_PAGES = import.meta.env.VITE_GITHUB_PAGES === "true";
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || (IS_PAGES ? "" : "http://localhost:5080/api")).replace(/\/+$/, "");
+const IS_PAGES = import.meta.env?.VITE_GITHUB_PAGES === "true";
+const env = import.meta.env?.VITE_APP_ENV || "compatibility";
+const strict = ["staging", "production"].includes(env);
+const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL ||
+  (IS_PAGES || strict ? "" : "http://localhost:5080/api")).replace(/\/+$/, "");
 
+export let cookieMode = /^https:\/\//i.test(API_BASE_URL) ||
+  (API_BASE_URL.startsWith("/") && globalThis.location?.protocol === "https:");
+export const webOptions = () => cookieMode
+  ? { credentials: "include", headers: { "X-CrabSense-Web": "1" } } : {};
+
+export function useLegacySessionIfMissing(status) {
+  // Only a missing endpoint on a pre-upgrade VPS can trigger compatibility.
+  if (env !== "compatibility" || !cookieMode || status !== 404) return false;
+  cookieMode = false;
+  return true;
+}
 function requireApiBase() {
-  if (!API_BASE_URL) {
-    throw new Error("Backend API is not configured. Set VITE_API_BASE_URL in GitHub Actions and redeploy.");
-  }
+  if (!API_BASE_URL || !["compatibility","development","staging","production"].includes(env))
+    throw new Error("Invalid API environment or missing VITE_API_BASE_URL.");
+  const api = new URL(API_BASE_URL, globalThis.location?.origin || "http://localhost");
+  if ((strict && (!cookieMode || api.protocol !== "https:")) ||
+      !["https:", "http:"].includes(api.protocol) || api.username || api.password || api.search || api.hash)
+    throw new Error("Invalid API origin. Staging and production require HTTPS.");
 }
 
-let refreshPromise = null;
-
-const clearAuthStorage = () => {
-  localStorage.removeItem("accessToken");
-  localStorage.removeItem("refreshToken");
-  localStorage.removeItem("expiresAt");
-  localStorage.removeItem("user");
+const refreshRequests = new Map();
+let access = null;
+let refresh = null;
+let generation = 0;
+// Stable across token rotation, invalidated on logout or a new login.
+let sessionId = 0;
+export const currentSessionId = () => sessionId;
+export const accessToken = () => access;
+export const clearAuthStorage = () => {
+  sessionId++;
+  generation++;
+  access = refresh = null;
+  for (const key of ["accessToken", "refreshToken", "expiresAt", "user"]) localStorage.removeItem(key);
 };
 
-const saveAuthData = (data) => {
-  if (!data) return;
-
-  if (data.accessToken) {
-    localStorage.setItem("accessToken", data.accessToken);
-  }
-
-  if (data.refreshToken) {
-    localStorage.setItem("refreshToken", data.refreshToken);
-  }
-
-  if (data.expiresAt) {
-    localStorage.setItem("expiresAt", data.expiresAt);
-  }
-
-  if (data.user) {
-    localStorage.setItem("user", JSON.stringify(data.user));
-  }
+export const saveAuthData = (data, rotating = false) => {
+  if (!rotating) sessionId++;
+  generation++;
+  access = data.accessToken;
+  refresh = cookieMode ? null : data.refreshToken;
+  localStorage.setItem("user", JSON.stringify(data.user));
 };
 
 const redirectToLogin = () => {
@@ -52,30 +63,18 @@ const redirectToLogin = () => {
 
 // Dùng fetch trực tiếp ở đây để tránh:
 // fetchAPI -> refresh -> fetchAPI -> refresh -> ...
-export const refreshAccessToken = async () => {
+export const refreshAccessToken = async (restoring = false) => {
   requireApiBase();
-  const refreshToken = localStorage.getItem("refreshToken");
-
-  if (!refreshToken) {
-    throw new Error("No refresh token available.");
-  }
-
-  // Nếu nhiều API cùng lúc đều bị 401,
-  // chỉ gửi 1 refresh request.
-  if (refreshPromise) {
-    return refreshPromise;
-  }
-
-  refreshPromise = (async () => {
+  const epoch = generation;
+  if (!cookieMode && !refresh) throw new Error("No session available.");
+  if (refreshRequests.has(epoch)) return refreshRequests.get(epoch);
+  const refreshPromise = (async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      const response = await fetch(API_BASE_URL + (cookieMode ? "/auth/web/refresh" : "/auth/refresh"), {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          refreshToken,
-        }),
+        ...webOptions(),
+        headers: { "Content-Type": "application/json", ...webOptions().headers },
+        body: JSON.stringify(cookieMode ? {} : { refreshToken: refresh }),
       });
 
       let result = null;
@@ -86,28 +85,37 @@ export const refreshAccessToken = async () => {
         result = null;
       }
 
-      if (!response.ok || !result?.success || !result?.data?.accessToken) {
+      // A late response must not overwrite a later login or undo logout.
+      if (generation !== epoch) {
+        throw new Error("Session changed.");
+      }
+      if (!response.ok || !result?.success || !result?.data?.accessToken?.trim() ||
+          (!cookieMode && !result.data.refreshToken?.trim())) {
         throw new Error(
           result?.message || "Session expired. Please sign in again.",
         );
       }
 
-      if (!canUseWeb(result.data.user?.role)) {
-        redirectToLogin();
+      if (!canUseWeb(result.data.user?.role) || result.data.user.isActive === false) {
         throw new Error("This role cannot use the Web application.");
       }
-      saveAuthData(result.data);
+      const owner = JSON.parse(localStorage.getItem("user") || "null");
+      if (!owner?.id || owner.id !== result.data.user.id) throw new Error("Session changed.");
+      saveAuthData(result.data, true);
 
       return result.data.accessToken;
     } catch (error) {
-      clearAuthStorage();
+      if (generation === epoch && !restoring) redirectToLogin();
       throw error;
-    } finally {
-      refreshPromise = null;
     }
   })();
 
-  return refreshPromise;
+  refreshRequests.set(epoch, refreshPromise);
+  try {
+    return await refreshPromise;
+  } finally {
+    refreshRequests.delete(epoch);
+  }
 };
 
 const fetchAPI = async (endpoint, options = {}, configOptions = {}) => {
@@ -137,7 +145,7 @@ const fetchAPI = async (endpoint, options = {}, configOptions = {}) => {
   };
 
   try {
-    const currentToken = localStorage.getItem("accessToken");
+    let currentToken = accessToken();
 
     let response = await makeRequest(currentToken);
 
@@ -149,18 +157,22 @@ const fetchAPI = async (endpoint, options = {}, configOptions = {}) => {
      */
     if (
       response.status === 401 &&
-      !skipRefresh &&
+      !skipAuth && !skipRefresh &&
       endpoint !== "/auth/login" &&
       endpoint !== "/auth/refresh"
     ) {
-      try {
-        const newAccessToken = await refreshAccessToken();
-
-        response = await makeRequest(newAccessToken);
-      } catch (refreshError) {
-        redirectToLogin();
-        throw refreshError;
+      if (currentToken !== accessToken()) {
+        throw new Error("Session changed.");
       }
+      if (!cookieMode && !refresh) {
+        redirectToLogin();
+        throw new Error("Session expired.");
+      }
+      currentToken = await refreshAccessToken();
+      if (currentToken !== accessToken()) {
+        throw new Error("Session changed.");
+      }
+      response = await makeRequest(currentToken);
     }
 
     if (response.ok && (responseType === "blob" || responseType === "csv" || responseType === "image")) {
@@ -209,7 +221,7 @@ const fetchAPI = async (endpoint, options = {}, configOptions = {}) => {
         `Request failed with status ${response.status}`;
 
       // Retry rồi mà vẫn 401
-      if (response.status === 401) {
+      if (response.status === 401 && !skipAuth && currentToken === accessToken()) {
         redirectToLogin();
       }
 
@@ -220,7 +232,7 @@ const fetchAPI = async (endpoint, options = {}, configOptions = {}) => {
 
     return result;
   } catch (error) {
-    console.error(`API request failed: ${endpoint}`, error);
+    if (import.meta.env?.DEV) console.error("API request failed", error.status ?? "network");
     throw error;
   }
 };

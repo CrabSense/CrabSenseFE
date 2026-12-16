@@ -120,7 +120,8 @@ BrandColumn.propTypes = {
 
 function Login() {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const help = useRef(null);
 
   const usernameRef = useRef(null);
   const passwordRef = useRef(null);
@@ -163,7 +164,7 @@ function Login() {
       return;
     }
 
-    if (!password) {
+    if (!password.trim()) {
       setErrorKey("login.requiredPassword");
       passwordRef.current?.focus();
       return;
@@ -189,8 +190,6 @@ function Login() {
 
       navigate(homePathForRole(role), { replace: true });
     } catch (error) {
-      console.error("Login failed:", error);
-
       const message =
         typeof error?.message === "string" ? error.message.trim() : "";
 
@@ -323,10 +322,22 @@ function Login() {
             </label>
             <button
               type="button"
+              onClick={() => help.current.showModal()}
               className="shrink-0 text-[12.5px] font-semibold text-[#147e75] min-[1500px]:text-[15px]"
             >
               {t("login.forgotPassword")}
             </button>
+            <dialog ref={help} aria-labelledby="help-title" className="m-auto max-w-md rounded-2xl p-6 text-slate-800 shadow-xl backdrop:bg-slate-900/40">
+              <h2 id="help-title" className="text-lg font-bold">{t("login.forgotPassword")}</h2>
+              <p className="my-4 text-sm leading-relaxed">
+                {language === "en"
+                  ? "Farm Administrators should contact a System Administrator. For a System Administrator account, contact the platform support team. Provide your username for identity verification. Never share your old password. Once you receive a new password privately, sign in and open Profile → Change password."
+                  : "Quản trị viên trang trại liên hệ quản trị viên hệ thống. Nếu bạn là quản trị viên hệ thống, hãy liên hệ bộ phận phụ trách vận hành hệ thống. Cung cấp tên đăng nhập để xác minh danh tính. Không gửi mật khẩu cũ. Sau khi nhận mật khẩu mới qua kênh riêng, đăng nhập và chọn Hồ sơ → Đổi mật khẩu."}
+              </p>
+              <button type="button" className="rounded-xl bg-teal-700 px-4 py-2 text-white" onClick={() => help.current.close()}>
+                {language === "en" ? "Close" : "Đóng"}
+              </button>
+            </dialog>
           </div>
 
           {displayedError && (
@@ -383,13 +394,9 @@ function Login() {
             <span className="h-px flex-1 bg-[#D5DED8]" />
           </div>
 
-          <button
-            type="button"
-            className="mt-3.5 flex min-h-12 w-full items-center justify-center gap-1.5 rounded-2xl border border-[#b9cfc8] bg-white px-3 py-2 text-center text-[13px] font-semibold text-[#153b56] min-[1500px]:mt-4 min-[1500px]:min-h-[52px] min-[1500px]:text-[16px]"
-          >
-            {t("login.register")}
-            <ArrowRight size={18} aria-hidden="true" />
-          </button>
+          <p className="mt-3 text-center text-sm text-slate-600">
+            {language === "en" ? "Contact your administrator to request an account." : "Liên hệ quản trị viên để được cấp tài khoản."}
+          </p>
           <button
             type="button"
             onClick={() => navigate("/traceability/frozen-crab")}

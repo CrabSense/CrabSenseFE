@@ -1,5 +1,7 @@
+import { validPhone } from "../../utils/phone";
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 
+import { validNewPassword } from "../../utils/passwordPolicy";
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { LoaderCircle, UserPlus, UserRoundCog } from "lucide-react";
@@ -117,9 +119,13 @@ export default function EmployeeForm({
       return;
     }
 
-    if (!isEdit && form.password.length < 8) {
+    if (isEdit && !validPhone(form.phone)) {
+      setValidationError("Invalid phone number. Example 0912345678.");
+      return;
+    }
+    if (!isEdit && !validNewPassword(form.password)) {
       setValidationError(
-        "Password must contain at least 8 characters."
+        "Password must contain at least 8 characters and at most 72 UTF-8 bytes."
       );
       return;
     }

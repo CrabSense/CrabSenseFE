@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Activity, Menu, X, LogOut, Search, UserRound, Bell, ChevronRight, ChevronDown } from "lucide-react";
+import { Activity, Menu, X, LogOut, Search, Bell, ChevronRight, ChevronDown } from "lucide-react";
+import AccountMenu from "./AccountMenu";
 import authService from "../../services/authService";
 import useTranslation from "../../hooks/useTranslation";
 import ScrollToTop from "./ScrollToTop";
@@ -13,7 +14,6 @@ export default function OverviewLayout() {
   const { pathname } = useLocation();
   // 2026-11-30 00:25 (+07): trang con của mục có nested dùng tiêu đề của mục đó.
   const currentPage = SYSTEM_ADMIN_ITEMS.find(item => item.to === pathname || (item.nested && pathname.startsWith(item.to + "/")));
-  const user = authService.getStoredUser();
   const [open, setOpen] = useState(false);
   const deviceChildPaths = ["/system/rails", "/system/water-bench"];
   const inDeviceGroup = pathname === "/system/devices"
@@ -89,7 +89,7 @@ export default function OverviewLayout() {
             {search.trim() && <div className="absolute top-12 z-50 w-full rounded-xl border border-[#dcebe9] bg-white p-2 shadow-lg">{matches.length ? matches.map(({to,labelKey})=><Link key={to} to={to} onClick={()=>setSearch("")} className="flex items-center justify-between rounded-lg p-2 text-sm hover:bg-[#e6f4ee]">{t(labelKey)}<ChevronRight size={15}/></Link>) : <p className="p-2 text-xs text-[#66858d]">Không tìm thấy trang.</p>}</div>}
           </div>
           <Link to="/system/logs" aria-label="Nhật ký và cảnh báo" title="Nhật ký và cảnh báo" className="rounded-xl p-2 text-[#167d83] hover:bg-[#e5f3ef]"><Bell size={21}/></Link>
-          <div className="flex items-center gap-2 border-l border-[#dcebe9] pl-3"><div className="grid h-9 w-9 place-items-center rounded-full bg-[#168b7e] text-white"><UserRound size={19}/></div><div className="hidden max-w-[140px] sm:block"><div className="truncate text-xs font-bold">{user?.fullName || user?.username || "System Admin"}</div><div className="text-[10px] text-[#66858d]">System Administrator</div></div></div>
+          <AccountMenu />
           <button type="button" onClick={logout} disabled={loggingOut} aria-label={t("common.logout")} title={t("common.logout")} className="rounded-xl p-2 text-[#54737d] hover:bg-red-50 hover:text-red-600 disabled:opacity-50"><LogOut size={19}/></button>
         </header>
         <main className="mx-auto max-w-[1800px] px-4 pb-8 pt-5 sm:px-6"><Outlet /></main>

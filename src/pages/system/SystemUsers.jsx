@@ -1,3 +1,6 @@
+import { useAccountPage } from "../../hooks/useAccountPage";
+import { AccountPagination } from "../../components/AccountPagination";
+import { validNewPassword } from "../../utils/passwordPolicy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DataTable, KpiGrid, Panel, SystemPage, SystemState } from "../../components/system/SystemChrome";
 import { farmUsersApi } from "../../services/farmUsersApi";
@@ -59,6 +62,9 @@ export default function SystemUsers() {
     setBusy(true);
     setActionError("");
     try {
+      if ((mode === "create" || mode === "reset") && !validNewPassword(form.password)) {
+        throw new Error("Mật khẩu phải có ít nhất 8 ký tự và tối đa 72 byte UTF-8.");
+      }
       if (mode === "create") {
         const { username, email, fullName, password } = form;
         if (!username.trim() || !fullName.trim()) throw new Error("Vui lòng nhập đầy đủ thông tin.");
@@ -82,6 +88,7 @@ export default function SystemUsers() {
     (!status || String(user.isActive) === status) &&
     [user.username, user.fullName, user.email, user.userCode].some(value =>
       String(value ?? "").toLowerCase().includes(search.trim().toLowerCase())));
+  const page = useAccountPage(filtered, [search, role, status]);
   const count = key => users.filter(user => user.role === key).length;
   return (
     <SystemPage title="Quản lý tài khoản" description="Quản lý người dùng toàn hệ thống. Chỉ tạo tài khoản Farm Admin."
@@ -97,7 +104,7 @@ export default function SystemUsers() {
               <select className={field} aria-label="Trạng thái" value={status} onChange={e => setStatus(e.target.value)}><option value="">Tất cả trạng thái</option><option value="true">Hoạt động</option><option value="false">Đã khóa</option></select>
               <button className={field} onClick={load} disabled={busy}>Làm mới</button>
             </div>
-            <DataTable rows={filtered} empty="Không tìm thấy tài khoản." columns={[
+            <DataTable rows={page.rows} empty="Không tìm thấy tài khoản." columns={[
               { key: "userCode", label: "Mã", render: u => u.userCode || "—" },
               { key: "username", label: "Username" }, { key: "fullName", label: "Họ tên" }, { key: "email", label: "Email" },
               { key: "role", label: "Vai trò", render: u => roles[u.role] || u.role },
@@ -107,6 +114,7 @@ export default function SystemUsers() {
                 {u.role !== "SystemAdministrator" && <><button className="text-[#147e75]" disabled={busy} onClick={() => open("status", u)}>{u.isActive ? "Khóa" : "Mở khóa"}</button><button className="text-[#147e75]" disabled={busy} onClick={() => open("reset", u)}>Đặt lại mật khẩu</button></>}
               </div> }
             ]} />
+            <AccountPagination page={page} />
           </Panel>
         </div>
       </SystemState>
