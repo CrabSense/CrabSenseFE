@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import systemAdminService from "../../services/systemAdminService";
 import { DataTable, KpiGrid, Panel, SystemPage, SystemState } from "../../components/system/SystemChrome";
 import { formatBytes, formatWhen } from "./deviceModel";
+import Hdf5FilesPanel from "./Hdf5FilesPanel";
 
 export default function StorageManagement() {
   const [data, setData] = useState(null);
@@ -25,6 +26,7 @@ export default function StorageManagement() {
   const { capacity, usage = [], history = [] } = data || {};
   const bytes = value => value == null ? "—" : formatBytes(value);
   return <SystemPage title="Quản lý lưu trữ" description="Dung lượng ổ đĩa API, media theo nhóm và lịch sử sử dụng 30 ngày." actions={<button type="button" className="system-secondary-button" onClick={load}>Làm mới</button>}>
+    <div className="mb-4"><Hdf5FilesPanel /></div>
     <SystemState loading={loading} error={error} onRetry={load}>
       <div className="space-y-4">
         <KpiGrid items={[

@@ -28,6 +28,25 @@ async function sensorList(path, options) {
 
 const monitoringPath="/system/device-monitoring";
 const systemAdminService = {
+  getKioskArchivePolicy(id, signal) {
+    return sensorRequest("/kiosk-archives/policies/" + encodeURIComponent(id), { signal });
+  },
+  saveKioskArchivePolicy(id, body) {
+    return sensorRequest("/kiosk-archives/policies/" + encodeURIComponent(id), { method: "PUT", body });
+  },
+  requestKioskArchiveTest(id) {
+    return sensorRequest("/kiosk-archives/policies/" + encodeURIComponent(id) + "/test-file", { method: "POST" });
+  },
+  getKioskArchiveFiles(params, signal) {
+    return sensorRequest("/kiosk-archives/files", { params, signal });
+  },
+  previewKioskArchiveFile(id, params, signal) {
+    return sensorRequest("/kiosk-archives/files/" + encodeURIComponent(id) + "/preview", { params, signal });
+  },
+  downloadKioskArchiveFile(id, backup = false) {
+    return fetchAPI("/kiosk-archives/files/" + encodeURIComponent(id) + (backup ? "/backup" : "/download"), {},
+      { responseType: "blob", maxBytes: 32 * 1024 * 1024 });
+  },
   async getMediaStorageSummary(signal) {
     const data = await sensorRequest("/system/media-storage/summary", {signal});
     if (!data || !Array.isArray(data.groups) || !Number.isFinite(data.totalBytes) ||
