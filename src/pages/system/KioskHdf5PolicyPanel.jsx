@@ -9,6 +9,13 @@ import { formatBytes, formatWhen } from "./deviceModel";
 const field = "mt-1 w-full rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] px-3 py-2";
 const periods = [5, 15, 30, 60, 120, 360, 720, 1440];
 
+KioskHdf5PolicyPanel.propTypes = {
+  areaId: PropTypes.string,
+  kiosks: PropTypes.arrayOf(PropTypes.shape({
+    id: PropTypes.string.isRequired, code: PropTypes.string, name: PropTypes.string,
+  })).isRequired,
+};
+
 export default function KioskHdf5PolicyPanel({ areaId, kiosks }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -65,6 +72,7 @@ export default function KioskHdf5PolicyPanel({ areaId, kiosks }) {
 
   const activeForm = form?.kioskId === selected ? form : null;
   const applied = activeForm?.version === activeForm?.appliedVersion;
+  const failed = Boolean(activeForm?.failedVersion && activeForm.failedVersion === activeForm.version);
   return <Panel title="Lưu trữ HDF5">
     <div className="mb-3 flex flex-wrap items-end gap-3">
       <label className="min-w-56">Kiosk<select className={field} value={selected} disabled={busy}
@@ -82,7 +90,12 @@ export default function KioskHdf5PolicyPanel({ areaId, kiosks }) {
     {activeForm && <form onSubmit={save} className="space-y-3">
       <p className="text-sm text-[#526f79]">{activeForm.version === "00000000-0000-0000-0000-000000000000"
         ? "Chưa cấu hình"
-        : applied ? "Kiosk đã áp dụng · " + formatWhen(activeForm.appliedAt) : "Chờ Kiosk áp dụng"}</p>
+        : failed ? "Lỗi áp dụng trên Kiosk"
+        : applied ? "Kiosk đã áp dụng · " + formatWhen(activeForm.appliedAt) : "Chờ Kiosk phản hồi"}</p>
+      {activeForm.lastApplyError && <p className={failed ? "text-sm text-red-700" : "text-sm text-[#526f79]"}
+        role={failed ? "alert" : undefined}>
+        Lỗi gần nhất · {formatWhen(activeForm.lastApplyErrorAt)} · {activeForm.lastApplyError}
+      </p>}
       {archiveWarnings(activeForm, now).map(text =>
         <p key={text} role="status" className="text-sm text-amber-800">{text}</p>)}
       {activeForm.lastReportAt && <dl className="grid gap-2 rounded-lg bg-[#f7fbfa] p-3 text-sm md:grid-cols-3">
@@ -112,7 +125,7 @@ export default function KioskHdf5PolicyPanel({ areaId, kiosks }) {
         <button type="submit" disabled={busy || (activeForm.enabled && !activeForm.includeSensors && !activeForm.includeUps && !activeForm.includeWaterBench)}
           className="system-primary-button">{busy ? "Đang xử lý…" : "Lưu cấu hình"}</button>
         <button type="button" className="system-secondary-button" onClick={testFile}
-          disabled={busy || dirty || !activeForm.enabled || !applied ||
+          disabled={busy || dirty || !activeForm.enabled || !applied || failed ||
             (activeForm.requestedSealId && !activeForm.testFileReceived)}>Đóng file thử từ mẫu đang chờ</button>
         {activeForm.requestedSealId && <span role="status" className="text-sm">
           {activeForm.testFileReceived ? "BE đã nhận file thử." : "Đang chờ Kiosk có mẫu và gửi file thử."}
@@ -121,10 +134,3 @@ export default function KioskHdf5PolicyPanel({ areaId, kiosks }) {
     </form>}
   </Panel>;
 }
-
-KioskHdf5PolicyPanel.propTypes = {
-  areaId: PropTypes.string,
-  kiosks: PropTypes.arrayOf(PropTypes.shape({
-    id: PropTypes.string.isRequired, code: PropTypes.string, name: PropTypes.string,
-  })).isRequired,
-};

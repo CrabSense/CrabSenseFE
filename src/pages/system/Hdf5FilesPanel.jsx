@@ -9,26 +9,44 @@ import { formatBytes, formatWhen } from "./deviceModel";
 const field = "mt-1 w-full rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] px-3 py-2";
 const localIso = value => value ? new Date(value).toISOString() : "";
 const sourceLabels = { sensor: "Cảm biến", ups: "UPS", "edge-v2": "Edge V2", waterbench: "WaterBench" };
+const dataColumns = [
+  { key: "measuredAt", label: "Thời gian", render: row => formatWhen(row.measuredAt) },
+  { key: "source", label: "Nguồn", render: row => sourceLabels[row.source] ?? row.source },
+  { key: "deviceCode", label: "Thiết bị" },
+  { key: "sensorCode", label: "Mã cảm biến" },
+  { key: "value", label: "Giá trị" },
+  { key: "unit", label: "Đơn vị" },
+  { key: "pin", label: "Chân", render: row => row.pin < 0 ? "—" : row.pin },
+  { key: "eventId", label: "ID mẫu", render: row => <span className="break-all">{row.eventId}</span> },
+];
 
-function ArchivePreview({ file, download }) {
+function ArchivePreview({ file, download, backupAction, actionBusy, actionFeedback, reloadToken }) {
   const [seriesKey, setSeriesKey] = useState("");
   const [offset, setOffset] = useState(0);
   const [mode, setMode] = useState("table");
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [column, setColumn] = useState("sensorCode");
+  const [match, setMatch] = useState("");
+  const [filter, setFilter] = useState({ from: "", to: "", column: "", match: "" });
+  const [confirmRestore, setConfirmRestore] = useState(false);
   useEffect(() => {
     const abort = new AbortController();
     const [source, deviceCode, sensorCode, unit] = seriesKey ? JSON.parse(seriesKey) : [];
     setPreview(null);
     setLoading(true);
     setError("");
-    api.previewKioskArchiveFile(file.id, { source, deviceCode, sensorCode, unit, unitless: unit === "", offset }, abort.signal)
+    api.previewKioskArchiveFile(file.id, {
+      source, deviceCode, sensorCode, unit, unitless: unit === "", offset, ...filter, from: localIso(filter.from), to: localIso(filter.to),
+    }, abort.signal)
       .then(value => { if (!abort.signal.aborted) setPreview(value); })
       .catch(err => { if (!abort.signal.aborted) setError(err.message); })
       .finally(() => { if (!abort.signal.aborted) setLoading(false); });
     return () => abort.abort();
-  }, [file.id, seriesKey, offset]);
+  }, [file.id, seriesKey, offset, filter, reloadToken]);
   const groups = preview?.available
     .filter((item, index, all) => all.findIndex(other =>
       other.source === item.source && other.deviceCode === item.deviceCode && other.sensorCode === item.sensorCode && other.unit === item.unit) === index) ?? [];
@@ -39,7 +57,24 @@ function ArchivePreview({ file, download }) {
       <button type="button" className="system-secondary-button" onClick={() => download(file)}>Tải file gốc</button>
       {file.backupStatus === "verified" &&
         <button type="button" className="system-secondary-button" onClick={() => download(file, true)}>Tải bản sao Drive</button>}
+      {file.backupStatus === "failed" &&
+        <button type="button" className="system-secondary-button" disabled={actionBusy}
+          onClick={() => backupAction(file, "retry")}>Thử lại sao lưu</button>}
+      {file.backupStatus === "verified" &&
+        <button type="button" className="system-secondary-button" disabled={actionBusy}
+          onClick={() => setConfirmRestore(true)}>Khôi phục về MinIO</button>}
     </div>
+    {confirmRestore && <div className="flex flex-wrap items-center gap-2 rounded-lg bg-[#f7fbfa] p-3">
+      <p>Ghi bản sao Drive đã xác minh vào vị trí file này trên MinIO?</p>
+      <button type="button" className="system-primary-button" disabled={actionBusy} onClick={() => {
+        setConfirmRestore(false);
+        backupAction(file, "restore");
+      }}>Xác nhận khôi phục</button>
+      <button type="button" className="system-secondary-button" onClick={() => setConfirmRestore(false)}>Hủy</button>
+    </div>}
+    {actionBusy && <p role="status" className="text-sm">Đang xử lý bản sao Drive…</p>}
+    {actionFeedback?.id === file.id && <p role={actionFeedback.error ? "alert" : "status"}
+      className={actionFeedback.error ? "text-sm text-red-700" : "text-sm"}>{actionFeedback.message}</p>}
     <div className="flex flex-wrap items-end gap-2">
       <label className="min-w-52">Cảm biến<select className={field} value={seriesKey}
         onChange={event => { setSeriesKey(event.target.value); setOffset(0); }}>
@@ -53,20 +88,38 @@ function ArchivePreview({ file, download }) {
         onClick={() => setMode("table")}>Bảng dữ liệu</button>
       <button type="button" className="system-secondary-button" aria-pressed={mode === "chart"}
         onClick={() => setMode("chart")}>Biểu đồ</button>
+      <button type="button" className="system-secondary-button" aria-pressed={mode === "structure"}
+        onClick={() => setMode("structure")}>Cấu trúc HDF5</button>
     </div>
+    {mode !== "structure" && <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
+      event.preventDefault();
+      setOffset(0);
+      setFilter({ from, to, column, match });
+    }}>
+      <label>Mẫu từ<input className={field} type="datetime-local" value={from} max={to || undefined}
+        onChange={event => setFrom(event.target.value)} /></label>
+      <label>Mẫu đến<input className={field} type="datetime-local" value={to} min={from || undefined}
+        onChange={event => setTo(event.target.value)} /></label>
+      <label>Cột dữ liệu<select className={field} value={column} onChange={event => setColumn(event.target.value)}>
+        {dataColumns.slice(1).map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+      </select></label>
+      <label>Giá trị lọc<input className={field} value={match} maxLength={256}
+        onChange={event => setMatch(event.target.value)} /></label>
+      <button type="submit" className="system-primary-button">Áp dụng lọc</button>
+    </form>}
     <SystemState loading={loading} error={error}>
-      {preview && (mode === "table" ? <>
+      {preview && mode === "structure" && <DataTable
+        rows={(preview.structure ?? []).flatMap(group => group.fields.map(item => ({
+          ...item, path: group.path, id: group.path + "/" + item.name,
+        })))} empty="Chưa có thông tin cấu trúc file." columns={[
+          { key: "path", label: "Nhóm" },
+          { key: "name", label: "Tên trường" },
+          { key: "type", label: "Kiểu dữ liệu", render: row => row.encoding ? row.type + " · " + row.encoding : row.type },
+          { key: "dimensions", label: "Kích thước", render: row => row.dimensions.length ? row.dimensions.join(" × ") : "Vô hướng" },
+        ]} />}
+      {preview && mode !== "structure" && (mode === "table" ? <>
         <DataTable rows={preview.rows.map((row, index) => ({ ...row, id: row.eventId + ":" + index }))}
-          empty="Không có số đo phù hợp." columns={[
-            { key: "measuredAt", label: "Thời gian", render: row => formatWhen(row.measuredAt) },
-            { key: "source", label: "Nguồn", render: row => sourceLabels[row.source] ?? row.source },
-            { key: "deviceCode", label: "Thiết bị" },
-            { key: "sensorCode", label: "Mã cảm biến" },
-            { key: "value", label: "Giá trị" },
-            { key: "unit", label: "Đơn vị" },
-            { key: "pin", label: "Chân", render: row => row.pin < 0 ? "—" : row.pin },
-            { key: "eventId", label: "ID mẫu", render: row => <span className="break-all">{row.eventId}</span> },
-          ]} />
+          empty="Không có số đo phù hợp." columns={dataColumns} />
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span>{preview.count ? offset + 1 : 0}–{offset + preview.rows.length} / {preview.count} mẫu</span>
           <button type="button" className="system-secondary-button" disabled={offset === 0}
@@ -100,6 +153,19 @@ function ArchivePreview({ file, download }) {
   </section>;
 }
 
+ArchivePreview.propTypes = {
+  file: PropTypes.shape({
+    id: PropTypes.string.isRequired,
+    fileName: PropTypes.string.isRequired,
+    backupStatus: PropTypes.string,
+  }).isRequired,
+  download: PropTypes.func.isRequired,
+  backupAction: PropTypes.func.isRequired,
+  actionBusy: PropTypes.bool.isRequired,
+  actionFeedback: PropTypes.shape({ id: PropTypes.string, message: PropTypes.string, error: PropTypes.bool }),
+  reloadToken: PropTypes.number.isRequired,
+};
+
 export default function Hdf5FilesPanel() {
   const [params] = useSearchParams();
   const [areaId, setAreaId] = useState(() => params.get("areaId") ?? "");
@@ -108,6 +174,9 @@ export default function Hdf5FilesPanel() {
   const [kioskId, setKioskId] = useState(() => params.get("kioskId") ?? "");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [source, setSource] = useState("");
+  const [receivedFrom, setReceivedFrom] = useState("");
+  const [receivedTo, setReceivedTo] = useState("");
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState(null);
@@ -115,6 +184,9 @@ export default function Hdf5FilesPanel() {
   const [error, setError] = useState("");
   const [lookupError, setLookupError] = useState("");
   const [downloadError, setDownloadError] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionFeedback, setActionFeedback] = useState(null);
+  const [previewReload, setPreviewReload] = useState(0);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -136,21 +208,22 @@ export default function Hdf5FilesPanel() {
     if (!areaId) return;
     const abort = new AbortController();
     setError("");
-    if (from && to && from > to) {
+    if ((from && to && from > to) || (receivedFrom && receivedTo && receivedFrom > receivedTo)) {
       setError("Thời điểm bắt đầu phải trước hoặc bằng thời điểm kết thúc.");
       setLoading(false);
       return;
     }
     setLoading(true);
     api.getKioskArchiveFiles({
-      farmingAreaId: areaId, kioskId, from: localIso(from), to: localIso(to), page,
+      farmingAreaId: areaId, kioskId, source, from: localIso(from), to: localIso(to), page,
+      receivedFrom: localIso(receivedFrom), receivedTo: localIso(receivedTo),
     }, abort.signal).then(value => {
       if (!abort.signal.aborted) setResult(value);
     }).catch(err => {
       if (!abort.signal.aborted) setError(err.message);
     }).finally(() => { if (!abort.signal.aborted) setLoading(false); });
     return () => abort.abort();
-  }, [areaId, kioskId, from, to, page, revision]);
+  }, [areaId, kioskId, source, from, to, receivedFrom, receivedTo, page, revision]);
 
   function resetList() {
     setPage(1);
@@ -171,6 +244,26 @@ export default function Hdf5FilesPanel() {
     } catch (err) { setDownloadError(err.message); }
   }
 
+  async function backupAction(file, action) {
+    setActionBusy(true);
+    setActionFeedback(null);
+    try {
+      if (action === "retry") {
+        await api.retryKioskArchiveBackup(file.id);
+        setSelected(current => current?.id === file.id ? { ...current, backupStatus: "pending" } : current);
+        setActionFeedback({ id: file.id, message: "Đã đưa file vào hàng đợi sao lưu Drive." });
+      } else {
+        await api.restoreKioskArchiveBackup(file.id);
+        setActionFeedback({ id: file.id, message: "Đã khôi phục và xác minh file trên MinIO." });
+        setPreviewReload(value => value + 1);
+      }
+      setRevision(value => value + 1);
+    } catch (err) { setActionFeedback({ id: file.id, message: err.message, error: true }); }
+    finally { setActionBusy(false); }
+  }
+
+  const selectedFile = result?.items.find(row => row.id === selected?.id) ?? selected;
+
   return <Panel title="File HDF5 của Kiosk">
     <div className="grid gap-3 md:grid-cols-4">
       <label>Khu nuôi<select className={field} value={areaId}
@@ -186,10 +279,19 @@ export default function Hdf5FilesPanel() {
         <option value="">Tất cả Kiosk</option>
         {kiosks.map(kiosk => <option value={kiosk.id} key={kiosk.id}>{kiosk.code} · {kiosk.name}</option>)}
       </select></label>
-      <label>Từ thời điểm<input className={field} type="datetime-local" value={from}
+      <label>Nguồn dữ liệu<select className={field} value={source}
+        onChange={event => { setSource(event.target.value); resetList(); }}>
+        <option value="">Tất cả nguồn</option>
+        {Object.entries(sourceLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select></label>
+      <label>Mẫu từ<input className={field} type="datetime-local" value={from}
         onChange={event => { setFrom(event.target.value); resetList(); }} /></label>
-      <label>Đến thời điểm<input className={field} type="datetime-local" value={to}
+      <label>Mẫu đến<input className={field} type="datetime-local" value={to}
         onChange={event => { setTo(event.target.value); resetList(); }} /></label>
+      <label>Nhận file từ<input className={field} type="datetime-local" value={receivedFrom}
+        onChange={event => { setReceivedFrom(event.target.value); resetList(); }} /></label>
+      <label>Nhận file đến<input className={field} type="datetime-local" value={receivedTo}
+        onChange={event => { setReceivedTo(event.target.value); resetList(); }} /></label>
     </div>
     {lookupError && <p role="alert" className="mt-2 text-sm text-red-700">{lookupError}</p>}
     {downloadError && <p role="alert" className="mt-2 text-sm text-red-700">{downloadError}</p>}
@@ -198,11 +300,17 @@ export default function Hdf5FilesPanel() {
         onClick={() => setRevision(value => value + 1)}>Làm mới danh sách</button>
       <SystemState loading={loading} error={error} onRetry={() => setRevision(value => value + 1)}>
         {result && <>
+          {source && result.hasUnindexedFiles && <p className="mb-2 text-sm text-[#526f79]">
+            Hệ thống đang cập nhật nguồn của một số file cũ. Làm mới để xem thêm kết quả.
+          </p>}
           <DataTable rows={result.items} empty="Chưa có file HDF5 trong khoảng đã chọn." columns={[
             { key: "fileName", label: "File", render: row => <span className="break-all">{row.fileName}</span> },
             { key: "kioskCode", label: "Kiosk" },
             { key: "fromUtc", label: "Từ", render: row => formatWhen(row.fromUtc) },
             { key: "toUtc", label: "Đến", render: row => formatWhen(row.toUtc) },
+            { key: "createdAt", label: "BE nhận lúc", render: row => formatWhen(row.createdAt) },
+            { key: "sources", label: "Nguồn", render: row => row.sourceIndexed
+              ? row.sources.map(key => sourceLabels[key] ?? key).join(", ") : "Chờ xác định" },
             { key: "sampleCount", label: "Số mẫu" },
             { key: "fileSizeBytes", label: "Dung lượng", render: row => formatBytes(row.fileSizeBytes) },
             { key: "backupStatus", label: "Sao lưu Drive", render: row => ({
@@ -223,14 +331,8 @@ export default function Hdf5FilesPanel() {
           </div>
         </>}
       </SystemState>
-      {selected && <ArchivePreview key={selected.id} file={selected} download={download} />}
+      {selectedFile && <ArchivePreview key={selectedFile.id} file={selectedFile} download={download}
+        backupAction={backupAction} actionBusy={actionBusy} actionFeedback={actionFeedback} reloadToken={previewReload} />}
     </div>}
   </Panel>;
 }
-
-ArchivePreview.propTypes = {
-  file: PropTypes.shape({
-    id: PropTypes.string.isRequired, fileName: PropTypes.string.isRequired, backupStatus: PropTypes.string,
-  }).isRequired,
-  download: PropTypes.func.isRequired,
-};
