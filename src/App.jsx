@@ -13,6 +13,7 @@ import SystemOverview from "./pages/system/SystemOverview.jsx";
 import DeviceManagement from "./pages/system/DeviceManagement.jsx";
 import SensorManagement from "./pages/system/SensorManagement.jsx";
 import ControllerManagement from "./pages/system/ControllerManagement.jsx";
+import KioskManagement from "./pages/system/ControllerProvisioning.jsx";
 import CameraRecording from "./pages/system/CameraRecording.jsx";
 import CameraManagement from "./pages/system/CameraManagement.jsx";
 import AiServices from "./pages/system/AiServices.jsx";
@@ -134,6 +135,7 @@ function App() {
           <Route path="/system/devices/cameras" element={<CameraManagement />} />
           <Route path="/system/devices/sensors" element={<SensorManagement />} />
           <Route path="/system/devices/controllers" element={<ControllerManagement />} />
+          <Route path="/system/devices/kiosks" element={<KioskManagement />} />
           <Route path="/system/device-monitoring" element={<DeviceMonitoring />} />
           <Route path="/system/water-bench" element={<WaterBenchTechnical />} />
           {/* 2026-12-01 00:29 (+07): bỏ trang chi tiết khung của quản trị hệ thống. */}

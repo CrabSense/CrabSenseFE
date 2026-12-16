@@ -120,10 +120,10 @@ export default function MoltingSetup() {
     setTestBusy(true);
     setTestResult({ error: "", view: null });
     try {
-      const data = await systemAdminService.detectMoltingImage(testFile);
-      const view = formatDetectView(data);
+      const { result, annotationBase64 } = await systemAdminService.detectMoltingImage(testFile);
+      const view = formatDetectView(result);
       if (!view) throw new Error("API thử ảnh AI cua lột không đúng định dạng.");
-      setTestResult({ error: "", view });
+      setTestResult({ error: "", view, annotationBase64 });
     } catch (error) {
       setTestResult({ error: error?.message || "Không thử được ảnh.", view: null });
     } finally {
@@ -279,9 +279,9 @@ export default function MoltingSetup() {
         </details>
 
         <h3 className="mt-5 text-sm font-semibold text-[#1f3a44]">Bước 4. Thử một ảnh</h3>
-        <p className="mt-1 text-xs text-[#526f79]">Chọn JPEG/PNG/WebP, bấm Thử. BE gửi ảnh tới dịch vụ AI đã lưu ở Bước 3 rồi hiện nhãn. Không ghi cảnh báo, không sửa cua.</p>
+        <p className="mt-1 text-xs text-[#526f79]">Chọn JPEG/PNG/WebP, bấm Thử. BE gửi ảnh tới dịch vụ AI đã lưu ở Bước 3 rồi hiển thị nhãn và ảnh AI trả về. Không ghi cảnh báo, không sửa cua.</p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <input className={field} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={event => { setTestFile(event.target.files?.[0] || null); setTestResult({ error: "", view: null }); }} />
+          <input className={field} type="file" disabled={testBusy} accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={event => { setTestFile(event.target.files?.[0] || null); setTestResult({ error: "", view: null }); }} />
           <button type="button" className="system-primary-button" disabled={testBusy || !testFile} onClick={runDetect}>{testBusy ? "Đang gửi…" : "Thử ảnh"}</button>
         </div>
         {testResult.error && <p role="alert" className="mt-2 text-xs text-red-700">{testResult.error}</p>}
@@ -293,6 +293,18 @@ export default function MoltingSetup() {
             {testResult.view.version ? " · " + testResult.view.version : ""}
           </p>
         )}
+        {testResult.view && (testResult.annotationBase64 ? (
+          <figure className="mt-3">
+            <figcaption className="mb-2 text-sm font-medium text-[#1f3a44]">Ảnh AI trả về</figcaption>
+            <img
+              className="max-h-[32rem] max-w-full rounded-lg border border-[#c9dfd9] object-contain"
+              src={`data:image/jpeg;base64,${testResult.annotationBase64}`}
+              alt="Ảnh kết quả nhận diện cua lột do AI trả về"
+            />
+          </figure>
+        ) : (
+          <p role="status" className="mt-2 text-xs text-[#526f79]">Chưa tải được ảnh AI trả về.</p>
+        ))}
       </Panel>
     </SystemPage>
   );

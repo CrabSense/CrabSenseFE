@@ -395,9 +395,11 @@ const systemAdminService = {
   async detectMoltingImage(file, signal) {
     const form = new FormData();
     form.append("image", file);
+    form.append("includeAnnotation", "true");
     const data = await unwrapData(await fetchAPI("/ai/molting-service/detect", { method: "POST", body: form, signal }));
-    if (!data || typeof data !== "object" || typeof data.label !== "string") throw new Error("API thử ảnh AI cua lột không đúng định dạng.");
-    return data;
+    const result = data?.result ?? data;
+    if (!result || typeof result.label !== "string") throw new Error("API thử ảnh AI cua lột không đúng định dạng.");
+    return { result, annotationBase64: data?.annotationBase64 };
   },
 
   async getAiServices(signal) {
