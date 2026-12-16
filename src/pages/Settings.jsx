@@ -28,6 +28,9 @@ import { Label } from "@/components/ui/label";
 
 import { useSettings } from "../context/SettingsContext";
 import useTranslation from "../hooks/useTranslation";
+import authService from "../services/authService";
+import { FARM_ADMINISTRATOR_ROLE } from "../constants/roles";
+import HarvestSizeSettings from "./settings/HarvestSizeSettings";
 
 // Shared entrance animation
 import PageReveal from "../components/ui/PageReveal";
@@ -430,6 +433,7 @@ function Settings() {
           </div>
         </div>
       </PageReveal>
+      {authService.getStoredUser()?.role === FARM_ADMINISTRATOR_ROLE && <HarvestSizeSettings />}
     </main>
   );
 }
