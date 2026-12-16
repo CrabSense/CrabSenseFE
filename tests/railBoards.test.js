@@ -1,7 +1,7 @@
 // 2026-12-02 23:45 (+07): danh sách bộ mạch RailCam để chọn trong biểu mẫu khung ray.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { boardChoices } from "../src/pages/system/rails/railBoards.js";
+import { boardChoices, nextRailCode } from "../src/pages/system/rails/railBoards.js";
 
 const rows = [
   { id: "1", deviceCode: "RailCam-8546", ipAddress: "172.16.1.245", edgeState: "Approved", lastSeenAt: null },
@@ -30,4 +30,30 @@ test("the label shows the ip, the state and when it was last seen", () => {
 
 test("nothing is offered when the list is missing", () => {
   assert.deepEqual(boardChoices(null), []);
+});
+
+test("prepared RailCam profile codes are selectable only for the chosen Kiosk", () => {
+  const prepared = { id: "a", deviceCode: "CTRL-6837C5EE-23BD-4648-A535-AEE8D15A6ACD",
+    deviceType: "esp32-rail", kioskId: "014", edgeState: "Unprovisioned" };
+  const controllers = [
+    prepared,
+    { ...rows[0], kioskId: "012" },
+    { ...rows[2], kioskId: "014", edgeState: "Rejected" },
+    { ...rows[3], kioskId: "014" },
+    { ...rows[1], kioskId: "014" },
+  ];
+  assert.deepEqual(boardChoices(controllers, new Set(), "", "014").map(board => board.code), [prepared.deviceCode]);
+  assert.deepEqual(boardChoices(controllers, new Set(), "", ""), []);
+  assert.deepEqual(boardChoices(controllers, new Set(["a"]), "", "014"), []);
+});
+
+test("new ray code skips existing codes in the selected area", () => {
+  const rails = [
+    { farmingAreaId: "area-21", code: "ray-001" },
+    { farmingAreaId: "area-21", code: "RAY-002" },
+    { farmingAreaId: "area-15", code: "RAY-003" },
+  ];
+  assert.equal(nextRailCode(rails, "area-21"), "RAY-003");
+  assert.equal(nextRailCode(rails, "area-15"), "RAY-001");
+  assert.equal(nextRailCode(rails, ""), "");
 });
