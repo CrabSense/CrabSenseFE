@@ -33,13 +33,12 @@ function FarmManagement() {
   const {
     areas,
     rows,
-    boxes,
     loading,
     refreshing,
+    failed,
     error,
     reload,
     upsertRow,
-    upsertBox,
     removeRow,
     removeArea,
   } = useFarmManagement(selectedAreaId);
@@ -114,7 +113,7 @@ function FarmManagement() {
     );
   }
 
-  if (error) {
+  if (failed.includes("areas")) {
     return (
       <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#153b56]">
         <FarmManagementError message={error} onRetry={reload} />
@@ -129,23 +128,24 @@ function FarmManagement() {
         <FarmManagementHeader refreshing={refreshing} onRefresh={reload} />
       </PageReveal>
 
+      {failed.length > 0 && <FarmManagementError message={error} onRetry={reload} />}
       {/* SUMMARY */}
-      <PageReveal delay={80}>
-        <FarmSummaryGrid areas={visibleAreas} rows={rows} boxes={boxes} />
-      </PageReveal>
+      {!failed.length && (<PageReveal delay={80}>
+        <FarmSummaryGrid areas={visibleAreas} rows={rows} />
+      </PageReveal>)}
 
       {/* ACTIVE FARMING AREAS */}
-      <PageReveal delay={0}>
+      {!failed.includes("rows") && (<PageReveal delay={0}>
         <AreaList
           areas={visibleAreas}
           rows={rows}
           onAreasChanged={reload}
           onAreaDeactivated={handleAreaDeactivated}
         />
-      </PageReveal>
+      </PageReveal>)}
 
       {/* ACTIVE FARMING ROWS */}
-      <PageReveal delay={0}>
+      {!failed.includes("rows") && (<PageReveal delay={0}>
         <RowList
           rows={rows}
           selectedRowId={selectedRowId}
@@ -154,18 +154,17 @@ function FarmManagement() {
           onRowSaved={upsertRow}
           onRowDeactivated={handleRowDeactivated}
         />
-      </PageReveal>
+      </PageReveal>)}
 
       {/* ACTIVE FARMING BOXES */}
-      <PageReveal delay={0}>
+      {!failed.length && (<PageReveal delay={0}>
         <BoxTable
-          boxes={boxes}
+          key={selectedRowId ?? "unselected"}
           rows={rows}
           selectedRowId={selectedRowId}
           onBoxesChanged={reload}
-          onBoxSaved={upsertBox}
         />
-      </PageReveal>
+      </PageReveal>)}
 
       {/* ARCHIVED AREAS */}
       {/* 2026-12-03 00:05 (+07): khu đã đóng không thuộc khu đang chọn nên chỉ hiện khi xem tất cả khu. */}

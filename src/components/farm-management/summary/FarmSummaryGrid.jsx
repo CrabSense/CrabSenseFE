@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 import { Boxes, Grid3X3, Map, Shell } from "lucide-react";
 
 import FarmSummaryCard from "./FarmSummaryCard";
@@ -6,7 +7,7 @@ import FarmSummaryCard from "./FarmSummaryCard";
 // FARM SUMMARY GRID
 // ============================================
 
-function FarmSummaryGrid({ areas = [], rows = [], boxes = [] }) {
+function FarmSummaryGrid({ areas = [], rows = [] }) {
   // ==========================================
   // SAFE DATA
   // ==========================================
@@ -15,16 +16,9 @@ function FarmSummaryGrid({ areas = [], rows = [], boxes = [] }) {
 
   const safeRows = Array.isArray(rows) ? rows : [];
 
-  const safeBoxes = Array.isArray(boxes) ? boxes : [];
-
-  // ==========================================
-  // TOTAL CRAB COUNT
-  // ==========================================
-
-  const crabCount = safeBoxes.reduce(
-    (sum, box) => sum + (Number(box.crabCount) || 0),
-    0,
-  );
+  // Counts cover every row, independent of the currently displayed box page.
+  const boxCount = safeRows.reduce((sum, row) => sum + Number(row.boxCount ?? 0), 0);
+  const crabCount = safeRows.reduce((sum, row) => sum + Number(row.crabCount ?? 0), 0);
 
   // ==========================================
   // SUMMARY GRID
@@ -60,7 +54,7 @@ function FarmSummaryGrid({ areas = [], rows = [], boxes = [] }) {
         index={2}
         icon={Boxes}
         labelKey="farm.boxes"
-        value={safeBoxes.length}
+        value={boxCount}
       />
 
       {/* TOTAL CRABS */}
@@ -76,3 +70,5 @@ function FarmSummaryGrid({ areas = [], rows = [], boxes = [] }) {
 }
 
 export default FarmSummaryGrid;
+
+FarmSummaryGrid.propTypes = { areas: PropTypes.array, rows: PropTypes.array };

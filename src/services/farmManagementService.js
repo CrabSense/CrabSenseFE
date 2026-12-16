@@ -37,6 +37,13 @@ const farmManagementService = {
     return unwrapPaged(response, "Unable to load farming rows.");
   },
 
+  getBoxPage: async (rowId, code, page, pageSize, signal) => {
+    const params = new URLSearchParams({ farmingRowId: rowId, page, pageSize });
+    if (code.trim()) params.set("code", code.trim());
+    const response = await fetchAPI(`/boxes?${params}`, { signal });
+    return unwrapData(response, "Unable to load boxes.");
+  },
+
   getBoxes: async ({ farmingAreaId = null, farmingRowId = null } = {}) => {
     const params = new URLSearchParams();
 
@@ -93,6 +100,14 @@ const farmManagementService = {
     return unwrapData(response, "Unable to update farming row.");
   },
 
+  createBoxes: async (rowId, quantity) => {
+    const response = await fetchAPI(`/farming-rows/${rowId}/boxes/bulk`, {
+      method: "POST",
+      body: JSON.stringify({ quantity }),
+    });
+    return unwrapData(response, "Unable to create boxes.");
+  },
+
   createBox: async (farmingRowId) => {
     const response = await fetchAPI("/boxes", {
       method: "POST",
@@ -125,17 +140,7 @@ const farmManagementService = {
   deactivateRow: async (row) => {
     const response = await fetchAPI(`/farming-rows/${row.id}`, {
       method: "PUT",
-      body: JSON.stringify({
-        name: row.name,
-        location: row.location ?? null,
-        capacity: row.capacity ?? 0,
-        description: row.description ?? null,
-
-        status: "Closed",
-        isActive: false,
-
-        sortOrder: row.sortOrder ?? 0,
-      }),
+      body: JSON.stringify({ name: row.name, status: "Closed", statusOnly: true }),
     });
 
     return unwrapData(response, "Unable to deactivate farming row.");
@@ -144,31 +149,7 @@ const farmManagementService = {
   deactivateArea: async (area) => {
     const response = await fetchAPI(`/farming-areas/${area.id}`, {
       method: "PUT",
-      body: JSON.stringify({
-        name: area.name,
-
-        location: area.location ?? null,
-
-        areaSquareMeters: area.areaSquareMeters ?? null,
-
-        description: area.description ?? null,
-
-        status: "Closed",
-
-        isActive: false,
-
-        address: area.address ?? "",
-
-        region: area.region ?? null,
-
-        establishedAt: area.establishedAt ?? null,
-
-        avatarUrl: area.avatarUrl ?? null,
-
-        latitude: area.latitude ?? null,
-
-        longitude: area.longitude ?? null,
-      }),
+      body: JSON.stringify({ name: area.name, status: "Closed", statusOnly: true }),
     });
 
     return unwrapData(response, "Unable to deactivate farming area.");
@@ -184,31 +165,7 @@ const farmManagementService = {
     const response = await fetchAPI(`/farming-areas/${area.id}`, {
       method: "PUT",
 
-      body: JSON.stringify({
-        name: area.name,
-
-        location: area.location ?? null,
-
-        areaSquareMeters: area.areaSquareMeters ?? null,
-
-        description: area.description ?? null,
-
-        status: "Active",
-
-        isActive: true,
-
-        address: area.address ?? "",
-
-        region: area.region ?? null,
-
-        establishedAt: area.establishedAt ?? null,
-
-        avatarUrl: area.avatarUrl ?? null,
-
-        latitude: area.latitude ?? null,
-
-        longitude: area.longitude ?? null,
-      }),
+      body: JSON.stringify({ name: area.name, status: "Active", statusOnly: true }),
     });
 
     return unwrapData(response, "Unable to reactivate farming area.");
@@ -232,21 +189,7 @@ const farmManagementService = {
     const response = await fetchAPI(`/farming-rows/${row.id}`, {
       method: "PUT",
 
-      body: JSON.stringify({
-        name: row.name,
-
-        location: row.location ?? null,
-
-        capacity: row.capacity ?? 0,
-
-        description: row.description ?? null,
-
-        status: "Active",
-
-        isActive: true,
-
-        sortOrder: row.sortOrder ?? 0,
-      }),
+      body: JSON.stringify({ name: row.name, status: "Active", statusOnly: true }),
     });
 
     return unwrapData(response, "Unable to reactivate farming row.");

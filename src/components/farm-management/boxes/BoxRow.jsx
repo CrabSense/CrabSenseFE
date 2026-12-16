@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect, useRef } from "react";
 
@@ -22,14 +23,7 @@ const statusStyles = {
   watch: "text-[#b7791f] border-[#b7791f]/20 bg-[#b7791f]/[0.06]",
 };
 
-// Keep exported: BoxTable uses this business rule.
-export function boxHasCrab(box) {
-  return (
-    Boolean(box.isOccupied) ||
-    (Number(box.crabCount) || 0) > 0 ||
-    Boolean(box.crabId)
-  );
-}
+import { boxHasCrab } from "@/utils/boxOccupancy";
 
 function BoxRow({
   box,
@@ -149,7 +143,7 @@ function BoxRow({
           )}
 
           {/* EDIT BOX */}
-          <Button
+          {!hasCrab && (<Button
             type="button"
             variant="ghost"
             size="sm"
@@ -159,10 +153,10 @@ function BoxRow({
             <Pencil size={13} aria-hidden="true" />
 
             {t("farm.edit")}
-          </Button>
+          </Button>)}
 
           {/* CLEAR BOX */}
-          <Button
+          {!cannotClear && (<Button
             type="button"
             variant="ghost"
             size="sm"
@@ -174,7 +168,7 @@ function BoxRow({
             <Eraser size={13} aria-hidden="true" />
 
             {t("farm.clear")}
-          </Button>
+          </Button>)}
         </div>
       </TableCell>
     </TableRow>
@@ -182,3 +176,12 @@ function BoxRow({
 }
 
 export default BoxRow;
+
+BoxRow.propTypes = {
+  box: PropTypes.object,
+  onEdit: PropTypes.func,
+  onClear: PropTypes.func,
+  index: PropTypes.number,
+  animateEntrance: PropTypes.bool,
+  onRowSeen: PropTypes.func,
+};

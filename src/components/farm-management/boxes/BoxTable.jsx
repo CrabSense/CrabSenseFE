@@ -1,5 +1,6 @@
+import PropTypes from "prop-types";
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useRevealActive } from "@/components/ui/PageReveal";
 
@@ -27,18 +28,18 @@ import { BOX_STATUS } from "@/constants/boxStatuses";
 
 import { formatFarmMessage } from "@/utils/farmTranslations";
 
-import BoxRow, { boxHasCrab } from "./BoxRow";
+import BoxRow from "./BoxRow";
+import { boxHasCrab } from "@/utils/boxOccupancy";
+import { AccountPagination } from "@/components/AccountPagination";
 import BoxFormModal from "./BoxFormModal";
 import ConfirmActionModal from "../common/ConfirmActionModal";
 
 function BoxTable({
-  boxes = [],
   rows = [],
   selectedRowId,
   onBoxesChanged,
-  onBoxSaved,
 }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { selectedArea } = useSelectedArea();
 
   const isRevealActive = useRevealActive();
@@ -80,7 +81,6 @@ function BoxTable({
   // ============================
   // SAFE DATA
   // ============================
-  const safeBoxes = Array.isArray(boxes) ? boxes : [];
   const safeRows = Array.isArray(rows) ? rows : [];
 
   const selectedRow = safeRows.find((row) => row.id === selectedRowId) ?? null;
@@ -96,27 +96,38 @@ function BoxTable({
   // ============================
   // FILTER BOXES
   // ============================
-  const filteredBoxes = useMemo(() => {
-    const rowBoxes = selectedRowId
-      ? safeBoxes.filter((box) => box.farmingRowId === selectedRowId)
-      : [];
+  const [index, setIndex] = useState(1);
+  const [size, setSize] = useState(10);
+  const [result, setResult] = useState(null);
+  const [retry, setRetry] = useState(0);
+  const query = JSON.stringify([selectedRowId, search, index, size, retry]);
+  useEffect(() => {
+    if (!selectedRow) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const data = await farmManagementService.getBoxPage(
+          selectedRow.id, search, index, size, controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        const pages = Math.max(1, Math.ceil(data.totalCount / size));
+        if (index > pages) { setIndex(pages); return; }
+        setResult({ query, row: selectedRow, items: data.items, total: data.totalCount, pages });
+      } catch (err) {
+        if (!controller.signal.aborted) setResult({ query, row: selectedRow, error: err.message || "Error" });
+      }
+    }, search ? 220 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [selectedRow, query, search, index, size]);
 
-    const term = search.trim().toLowerCase();
+  const current = result?.query === query && result.row === selectedRow ? result : null;
+  const filteredBoxes = current?.items ?? [];
+  const page = {
+    index, size, total: current?.total ?? 0, pages: current?.pages ?? 1,
+    first: (index - 1) * size + 1, last: (index - 1) * size + filteredBoxes.length,
+    go: (number, nextSize = size) => { setIndex(number); setSize(nextSize); },
+  };
 
-    if (!term) return rowBoxes;
-
-    return rowBoxes.filter((box) =>
-      [box.code, box.crabTag, box.status].some((value) =>
-        String(value ?? "")
-          .toLowerCase()
-          .includes(term),
-      ),
-    );
-  }, [safeBoxes, selectedRowId, search]);
-
-  // ============================
-  // TRANSLATED TABLE HEADERS
-  // ============================
   const tableColumns = [
     {
       key: "box",
@@ -203,10 +214,8 @@ function BoxTable({
   // ============================
   // HANDLE SAVE SUCCESS
   // ============================
-  const handleSuccess = async (savedBox) => {
-    if (savedBox?.id) {
-      onBoxSaved?.(savedBox);
-    }
+  const handleSuccess = async () => {
+
 
     try {
       await onBoxesChanged?.();
@@ -269,19 +278,19 @@ function BoxTable({
 
       // Reset box status to Empty.
       // Keep Backend status values unchanged.
-      const savedBox = await farmManagementService.updateBox(
+      await farmManagementService.updateBox(
         clearingBox.id,
         {
           code: clearingBox.code,
+          expectedCode: clearingBox.code,
+          expectedStatus: clearingBox.status,
           status: BOX_STATUS.EMPTY,
           isOccupied: false,
         },
       );
 
       // Update local box data if available.
-      if (savedBox?.id) {
-        onBoxSaved?.(savedBox);
-      }
+
 
       setClearingBox(null);
 
@@ -345,6 +354,7 @@ function BoxTable({
                 value={search}
                 onChange={(event) => {
                   hasInteractedRef.current = true;
+                  setIndex(1);
                   setSearch(event.target.value);
                 }}
                 placeholder={t("farmBoxes.searchPlaceholder")}
@@ -401,6 +411,12 @@ function BoxTable({
               </p>
             </CardContent>
           </Card>
+        ) : !current ? (
+          <p role="status">{language === "en" ? "Loading boxes…" : "Đang tải hộp…"}</p>
+        ) : current.error ? (
+          <div role="alert">{current.error} <Button onClick={() => setRetry(n => n + 1)}>
+            {language === "en" ? "Retry" : "Thử lại"}
+          </Button></div>
         ) : filteredBoxes.length === 0 ? (
           /* ============================
               EMPTY / NO SEARCH RESULTS
@@ -465,7 +481,7 @@ function BoxTable({
                 </TableHeader>
 
                 <TableBody>
-                  {filteredBoxes.map((box, index) => {
+                  {page.rows.map((box, index) => {
                     const boxId = String(box.id);
 
                     const animateEntrance =
@@ -477,7 +493,7 @@ function BoxTable({
                       <BoxRow
                         key={box.id}
                         box={box}
-                        index={index}
+                        index={page.first - 1 + index}
                         animateEntrance={animateEntrance}
                         onRowSeen={handleRowSeen}
                         onEdit={handleEdit}
@@ -488,6 +504,9 @@ function BoxTable({
                 </TableBody>
               </Table>
             </div>
+            {page.pages > 1 || page.size !== 10 ? (
+              <AccountPagination page={page} english={language === "en"} kind="boxes" />
+            ) : null}
           </Card>
         )}
       </section>
@@ -499,6 +518,8 @@ function BoxTable({
         open={modalOpen}
         box={editingBox}
         farmingRowId={modalRow?.id}
+        maxCount={modalRow?.capacity > 0
+          ? Math.min(100, modalRow.capacity - (modalRow.boxCount || 0)) : 100}
         rowName={modalRow?.name}
         areaName={selectedArea?.name}
         onClose={handleClose}
@@ -530,3 +551,9 @@ function BoxTable({
 }
 
 export default BoxTable;
+
+BoxTable.propTypes = {
+  rows: PropTypes.array,
+  selectedRowId: PropTypes.string,
+  onBoxesChanged: PropTypes.func,
+};

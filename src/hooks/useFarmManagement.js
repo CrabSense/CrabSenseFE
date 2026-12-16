@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import farmManagementService from "../services/farmManagementService";
 
@@ -7,7 +7,7 @@ export default function useFarmManagement(farmingAreaId = null) {
 
   const [rows, setRows] = useState([]);
 
-  const [boxes, setBoxes] = useState([]);
+
 
   const [loading, setLoading] = useState(true);
 
@@ -15,41 +15,31 @@ export default function useFarmManagement(farmingAreaId = null) {
 
   const [error, setError] = useState(null);
 
-  const load = useCallback(
-    async (manualRefresh = false) => {
-      try {
-        if (manualRefresh) {
-          setRefreshing(true);
-        } else {
-          setLoading(true);
-        }
+  const generation = useRef(0);
+  const [loadedArea, setLoadedArea] = useState(undefined);
+  const [failed, setFailed] = useState([]);
 
-        setError(null);
-
-        const [areaData, rowData, boxData] = await Promise.all([
-          farmManagementService.getAreas(),
-
-          farmManagementService.getRows(farmingAreaId),
-
-          farmManagementService.getBoxes({
-            farmingAreaId,
-          }),
-        ]);
-
-        setAreas(areaData);
-        setRows(rowData);
-        setBoxes(boxData);
-      } catch (err) {
-        console.error("Farm management load failed:", err);
-
-        setError(err.message || "Unable to load farm data.");
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [farmingAreaId],
-  );
+  const load = useCallback(async (manualRefresh = false) => {
+    const request = ++generation.current;
+    if (manualRefresh) setRefreshing(true);
+    else setLoading(true);
+    const results = await Promise.allSettled([
+      farmManagementService.getAreas(),
+      farmManagementService.getRows(farmingAreaId),
+    ]);
+    if (request !== generation.current) return;
+    const failures = [];
+    [setAreas, setRows].forEach((set, i) => {
+      const result = results[i];
+      if (result.status === "rejected") failures.push(["areas", "rows"][i]);
+      set(result.status === "fulfilled" ? result.value : []);
+    });
+    setFailed(failures);
+    setError(results.find(r => r.status === "rejected")?.reason?.message || null);
+    setLoadedArea(farmingAreaId);
+    setLoading(false);
+    setRefreshing(false);
+  }, [farmingAreaId]);
 
   const upsertRow = useCallback((savedRow) => {
     if (!savedRow?.id) {
@@ -69,24 +59,6 @@ export default function useFarmManagement(farmingAreaId = null) {
     });
   }, []);
 
-  const upsertBox = useCallback((savedBox) => {
-    if (!savedBox?.id) {
-      return;
-    }
-
-    setBoxes((currentBoxes) => {
-      const exists = currentBoxes.some((box) => box.id === savedBox.id);
-
-      if (exists) {
-        return currentBoxes.map((box) =>
-          box.id === savedBox.id ? savedBox : box,
-        );
-      }
-
-      return [...currentBoxes, savedBox];
-    });
-  }, []);
-
   const removeRow = useCallback((rowId) => {
     setRows((currentRows) => currentRows.filter((row) => row.id !== rowId));
   }, []);
@@ -99,21 +71,22 @@ export default function useFarmManagement(farmingAreaId = null) {
 
   useEffect(() => {
     load(false);
+    const invalidate = () => { generation.current++; };
+    return invalidate;
   }, [load]);
 
   return {
     areas,
     rows,
-    boxes,
 
-    loading,
+    failed,
+    loading: loading || loadedArea !== farmingAreaId,
     refreshing,
     error,
 
     reload: () => load(true),
 
     upsertRow,
-    upsertBox,
     removeRow,
     removeArea,
   };

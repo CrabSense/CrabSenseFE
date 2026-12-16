@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect, useState } from "react";
 
@@ -169,7 +170,7 @@ function RowFormModal({
 
     // Capacity must be a whole,
     // non-negative integer.
-    if (capacityRaw === "" || !Number.isSafeInteger(capacity) || capacity < 0) {
+    if (capacityRaw === "" || !Number.isSafeInteger(capacity) || capacity < 0 || capacity > 500) {
       setLocalError("farmRows.invalidCapacity");
       return false;
     }
@@ -427,3 +428,8 @@ function RowFormModal({
 }
 
 export default RowFormModal;
+
+RowFormModal.propTypes = {
+  open: PropTypes.bool, row: PropTypes.object, areaName: PropTypes.string,
+  farmingAreaId: PropTypes.string, onClose: PropTypes.func, onSuccess: PropTypes.func,
+};

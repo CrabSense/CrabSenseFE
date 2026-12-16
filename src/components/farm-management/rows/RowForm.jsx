@@ -1,4 +1,5 @@
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
+import PropTypes from "prop-types";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -95,6 +96,7 @@ function RowForm({ form, onChange, disabled = false }) {
           <Input
             id="row-capacity"
             name="capacity"
+            max="500"
             type="number"
             min="0"
             step="1"
@@ -165,5 +167,11 @@ function RowForm({ form, onChange, disabled = false }) {
     </div>
   );
 }
+
+RowForm.propTypes = {
+  form: PropTypes.object.isRequired,
+  onChange: PropTypes.func.isRequired,
+  disabled: PropTypes.bool,
+};
 
 export default RowForm;

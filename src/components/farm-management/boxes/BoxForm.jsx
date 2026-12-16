@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -63,9 +64,7 @@ function BoxForm({ form, onChange, disabled = false, isOccupied = false }) {
         <Label htmlFor="box-code" className="text-xs text-[#416573]">
           {t("farm.boxCode")}
 
-          <span className="ml-1 text-[#147e75]" aria-hidden="true">
-            *
-          </span>
+
         </Label>
 
         <Input
@@ -73,10 +72,9 @@ function BoxForm({ form, onChange, disabled = false, isOccupied = false }) {
           name="code"
           type="text"
           value={form.code ?? ""}
-          onChange={handleChange}
-          disabled={disabled}
+          readOnly
+          aria-readonly="true"
           placeholder="BOX-0001"
-          required
           className={[
             "border-[#dcebe8] bg-[#ffffff]",
             "text-[#244b60]",
@@ -158,3 +156,10 @@ function BoxForm({ form, onChange, disabled = false, isOccupied = false }) {
 }
 
 export default BoxForm;
+
+BoxForm.propTypes = {
+  form: PropTypes.object,
+  onChange: PropTypes.func,
+  disabled: PropTypes.bool,
+  isOccupied: PropTypes.bool,
+};

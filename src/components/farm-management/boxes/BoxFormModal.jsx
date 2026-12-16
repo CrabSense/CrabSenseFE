@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect, useState } from "react";
 
@@ -52,12 +53,14 @@ function BoxFormModal({
   open,
   box,
   farmingRowId,
+  maxCount = 100,
   rowName,
   areaName,
   onClose,
   onSuccess,
 }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const [quantity, setQuantity] = useState("1");
 
   const isEdit = Boolean(box);
 
@@ -81,6 +84,7 @@ function BoxFormModal({
   useEffect(() => {
     if (!open) return;
 
+    setQuantity("1");
     setForm(buildInitialForm(box));
     setError(null);
     setErrorIsKey(false);
@@ -173,6 +177,8 @@ function BoxFormModal({
         if (codeChanged || (!isOccupied && statusChanged)) {
           savedBox = await farmManagementService.updateBox(box.id, {
             code: nextCode,
+            expectedCode: box.code,
+            expectedStatus: box.status,
             status: isOccupied ? box.status : form.status,
             isOccupied,
           });
@@ -183,7 +189,14 @@ function BoxFormModal({
         // ============================
         // Backend automatically generates
         // a new box code.
-        savedBox = await farmManagementService.createBox(farmingRowId);
+        const count = Number(quantity);
+        if (!Number.isInteger(count) || count < 1 || count > maxCount) {
+          setBackendError(language === "en" ? `Enter 1–${maxCount} boxes.` : `Nhập từ 1 đến ${maxCount} hộp.`);
+          return;
+        }
+        savedBox = count === 1
+          ? await farmManagementService.createBox(farmingRowId)
+          : await farmManagementService.createBoxes(farmingRowId, count);
       }
 
       // Notify parent component.
@@ -307,12 +320,12 @@ function BoxFormModal({
                   </span>
                 </div>
 
-                {/* CREATE BOX NOTICE */}
-                <div className="rounded-lg border border-dashed border-[#147e75]/15 bg-[#147e75]/[0.025] p-4">
-                  <p className="text-xs leading-relaxed text-[#416573]">
-                    {t("farmBoxes.createNotice")}
-                  </p>
-                </div>
+                <label className="block text-sm text-[#244b60]">
+                  {language === "en" ? "Number of boxes" : "Số hộp cần tạo"} (1–{maxCount})
+                  <input className="mt-2 block w-full rounded-lg border px-3 py-2"
+                    type="number" min="1" max={maxCount} step="1" required
+                    value={quantity} disabled={saving} onChange={event => setQuantity(event.target.value)} />
+                </label>
               </>
             )}
 
@@ -387,3 +400,14 @@ function BoxFormModal({
 }
 
 export default BoxFormModal;
+
+BoxFormModal.propTypes = {
+  open: PropTypes.bool,
+  box: PropTypes.object,
+  farmingRowId: PropTypes.string,
+  maxCount: PropTypes.number,
+  rowName: PropTypes.string,
+  areaName: PropTypes.string,
+  onClose: PropTypes.func,
+  onSuccess: PropTypes.func,
+};
