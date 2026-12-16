@@ -47,6 +47,12 @@ const systemAdminService = {
     return fetchAPI("/kiosk-archives/files/" + encodeURIComponent(id) + (backup ? "/backup" : "/download"), {},
       { responseType: "blob", maxBytes: 32 * 1024 * 1024 });
   },
+  retryKioskArchiveBackup(id) {
+    return sensorRequest("/kiosk-archives/files/" + encodeURIComponent(id) + "/backup/retry", { method: "POST" });
+  },
+  restoreKioskArchiveBackup(id) {
+    return sensorRequest("/kiosk-archives/files/" + encodeURIComponent(id) + "/backup/restore", { method: "POST" });
+  },
   async getMediaStorageSummary(signal) {
     const data = await sensorRequest("/system/media-storage/summary", {signal});
     if (!data || !Array.isArray(data.groups) || !Number.isFinite(data.totalBytes) ||
