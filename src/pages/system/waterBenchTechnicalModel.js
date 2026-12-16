@@ -31,3 +31,13 @@ export function pageCounters(rows){
    cameraErrors:rows.reduce((n,r)=>n+r.cameraErrors24h,0),
    aiTechnical:rows.reduce((n,r)=>n+r.contractBlocked24h+r.expiredRunningLeases24h,0)};
 }
+
+export function kioskHeartbeatStatus(row, generatedAt) {
+  if (["Revoked", "Created", "Provisioning"].includes(row.kioskReportedStatus)) return row.kioskReportedStatus;
+  const age = Date.parse(generatedAt) - Date.parse(row.kioskLastSeenAt);
+  if (!Number.isFinite(age)) return "Unobserved";
+  // Match the heartbeat thresholds used by Kiosk / Đăng ký.
+  if (age > 5 * 60_000) return "Offline";
+  if (age > 90_000) return "Warning";
+  return "Online";
+}
