@@ -32,19 +32,30 @@ const shown = value => value == null || value === "" ? "—" : String(value);
 const stateLabel = value => value == null ? "Chưa có phản hồi" : value ? "ON" : "OFF";
 const column = (key, label, render) => ({ key, label, render });
 
-function useResource(load, revision = 0, keepValue = false) {
+function useResource(load, revision = 0, keepValue = false, refreshInterval = 0) {
   const [state, setState] = useState({ loading: true, error: "", value: null });
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    setState(previous => ({ loading: true, error: "", value: keepValue ? previous.value : null }));
-    Promise.resolve().then(() => load(controller.signal)).then(value => {
-      if (active) setState({ loading: false, error: "", value });
-    }).catch(error => {
-      if (active) setState({ loading: false, error: error?.message || "Không tải được dữ liệu.", value: null });
-    });
-    return () => { active = false; controller.abort(); };
-  }, [load, revision, keepValue]);
+    let timer;
+    const request = async (background = false) => {
+      if (!background) setState(previous => ({ ...previous, loading: true, error: "", value: keepValue ? previous.value : null }));
+      try {
+        if (!background || document.visibilityState === "visible") {
+          const value = await load(controller.signal);
+          if (active) setState({ loading: false, error: "", value, observedAt: Date.now() });
+        }
+      } catch (error) {
+        if (active) setState(previous => background && previous.value
+          ? { ...previous, observedAt: Date.now() }
+          : { loading: false, error: error?.message || "Không tải được dữ liệu.", value: null });
+      } finally {
+        if (active && refreshInterval) timer = setTimeout(() => request(true), refreshInterval);
+      }
+    };
+    request();
+    return () => { active = false; controller.abort(); clearTimeout(timer); };
+  }, [load, revision, keepValue, refreshInterval]);
   return state;
 }
 
@@ -144,7 +155,7 @@ function Monitor({ row, revision, refresh }) {
       <Panel title="Kết nối và chẩn đoán">
         <label className="mb-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={autoRefresh} onChange={e=>setAutoRefresh(e.target.checked)}/> Tự cập nhật mỗi 30 giây khi trang đang mở</label>
         <Info entries={[
-          ["Trạng thái BE", data.status], ["Heartbeat gần nhất", formatWhen(data.lastSeenAt)],
+          ["Heartbeat gần nhất", formatWhen(row.lastSeen)],
           ["IP", data.ipAddress], ["Firmware báo / đã lưu", data.firmwareVersion],
           ["Pin (%)", data.batteryLevel], ["Đo Sensor gần nhất", formatWhen(data.latestMeasurementAt)],
         ]}/>
@@ -540,8 +551,8 @@ function Workspace({ tab, controllerId, onChange }) {
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision(v => v + 1), []);
   const load = useCallback(signal => api.getDevices(signal), []);
-  const state = useResource(load, revision, true);
-  const rows = useMemo(() => mapDeviceRows(state.value || [], []).filter(r => r.type === "controller"), [state.value]);
+  const state = useResource(load, revision, true, tab === "provisioning" ? 0 : 15_000);
+  const rows = useMemo(() => mapDeviceRows(state.value || [], [], state.observedAt).filter(r => r.type === "controller"), [state.value, state.observedAt]);
   const deviceNames = useMemo(() => new Map((state.value || []).map(device => [device.id, device.name])), [state.value]);
   const row = controllerId ? rows.find(r => r.id === controllerId) : rows[0];
   return <SystemPage title="Quản lý Controller" description="Giám sát phần cứng, ánh xạ thiết bị, lịch sử lệnh và cấu hình kỹ thuật." actions={<button className="system-secondary-button" type="button" onClick={refresh}>Làm mới</button>}>

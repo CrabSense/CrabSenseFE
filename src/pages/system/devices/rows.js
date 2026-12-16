@@ -1,6 +1,8 @@
-import { deviceKind, formatWhen } from "../deviceModel";
+import { deviceKind, formatWhen } from "../deviceModel.js";
 
 const STALE_MS = 15 * 60 * 1000;
+const CONTROLLER_HEARTBEAT_WARNING_MS = 30_000;
+const CONTROLLER_HEARTBEAT_OFFLINE_MS = 90_000;
 
 export const STATUS_LABEL = {
   online: "Online",
@@ -47,13 +49,19 @@ function isStale(value) {
   return !Number.isNaN(diff) && diff > STALE_MS;
 }
 
-export function statusKeyOf(row) {
+export function statusKeyOf(row, now = Date.now()) {
   if (row.source === "sensor") return ({Online:"online",Offline:"offline",Error:"warning",Disabled:"disabled",Unknown:"unknown"})[row.raw?.status]||"unknown";
   const value = String(row.raw?.status || "").toLowerCase();
   if (value === "maintenance") return "maintenance";
   if (["offline", "disconnected", "inactive"].includes(value)) return "offline";
   if (["error", "warning", "degraded"].includes(value)) return "warning";
   if (["online", "connected", "active", "running"].includes(value)) {
+    if (row.type === "controller") {
+      const heartbeat = Date.parse(row.lastSeen);
+      const age = now - heartbeat;
+      if (!Number.isFinite(heartbeat) || age > CONTROLLER_HEARTBEAT_OFFLINE_MS) return "offline";
+      return age > CONTROLLER_HEARTBEAT_WARNING_MS ? "warning" : "online";
+    }
     if (row.issues?.length || isStale(row.lastSeen)) return "warning";
     return "online";
   }
@@ -66,7 +74,7 @@ export function connectionLabel(row) {
   return "Chưa có IP";
 }
 
-export function mapDeviceRows(devices, sensors) {
+export function mapDeviceRows(devices, sensors, now = Date.now()) {
   const codeCounts = new Map();
   const ipCounts = new Map();
   devices.forEach((device) => {
@@ -122,7 +130,7 @@ export function mapDeviceRows(devices, sensors) {
   }));
   return [...deviceRows, ...sensorRows].map((row) => ({
     ...row,
-    statusKey: statusKeyOf(row),
+    statusKey: statusKeyOf(row, now),
   }));
 }
 

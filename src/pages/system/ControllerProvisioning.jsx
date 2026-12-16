@@ -51,22 +51,24 @@ export default function ControllerProvisioning({deviceNames}){
    &&(["Unprovisioned","Pending","Approved","Online"].includes(setupController.edgeState)
      ||(setupId&&needsRailBoard(setupController))));
  useEffect(()=>{
-   if(!waitingForConnection||busy||loading||area!==initialArea)return;
+   if(busy||loading||!area)return;
    const abort=new AbortController();
+   const interval=waitingForConnection?5000:15000;
    let nextPoll;
    async function poll(){
      try{
-       const controllers=await api.getEdgeControllers(area,abort.signal);
-       if(!abort.signal.aborted) setList(current=>current?.area===area?{area,rows:[current.rows[0],controllers]}:current);
+       if(document.visibilityState!=="visible")return;
+       const rows=await Promise.all([api.getKiosks(area,abort.signal),api.getEdgeControllers(area,abort.signal)]);
+       if(!abort.signal.aborted) setList(current=>current?.area===area?{area,rows}:current);
      }catch{
        // The regular refresh action remains available after a network error.
      }finally{
-       if(!abort.signal.aborted) nextPoll=window.setTimeout(poll,5000);
+       if(!abort.signal.aborted) nextPoll=window.setTimeout(poll,interval);
      }
    }
-   nextPoll=window.setTimeout(poll,5000);
+   nextPoll=window.setTimeout(poll,interval);
    return()=>{abort.abort();window.clearTimeout(nextPoll);};
- },[waitingForConnection,busy,loading,area,initialArea,initialKiosk,setupCode,setupId]);
+ },[waitingForConnection,busy,loading,area]);
  async function act(label,fn,success){
    if(lock.current||(label&&!window.confirm(label)))return;
    lock.current=true;setBusy(true);setFeedback(null);
