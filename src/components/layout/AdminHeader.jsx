@@ -32,6 +32,7 @@ const PAGE_TITLE_KEYS = {
   "/farm-users": "nav.employeeManagement",
   "/ras-management": "nav.rasManagement",
   "/water-bench": "nav.waterBench",
+  "/molting-ai": "nav.moltingAiHistory",
   "/environmental-thresholds": "nav.environmentalThresholds",
   "/operational-reports": "nav.operationalReports",
   ...Object.fromEntries(SYSTEM_ADMIN_ITEMS.map(item => [item.to, item.labelKey])),
