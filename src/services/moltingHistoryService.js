@@ -16,7 +16,7 @@ const moltingHistoryService = {
     if (outcome) params.set("outcome", outcome);
     if (search?.trim()) params.set("search", search.trim());
 
-    const data = unwrap(await fetchAPI(`/harvest-assignments/molting-history?${params}`));
+    const data = unwrap(await fetchAPI(`/ai/molting-service/history?${params}`));
     if (!Array.isArray(data)) {
       throw new Error("Invalid molting history response.");
     }
