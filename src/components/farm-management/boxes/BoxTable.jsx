@@ -481,7 +481,7 @@ function BoxTable({
                 </TableHeader>
 
                 <TableBody>
-                  {page.rows.map((box, index) => {
+                  {filteredBoxes.map((box, index) => {
                     const boxId = String(box.id);
 
                     const animateEntrance =
