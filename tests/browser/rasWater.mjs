@@ -1,3 +1,4 @@
+import {mockWebSession} from "./webSession.mjs";
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
 import {mkdir,writeFile} from "node:fs/promises";
@@ -31,13 +32,10 @@ const selected=async name=>{
   await page.getByRole("button",{name:new RegExp(name)}).click();
 };
 try{
-  await page.addInitScript(({actor,a})=>{
-    localStorage.setItem("accessToken","synthetic-old");
-    localStorage.setItem("refreshToken","synthetic");
-    localStorage.setItem("user",JSON.stringify({id:actor,role:"FarmAdministrator",fullName:"RAS CI"}));
+  await page.addInitScript(a=>{
     localStorage.setItem("crabsense:selectedFarmingAreaId",a);
     localStorage.setItem("crabsense-settings",JSON.stringify({language:"en",refreshInterval:300,alertsEnabled:true}));
-  },{actor,a});
+  },a);
   await page.route("**/api/**",async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname;
     if(path==="/api/iot/live"){
@@ -65,6 +63,7 @@ try{
     else if(path==="/api/boxes/overview")data={items:[],summary:null,areaDevices:{totalCount:1,onlineCount:1},areaWater:{salinity:999},syncedAt:new Date().toISOString()};
     await route.fulfill({json:{success:true,data}});
   });
+  await mockWebSession(page, {id:actor,role:"FarmAdministrator",fullName:"RAS CI"}, () => blockNew ? "synthetic-new" : "synthetic-old");
   await page.goto(base+"/dashboard");
   await wait(()=>has("RAS-A-IN"),"Dashboard did not show area A");
   assert.equal(await cards.count(),2);
@@ -94,7 +93,10 @@ try{
   await wait(()=>has("RAS-B"),"Reconnect did not revalidate area B");
   console.log("PASS RAS offline clear and reconnect revalidation");
   blockNew=true;
-  await page.evaluate(()=>{localStorage.setItem("accessToken","synthetic-new");window.dispatchEvent(new StorageEvent("storage",{key:"accessToken"}));});
+  await page.evaluate(async () => {
+    const api = await import("/src/services/api.js");
+    await api.refreshAccessToken();
+  });
   await wait(()=>heldNew,"No new credential request");
   await wait(none,"Old session readings remain");
   releaseNew();blockNew=false;

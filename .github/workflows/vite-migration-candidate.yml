@@ -37,7 +37,7 @@ jobs:
       - run: node tests/browser/node_modules/playwright/cli.js install --with-deps chromium
       - name: Browser contract tests on candidate
         env:
-          VITE_API_BASE_URL: http://127.0.0.1:5173/api
+          VITE_API_BASE_URL: https://api.crabsense.invalid/api
           VITE_GITHUB_PAGES: 'false'
         run: |
           npm run dev -- --host 127.0.0.1 --port 5173 > "$RUNNER_TEMP/vite-migration-candidate.log" 2>&1 &

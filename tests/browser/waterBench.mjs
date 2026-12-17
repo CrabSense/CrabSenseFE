@@ -1,3 +1,4 @@
+import {mockWebSession} from "./webSession.mjs";
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
@@ -49,8 +50,6 @@ try{
  page.on("pageerror",e=>pageErrors.push(e.message));
  page.on("requestfailed",r=>{if(r.failure()?.errorText!=="net::ERR_ABORTED")requestFailures.push({url:r.url(),error:r.failure()?.errorText});});
  await page.addInitScript(({area})=>{
-   localStorage.setItem("accessToken","synthetic");localStorage.setItem("refreshToken","synthetic");
-   localStorage.setItem("user",JSON.stringify({id:area,role:"FarmAdministrator",fullName:"CI"}));
    localStorage.setItem("crabsense:selectedFarmingAreaId",area);
    localStorage.setItem("crabsense-settings",JSON.stringify({language:"en",refreshInterval:30,alertsEnabled:true}));
    sessionStorage.clear();
@@ -107,7 +106,8 @@ try{
    await route.fulfill({json:{success:true,data}});
  });
  const wait=async(fn,message)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error(message);};
- await page.goto(base+"/water-bench");
+ await mockWebSession(page, {id:area,role:"FarmAdministrator",fullName:"CI"});
+  await page.goto(base+"/water-bench");
  const retry=page.getByRole("button",{name:"Retry original request",exact:true});
  await retry.waitFor({timeout:20000});await retry.click();
  await wait(()=>sent,"retry request not submitted");
@@ -256,7 +256,7 @@ try{
  console.log("PASS scheduled partial preparation can continue only remaining analyte");
  for(const role of ["FarmStaff","FarmManager"]){
    const denied=await browser.newPage();
-   await denied.addInitScript(role=>{localStorage.setItem("accessToken","synthetic");localStorage.setItem("refreshToken","synthetic");localStorage.setItem("user",JSON.stringify({role}));},role);
+   await denied.addInitScript(role=>{localStorage.setItem("user",JSON.stringify({role}));},role);
    await denied.goto(base+"/water-bench");await denied.waitForURL("**/login",{timeout:15000});await denied.close();
  }
  console.log("PASS Staff and Manager web denial");
@@ -266,8 +266,6 @@ try{
  system.on("pageerror",e=>systemErrors.push(e.message));
  system.on("request",r=>{const path=new URL(r.url()).pathname;if(/^\/api\/areas\/[^/]+\/(water-bench|water-analysis)(\/|$)/.test(path))forbiddenSystemRequests.push(r.method()+" "+path);});
  await system.addInitScript(()=>{
-   localStorage.setItem("accessToken","synthetic");localStorage.setItem("refreshToken","synthetic");
-   localStorage.setItem("user",JSON.stringify({id:"system",role:"SystemAdministrator",fullName:"CI"}));
    localStorage.setItem("crabsense-settings",JSON.stringify({language:"en",refreshInterval:30,alertsEnabled:true}));
  });
  let technicalReads=0;
@@ -291,7 +289,8 @@ try{
    assert.equal(request.method(),"GET");
    return route.fulfill({json:{success:true,data:[]}});
  });
- await system.goto(base+"/system/water-bench");
+ await mockWebSession(system, {id:"system",role:"SystemAdministrator",fullName:"CI"});
+  await system.goto(base+"/system/water-bench");
  await system.getByText("KIOSK-TECH-CI",{exact:true}).waitFor({timeout:20000});
  assert.ok(technicalReads>=1);
  assert.equal(await system.getByText("PRIVATE_FIXTURE",{exact:false}).count(),0);
@@ -311,8 +310,6 @@ try{
  const forbiddenFarmRequests=[];
  farm.on("request",r=>{if(new URL(r.url()).pathname.startsWith("/api/system/water-bench"))forbiddenFarmRequests.push(r.method()+" "+r.url());});
  await farm.addInitScript(({area})=>{
-   localStorage.setItem("accessToken","synthetic");localStorage.setItem("refreshToken","synthetic");
-   localStorage.setItem("user",JSON.stringify({id:area,role:"FarmAdministrator",fullName:"CI"}));
    localStorage.setItem("crabsense:selectedFarmingAreaId",area);
    localStorage.setItem("crabsense-settings",JSON.stringify({language:"en",refreshInterval:30,alertsEnabled:true}));
  },{area});
@@ -323,7 +320,8 @@ try{
      path==="/api/farming-areas"?[{id:area,name:"CI area"}]:[];
    return route.fulfill({json:{success:true,data}});
  });
- await farm.goto(base+"/system/water-bench");
+ await mockWebSession(farm, {id:area,role:"FarmAdministrator",fullName:"CI"});
+  await farm.goto(base+"/system/water-bench");
  await farm.waitForURL(url=>url.pathname==="/dashboard",{timeout:15000});
  assert.equal(await farm.getByRole("heading",{name:"WaterBench diagnostics",exact:true}).count(),0);
  assert.deepEqual(forbiddenFarmRequests,[],"Farm Admin must not issue platform WaterBench requests");
