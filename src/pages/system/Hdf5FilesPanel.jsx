@@ -25,9 +25,10 @@ const dataColumns = [
   { key: "measuredAt", label: "Thời gian", render: row => formatArchiveDate(row.measuredAt) },
   { key: "source", label: "Nguồn", render: row => sourceLabels[row.source] ?? row.source },
   { key: "deviceCode", label: "Thiết bị" },
-  { key: "sensorCode", label: "Mã cảm biến" },
-  { key: "value", label: "Giá trị" },
-  { key: "unit", label: "Đơn vị" },
+  { key: "sensorCode", label: "Mã trường dữ liệu" },
+  { key: "value", label: "Giá trị", render: row => row.unit === "text" ? "—" : row.value },
+  { key: "unit", label: "Đơn vị", render: row => row.unit === "text" ? "—" : row.unit },
+  { key: "detail", label: "Chi tiết thiết bị", render: row => <span className="break-words">{row.detail || "—"}</span> },
   { key: "pin", label: "Chân", render: row => row.pin < 0 ? "—" : row.pin },
   { key: "eventId", label: "ID mẫu", render: row => <span className="break-all">{row.eventId}</span> },
 ];
@@ -62,6 +63,10 @@ function ArchivePreview({ file, download, backupAction, actionBusy, actionFeedba
   const groups = preview?.available
     .filter((item, index, all) => all.findIndex(other =>
       other.source === item.source && other.deviceCode === item.deviceCode && other.sensorCode === item.sensorCode && other.unit === item.unit) === index) ?? [];
+  const columns = preview?.structure?.some(group => group.fields.some(item => item.name === "detail"))
+    ? dataColumns
+    : dataColumns.filter(item => item.key !== "detail" || item.key === column);
+  const visibleGroups = mode === "chart" ? groups.filter(item => item.unit !== "text") : groups;
 
   return <section className="mt-4 space-y-3 rounded-lg border border-[#c9dfd9] p-4" aria-label="Nội dung file HDF5">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -88,18 +93,24 @@ function ArchivePreview({ file, download, backupAction, actionBusy, actionFeedba
     {actionFeedback?.id === file.id && <p role={actionFeedback.error ? "alert" : "status"}
       className={actionFeedback.error ? "text-sm text-red-700" : "text-sm"}>{actionFeedback.message}</p>}
     <div className="flex flex-wrap items-end gap-2">
-      <label className="min-w-52">Cảm biến<select className={field} value={seriesKey}
+      <label className="min-w-52">Trường dữ liệu<select className={field} value={seriesKey}
         onChange={event => { setSeriesKey(event.target.value); setOffset(0); }}>
-        <option value="">Tất cả cảm biến</option>
-        {groups.map(item => {
+        <option value="">Tất cả trường</option>
+        {visibleGroups.map(item => {
           const key = JSON.stringify([item.source, item.deviceCode, item.sensorCode, item.unit]);
-          return <option key={key} value={key}>{sourceLabels[item.source]} · {item.deviceCode} · {item.sensorCode} · {item.unit || "—"}</option>;
+          return <option key={key} value={key}>{sourceLabels[item.source]} · {item.deviceCode} · {item.sensorCode} · {item.unit === "text" ? "Văn bản" : item.unit || "—"}</option>;
         })}
       </select></label>
       <button type="button" className="system-secondary-button" aria-pressed={mode === "table"}
         onClick={() => setMode("table")}>Bảng dữ liệu</button>
       <button type="button" className="system-secondary-button" aria-pressed={mode === "chart"}
-        onClick={() => setMode("chart")}>Biểu đồ</button>
+        onClick={() => {
+          if (seriesKey && JSON.parse(seriesKey)[3] === "text") {
+            setSeriesKey("");
+            setOffset(0);
+          }
+          setMode("chart");
+        }}>Biểu đồ</button>
       <button type="button" className="system-secondary-button" aria-pressed={mode === "structure"}
         onClick={() => setMode("structure")}>Cấu trúc HDF5</button>
     </div>
@@ -113,7 +124,7 @@ function ArchivePreview({ file, download, backupAction, actionBusy, actionFeedba
       <label>Mẫu đến<input className={field} type="datetime-local" value={to} min={from || undefined}
         onChange={event => setTo(event.target.value)} /></label>
       <label>Cột dữ liệu<select className={field} value={column} onChange={event => setColumn(event.target.value)}>
-        {dataColumns.slice(1).map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+        {columns.slice(1).map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
       </select></label>
       <label>Giá trị lọc<input className={field} value={match} maxLength={256}
         onChange={event => setMatch(event.target.value)} /></label>
@@ -131,7 +142,7 @@ function ArchivePreview({ file, download, backupAction, actionBusy, actionFeedba
         ]} />}
       {preview && mode !== "structure" && (mode === "table" ? <>
         <DataTable rows={preview.rows.map((row, index) => ({ ...row, id: row.eventId + ":" + index }))}
-          empty="Không có số đo phù hợp." columns={dataColumns} />
+          empty="Không có dữ liệu phù hợp." columns={columns} />
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span>{preview.count ? offset + 1 : 0}–{offset + preview.rows.length} / {preview.count} mẫu</span>
           <button type="button" className="system-secondary-button" disabled={offset === 0}
@@ -141,8 +152,8 @@ function ArchivePreview({ file, download, backupAction, actionBusy, actionFeedba
         </div>
       </> : <div className="space-y-4">
         {!preview.series.length && <p>Không có số đo để vẽ biểu đồ.</p>}
-        {!seriesKey && groups.length > preview.series.length &&
-          <p className="text-sm text-[#526f79]">Chọn cảm biến để xem nhóm dữ liệu chưa hiện bên dưới.</p>}
+        {!seriesKey && visibleGroups.length > preview.series.length &&
+          <p className="text-sm text-[#526f79]">Chọn trường dữ liệu để xem chuỗi chưa hiện bên dưới.</p>}
         {preview.series.map(series => <div key={JSON.stringify([series.source, series.deviceCode, series.sensorCode, series.unit])}>
           <p className="text-sm font-semibold">{sourceLabels[series.source]} · {series.deviceCode} · {series.sensorCode} {series.unit && " · " + series.unit}</p>
           {series.sampled && <p className="text-xs text-[#526f79]">Biểu đồ hiển thị mẫu rút gọn. Bảng và file gốc chứa đủ số đo.</p>}
