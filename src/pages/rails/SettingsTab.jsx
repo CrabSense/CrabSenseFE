@@ -32,7 +32,7 @@ export default function SettingsTab({ rail, reload }) {
       <form onSubmit={submit} className="rail-stack">
         <SpeedSlider value={form.speedPercent} onChange={value => set("speedPercent", value)} />
         <div className="rail-form rail-form-start">
-          <Field label="Chờ ổn định trước khi chụp (ms)" hint="Từ 0 đến 5000."><input type="number" min="0" max="5000" step="50" value={form.settleMs} onChange={e => set("settleMs", e.target.value)} /></Field>
+          <Field label="Chờ ổn định trước khi chụp (ms)" hint="Từ 0 đến 5000."><input type="number" min="0" max="5000" step="1" value={form.settleMs} onChange={e => set("settleMs", e.target.value)} /></Field>
           <Field label="Số lần thử lại khi chụp lỗi" hint={"Tối đa " + MAX_RETRIES + " lần."}>
             <select value={form.retries} onChange={e => set("retries", e.target.value)}>
               {Array.from({ length: MAX_RETRIES + 1 }, (_, value) => <option key={value} value={value}>{value}</option>)}

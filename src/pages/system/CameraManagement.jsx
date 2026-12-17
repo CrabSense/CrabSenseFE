@@ -72,6 +72,7 @@ function CameraForm({ camera, areas, initialArea = "", initialRow = "", onClose,
   const [customResolution, setCustomResolution] = useState(() => Boolean(camera?.resolution && !RESOLUTIONS.includes(camera.resolution)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [networkErrors, setNetworkErrors] = useState({});
   const usb = form.deviceType === "usb-camera";
   const esp = form.deviceType === "esp32-cam";
   const [method, setMethod] = useState("manual");
@@ -80,11 +81,29 @@ function CameraForm({ camera, areas, initialArea = "", initialRow = "", onClose,
     dialog.showModal();
     return () => dialog.close();
   }, []);
-  const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
+  const set = (key, value) => {
+    setForm(current => ({ ...current, [key]: value }));
+    if (key === "ipAddress" || key === "macAddress") setNetworkErrors(current => ({ ...current, [key]: "" }));
+  };
   const submit = async event => {
     event.preventDefault();
     if (busyRef.current) return;
     setError("");
+    if (!usb) {
+      const ip = form.ipAddress.trim();
+      const mac = form.macAddress.trim();
+      const ipv4 = /^(\d{1,3}\.){3}\d{1,3}$/.test(ip) && ip.split(".").every(part => Number(part) <= 255);
+      let ipv6 = false;
+      if (ip.includes(":") && /^[\da-f:.]+$/i.test(ip)) {
+        try { ipv6 = Boolean(new URL("http://[" + ip + "]/").hostname); } catch { /* Invalid IPv6 address. */ }
+      }
+      const errors = {
+        ipAddress: ip && !ipv4 && !ipv6 ? "Nhập địa chỉ IPv4 hoặc IPv6 hợp lệ." : "",
+        macAddress: mac && !/^(?:[\da-f]{2}(?::[\da-f]{2}){5}|[\da-f]{2}(?:-[\da-f]{2}){5}|[\da-f]{12})$/i.test(mac) ? "Nhập địa chỉ MAC hợp lệ." : "",
+      };
+      setNetworkErrors(errors);
+      if (errors.ipAddress || errors.macAddress) return;
+    }
     if (!form.deviceCode.trim() || !form.name.trim()) {
       setError("Vui lòng nhập mã và tên Camera."); return;
     }
@@ -148,8 +167,8 @@ function CameraForm({ camera, areas, initialArea = "", initialRow = "", onClose,
           <legend><span className="cam-section-number">02</span> Cấu hình kết nối</legend>
           <div className="cam-form-grid">
             {usb ? <div className="cam-wide cam-form-info"><Wifi size={19}/><div><strong>Đăng ký Camera USB</strong><p>Chỉ lưu thông tin thiết bị và vị trí. Liên kết Kiosk, cổng USB và thu hình chưa được BE/Camera Agent hỗ trợ. Không cần nhập IP, MAC hoặc RTSP.</p></div></div> : <>
-              <label>Địa chỉ IP<input value={form.ipAddress} onChange={e=>set("ipAddress",e.target.value)} maxLength={64} placeholder="192.168.1.21"/></label>
-              <label>Địa chỉ MAC<input value={form.macAddress} onChange={e=>set("macAddress",e.target.value)} maxLength={64} placeholder="AA:BB:CC:DD:EE:FF"/></label>
+              <label>Địa chỉ IP<input value={form.ipAddress} onChange={e=>set("ipAddress",e.target.value)} maxLength={64} placeholder="192.168.1.21" aria-invalid={Boolean(networkErrors.ipAddress)} />{networkErrors.ipAddress && <small role="alert">{networkErrors.ipAddress}</small>}</label>
+              <label>Địa chỉ MAC<input value={form.macAddress} onChange={e=>set("macAddress",e.target.value)} maxLength={64} placeholder="AA:BB:CC:DD:EE:FF" aria-invalid={Boolean(networkErrors.macAddress)} />{networkErrors.macAddress && <small role="alert">{networkErrors.macAddress}</small>}</label>
               <label className="cam-wide">Stream URL<input value={form.streamUrl} onChange={e=>set("streamUrl",e.target.value)} placeholder={esp?"http://192.168.1.21:81/stream":"rtsp://192.168.1.21:554/stream"}/><small className="cam-hint">HTTP(S) hoặc RTSP(S). Có thể bổ sung sau khi đăng ký.</small></label>
               <label className="cam-wide">Snapshot URL<input value={form.snapshotUrl} onChange={e=>set("snapshotUrl",e.target.value)} placeholder={esp?"http://192.168.1.21/capture":"https://camera.example/capture"}/></label>
               <div className="cam-wide cam-form-info"><CircleAlert size={18}/><p>Không nhập mật khẩu, token, query hoặc fragment trong URL. Nguồn cần xác thực phải qua Camera Agent.</p></div>

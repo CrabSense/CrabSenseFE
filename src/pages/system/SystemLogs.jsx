@@ -83,7 +83,7 @@ function SystemLogs() {
                   onChange={(event) => setSeverity(event.target.value)}
                   className="h-10 rounded-xl border border-[#dcebe8] bg-[#f7fbfa] px-3 text-sm"
                 >
-                  <option value="">all severity</option>
+                  <option value="">Tất cả mức độ</option>
                   <option value="INFO">INFO</option>
                   <option value="WARNING">WARNING</option>
                   <option value="ERROR">ERROR</option>

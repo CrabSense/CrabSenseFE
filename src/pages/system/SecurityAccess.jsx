@@ -165,8 +165,8 @@ function SecurityAccess() {
               columns={[
                 { key: "name", label: "Name" },
                 { key: "prefix", label: "Prefix" },
-                { key: "createdAt", label: "Created", render: (row) => formatWhen(row.createdAt) },
-                { key: "lastUsedAt", label: "Last used", render: (row) => formatWhen(row.lastUsedAt) },
+                { key: "createdAt", label: "Ngày tạo", render: (row) => formatWhen(row.createdAt) },
+                { key: "lastUsedAt", label: "Dùng gần nhất", render: (row) => formatWhen(row.lastUsedAt) },
                 { key: "revoked", label: "Revoked", render: (row) => (row.revoked ? "Yes" : "No") },
                 {
                   key: "actions",

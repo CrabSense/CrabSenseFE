@@ -228,7 +228,7 @@ function StorageBackup() {
                 },
                 {
                   key: "createdAtUtc",
-                  label: "Created",
+                  label: "Ngày tạo",
                   render: (row) => formatWhen(row.createdAtUtc),
                 },
                 {

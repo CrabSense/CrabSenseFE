@@ -52,7 +52,7 @@ import {
     if (typeof value !== "number" || !Number.isFinite(value)) return "—";
     const n = value;
   
-    return n.toLocaleString("en-US", {
+    return n.toLocaleString("vi-VN", {
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
     });

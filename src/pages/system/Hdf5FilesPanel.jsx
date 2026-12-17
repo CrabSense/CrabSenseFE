@@ -4,7 +4,16 @@ import { useSearchParams } from "react-router-dom";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { DataTable, Panel, SystemState } from "../../components/system/SystemChrome";
 import api from "../../services/systemAdminService";
-import { formatBytes, formatWhen } from "./deviceModel";
+import { formatBytes } from "./deviceModel";
+
+const displayArchiveDate = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "short", timeStyle: "medium", timeZone: "Asia/Ho_Chi_Minh",
+});
+function formatArchiveDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : displayArchiveDate.format(date);
+}
 
 const field = "mt-1 w-full rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] px-3 py-2";
 const localIso = value => value ? new Date(value).toISOString() : "";
@@ -13,7 +22,7 @@ const sourceLabels = {
   rail: "RailCam", relay: "Trạng thái relay", "waterbench-diagnostic": "Chẩn đoán WaterBench",
 };
 const dataColumns = [
-  { key: "measuredAt", label: "Thời gian", render: row => formatWhen(row.measuredAt) },
+  { key: "measuredAt", label: "Thời gian", render: row => formatArchiveDate(row.measuredAt) },
   { key: "source", label: "Nguồn", render: row => sourceLabels[row.source] ?? row.source },
   { key: "deviceCode", label: "Thiết bị" },
   { key: "sensorCode", label: "Mã cảm biến" },
@@ -144,7 +153,7 @@ function ArchivePreview({ file, download, backupAction, actionBusy, actionFeedba
                 <XAxis dataKey="time" type="number" domain={["dataMin", "dataMax"]}
                   tickFormatter={time => new Date(time).toLocaleTimeString("vi-VN")} />
                 <YAxis unit={series.unit ? " " + series.unit : ""} />
-                <Tooltip labelFormatter={time => formatWhen(new Date(time).toISOString())} />
+                <Tooltip labelFormatter={time => formatArchiveDate(new Date(time).toISOString())} />
                 <Line type="linear" dataKey="value" name="Giá trị" stroke="#13796e"
                   dot={series.points.length === 1} isAnimationActive={false} />
               </LineChart>
@@ -309,9 +318,9 @@ export default function Hdf5FilesPanel() {
           <DataTable rows={result.items} empty="Chưa có file HDF5 trong khoảng đã chọn." columns={[
             { key: "fileName", label: "File", render: row => <span className="break-all">{row.fileName}</span> },
             { key: "kioskCode", label: "Kiosk" },
-            { key: "fromUtc", label: "Từ", render: row => formatWhen(row.fromUtc) },
-            { key: "toUtc", label: "Đến", render: row => formatWhen(row.toUtc) },
-            { key: "createdAt", label: "BE nhận lúc", render: row => formatWhen(row.createdAt) },
+            { key: "fromUtc", label: "Từ", render: row => formatArchiveDate(row.fromUtc) },
+            { key: "toUtc", label: "Đến", render: row => formatArchiveDate(row.toUtc) },
+            { key: "createdAt", label: "BE nhận lúc", render: row => formatArchiveDate(row.createdAt) },
             { key: "sources", label: "Nguồn", render: row => row.sourceIndexed
               ? row.sources.map(key => sourceLabels[key] ?? key).join(", ") : "Chờ xác định" },
             { key: "sampleCount", label: "Số mẫu" },

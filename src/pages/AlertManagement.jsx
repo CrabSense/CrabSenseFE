@@ -150,7 +150,14 @@ function AreaAlerts(){
           </p>
         ) : (
           <div className="space-y-4">
-            {alerts.map((alert) => (
+            {alerts.map((alert) => {
+              const title = ({
+                device_disconnect: tr("Controller mất kết nối", "Controller disconnected"),
+                kiosk_disconnect: tr("Kiosk mất kết nối", "Kiosk disconnected"),
+                sensor_disconnect: tr("Cảm biến mất kết nối", "Sensor disconnected"),
+              })[alert.incidentType] ?? (alert.title || alert.message);
+              const description = alert.description || alert.message;
+              return (
               <article
                 key={alert.id}
                 className="rounded-xl border border-[#dcebe8] bg-[#f7fbfa] p-4"
@@ -158,19 +165,19 @@ function AreaAlerts(){
                 <div className="flex flex-wrap justify-between gap-4">
                   <div className="flex-1">
                     <h2 className="font-semibold">
-                      {alert.title || alert.message}
+                      {title}
                     </h2>
 
-                    <p className="mt-2 text-sm text-[#244b60]">
-                      {alert.description || alert.message}
-                    </p>
+                    {description && description !== title && (
+                      <p className="mt-2 break-words text-sm text-[#244b60]">{description}</p>
+                    )}
 
                     <p className="mt-3 text-xs text-[#526f79]">
                       {alert.farmingAreaName ||
                         alert.locationLabel ||
                         tr("Hệ thống","System")}
                       {" · "}
-                      {formatDate(tab==="history"?alert.resolvedAt??alert.createdAt:alert.createdAt)}
+                      {formatDate(tab==="history"?alert.resolvedAt??alert.createdAt:alert.lastOccurredAt??alert.createdAt)}
                     </p>
 
                     {alert.sensorCode && (
@@ -223,7 +230,8 @@ function AreaAlerts(){
                   </div>
                 )}
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
         <nav className="flex gap-3 mt-4">

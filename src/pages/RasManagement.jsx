@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import rasService from "../services/rasService";
+import fetchAPI from "../services/api";
 import useSelectedArea from "../hooks/useSelectedArea";
 
 const panel =
@@ -90,6 +91,21 @@ export default function RasManagement() {
 
   const [areaId, setAreaId] = useState(selectedAreaId || "");
   const [diagram, setDiagram] = useState(null);
+  const [relayControllers, setRelayControllers] = useState([]);
+  const [relayControllersError, setRelayControllersError] = useState("");
+
+  useEffect(() => {
+    const request = new AbortController();
+    setRelayControllers([]);
+    setRelayControllersError("");
+    if (!areaId) return () => request.abort();
+    fetchAPI("/devices?farmingAreaId=" + encodeURIComponent(areaId), { signal: request.signal })
+      .then(response => {
+        if (!request.signal.aborted) setRelayControllers(Array.isArray(response?.data) ? response.data : []);
+      })
+      .catch(() => { if (!request.signal.aborted) setRelayControllersError("Không tải được Controller của khu."); });
+    return () => request.abort();
+  }, [areaId]);
 
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -667,7 +683,7 @@ export default function RasManagement() {
                       <div className="space-y-1 text-xs text-[#526f79]">
                         <p>
                           Controller:{" "}
-                          {displayValue(node.relayDeviceId)}
+                          {node.relayDeviceId ? (relayControllers.find(device => device.id === node.relayDeviceId)?.deviceCode || "Đã gán Controller") : "—"}
                         </p>
                         <p>
                           Channel:{" "}
@@ -797,45 +813,22 @@ export default function RasManagement() {
                 onSubmit={saveRelayAssignment}
                 className="space-y-4"
               >
-                <div className="grid gap-4 md:grid-cols-2">
-                  <label className="block space-y-2 text-sm">
-                    <span>Controller Device ID (GUID)</span>
-                    <input
-                      className={field}
-                      value={relayForm.relayDeviceId}
-                      placeholder="Device GUID"
-                      onChange={(event) =>
-                        changeRelay(
-                          "relayDeviceId",
-                          event.target.value
-                        )
-                      }
-                    />
-                  </label>
-
-                  <label className="block space-y-2 text-sm">
-                    <span>Controller Device Code</span>
-                    <input
-                      className={field}
-                      value={relayForm.relayDeviceCode}
-                      placeholder="Device Code from Backend"
-                      disabled={Boolean(
-                        relayForm.relayDeviceId.trim()
-                      )}
-                      onChange={(event) =>
-                        changeRelay(
-                          "relayDeviceCode",
-                          event.target.value
-                        )
-                      }
-                    />
-                  </label>
-                </div>
-
-                <p className="text-xs text-[#526f79]">
-                  Nhập Device ID hoặc Device Code.
-                  Backend ưu tiên Device ID nếu có.
-                </p>
+                <label className="block space-y-2 text-sm">
+                  <span>Controller của khu</span>
+                  <select className={field} value={relayForm.relayDeviceId}
+                    onChange={event => changeRelay("relayDeviceId", event.target.value)}>
+                    <option value="">Chọn Controller</option>
+                    {relayForm.relayDeviceId && !relayControllers.some(device => device.id === relayForm.relayDeviceId) && (
+                      <option value={relayForm.relayDeviceId}>Controller đang gán</option>
+                    )}
+                    {relayControllers.map(device => (
+                      <option key={device.id} value={device.id}>
+                        {[device.name, device.deviceCode].filter(Boolean).join(" · ")}
+                      </option>
+                    ))}
+                  </select>
+                  {relayControllersError && <p role="alert">{relayControllersError}</p>}
+                </label>
 
                 <label className="block space-y-2 text-sm">
                   <span>SSR Relay Channel</span>
