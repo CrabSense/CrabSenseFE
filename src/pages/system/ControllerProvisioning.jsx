@@ -1,15 +1,21 @@
 import {useEffect,useState,useRef} from "react";
 import {Link,useSearchParams} from "react-router-dom";
+import {Database,List} from "lucide-react";
 import api from "../../services/systemAdminService";
 import {Panel,DataTable,SystemPage,SystemState} from "../../components/system/SystemChrome";
 import {controllerLinkReason} from "./controllerLinkReason.js";
 import {formatWhen} from "./deviceModel";
 import ControllerConnectGuide from "./ControllerConnectGuide";
 import KioskHdf5PolicyPanel from "./KioskHdf5PolicyPanel";
+import "./controller-management.css";
 import { CONTROLLER_KINDS, isRailController, liveCode, needsRailBoard } from "./controllerGuide";
 const field="mt-1 w-full rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] px-3 py-2 text-sm";
 const col=(key,label,render)=>({key,label,render});
 const areaStorageKey="crabsense.kiosk.selectedArea";
+const tabs=[
+   ["kiosks","Kiosk và Controller",List],
+   ["hdf5","Lưu trữ HDF5",Database],
+];
 const readSavedArea=()=>{
    try{return localStorage.getItem(areaStorageKey)||"";}
    catch{return "";}
@@ -22,6 +28,7 @@ export default function KioskManagement(){
  const setupId=params.get("setupId")||"";
  const initialKind=CONTROLLER_KINDS.find(kind=>kind.key===params.get("controllerKind"))?.key||"";
  const reconnect=params.get("reconnect")==="1";
+ const tab=params.get("tab")==="hdf5"?"hdf5":"kiosks";
  const [areas,setAreas]=useState([]),[savedArea,setSavedArea]=useState(readSavedArea),[name,setName]=useState(""),[list,setList]=useState(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0),[loading,setLoading]=useState(true);
  const area=initialArea===""?"":areas.find(item=>item.id===initialArea)?.id
    ||areas.find(item=>item.id===savedArea)?.id||areas.find(item=>item.isActive)?.id||"";
@@ -192,10 +199,26 @@ export default function KioskManagement(){
  }
  const guide =<ControllerConnectGuide key={area+":"+initialKiosk+":"+setupCode+":"+setupId+":"+initialKind+":"+reconnect} initialKioskId={area===initialArea?initialKiosk:""} initialDeviceCode={area===initialArea?setupCode:""} initialControllerId={area===initialArea?setupId:""} initialKind={area===initialArea?initialKind:""} reconnect={reconnect&&area===initialArea}
    kiosks={rows?rows[0]:[]} controllers={rows?rows[1]:[]}/>;
+ const areaPicker=<label>Khu nuôi<select className={field} value={area} disabled={busy} onChange={event=>selectArea(event.target.value)}>
+   <option value="">Chọn khu</option>
+   {areas.map(item=><option key={item.id} value={item.id}>{item.name||item.code}</option>)}
+ </select></label>;
  return <SystemPage title="Quản lý Kiosk" description="Đăng ký Kiosk theo khu nuôi, theo dõi kết nối và quản lý Controller của từng Kiosk.">
- <div className="space-y-4">
+ <nav aria-label="Các chức năng quản lý Kiosk" className="controller-workspace ctrl-tabs">
+   {tabs.map(([id,label,Icon])=><button key={id} type="button" className="ctrl-tab" aria-current={tab===id?"page":undefined}
+     onClick={()=>{
+       if(tab===id)return;
+       const next=new URLSearchParams(params);
+       if(id==="hdf5")next.set("tab",id);
+       else next.delete("tab");
+       setParams(next);
+     }}>
+     <Icon size={16} aria-hidden="true"/>{label}
+   </button>)}
+ </nav>
+ <div className="space-y-4" hidden={tab==="hdf5"}>
  <Panel title="Đăng ký và quản lý Kiosk"><p className="mb-3 text-sm text-[#526f79]">Chọn khu nuôi để quản lý Kiosk và Controller tự đăng ký. Mã provisioning có thời hạn, chỉ cung cấp cho kỹ thuật viên được ủy quyền. Không phải mật khẩu thiết bị.</p>
- <div className="grid gap-3 md:grid-cols-3"><label>Khu nuôi<select className={field} value={area} disabled={busy} onChange={e=>selectArea(e.target.value)}><option value="">Chọn khu</option>{areas.map(a=><option key={a.id} value={a.id}>{a.name||a.code}</option>)}</select></label><label>Tên Kiosk<input className={field} value={name} maxLength={100} disabled={busy} onChange={e=>setName(e.target.value)}/></label><div className="flex items-end gap-2">{action("Tạo Kiosk",()=>api.createKiosk({farmingAreaId:area,name:name.trim()||null}),!area||!areas.find(a=>a.id===area)?.isActive,"Tạo Kiosk trong khu đang chọn?","Đã tạo Kiosk. Mã đăng ký nằm trong danh sách Kiosk.")}<button className="system-secondary-button" disabled={busy||!area} onClick={()=>setRevision(v=>v+1)}>Làm mới</button></div></div>
+ <div className="grid gap-3 md:grid-cols-3">{areaPicker}<label>Tên Kiosk<input className={field} value={name} maxLength={100} disabled={busy} onChange={e=>setName(e.target.value)}/></label><div className="flex items-end gap-2">{action("Tạo Kiosk",()=>api.createKiosk({farmingAreaId:area,name:name.trim()||null}),!area||!areas.find(a=>a.id===area)?.isActive,"Tạo Kiosk trong khu đang chọn?","Đã tạo Kiosk. Mã đăng ký nằm trong danh sách Kiosk.")}<button className="system-secondary-button" disabled={busy||!area} onClick={()=>setRevision(v=>v+1)}>Làm mới</button></div></div>
  </Panel>
  {(!rows||error)&&<SystemState loading={loading&&!rows} error={error} onRetry={()=>setRevision(v=>v+1)}/>}
  {rows&&<><Panel title="Danh sách Kiosk">{revokedKioskCount>0&&<label className="mb-3 flex items-center gap-2 text-sm text-[#526f79]"><input type="checkbox" checked={showRevokedKiosks} onChange={event=>setShowRevokedKiosks(event.target.checked)}/>Hiện Kiosk đã thu hồi ({revokedKioskCount})</label>}<DataTable rows={visibleKiosks} empty={revokedKioskCount&&!showRevokedKiosks?"Không có Kiosk đang sử dụng.":"Chưa có Kiosk."} columns={[col("code","Mã"),col("name","Tên"),col("status","Trạng thái",x=>linkBadge(x.status)),col("lanIp","IP LAN"),col("lastSeenAt","Heartbeat",x=>formatWhen(x.lastSeenAt)),col("provisioningCode","Mã đăng ký",x=>liveCode(x)?<span>{x.provisioningCode}<br/>{formatWhen(x.provisioningExpiresAt)}</span>:<span className="text-xs text-[#526f79]">{x.provisioningCode?"Mã đã hết hạn":"Chưa có mã hiệu lực"}</span>),col("actions","Thao tác",kioskActions)]}/></Panel>
@@ -217,8 +240,10 @@ export default function KioskManagement(){
    <button type="button" className="ml-auto px-1" aria-label="Đóng thông báo thao tác" onClick={()=>setFeedback(null)}>×</button>
  </div>}
  <div ref={reconnectSection}>{guide}</div>
- {area && <KioskHdf5PolicyPanel key={area} areaId={area} kiosks={visibleKiosks ?? []} />}
  </div>
+ {tab==="hdf5"&&<KioskHdf5PolicyPanel key={area} areaId={area}
+   kiosks={rows?.[0].filter(kiosk=>kiosk.status!=="Revoked")??[]} areaPicker={areaPicker}
+   loading={loading||Boolean(area&&!rows&&!error)} loadError={error} onRetry={()=>setRevision(v=>v+1)}/>}
  </SystemPage>;
 // 2026-12-02 21:45 (+07): thêm thẻ hướng dẫn nối controller; trả nút Duyệt cho mọi controller kể cả RailCam.
 }

@@ -44,6 +44,12 @@ test("prepared RailCam profile codes are selectable only for the chosen Kiosk", 
   ];
   assert.deepEqual(boardChoices(controllers, new Set(), "", "014").map(board => board.code), [prepared.deviceCode]);
   assert.deepEqual(boardChoices(controllers, new Set(), "", ""), []);
+  assert.deepEqual(boardChoices([prepared]), []);
+  assert.deepEqual(boardChoices([prepared], new Set(), "", "012"), []);
+  assert.deepEqual(boardChoices([
+    { ...prepared, deviceType: "esp32-realtime-sensor" },
+    { ...prepared, edgeState: "Approved" },
+  ], new Set(), "", "014"), []);
   assert.deepEqual(boardChoices(controllers, new Set(["a"]), "", "014"), []);
 });
 

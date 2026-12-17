@@ -1,4 +1,4 @@
-import { isControllerOfKind } from "../controllerGuide.js";
+import { isControllerOfKind, isPreparedControllerCode } from "../controllerGuide.js";
 
 const isBoard = controller => Boolean(controller?.deviceCode)
   && isControllerOfKind("rail", controller.deviceCode, controller.deviceType);
@@ -14,7 +14,10 @@ const STATE = { Online: "Online", Approved: "Đã duyệt", Pending: "Chờ duy�
 export function boardChoices(controllers, usedDeviceIds = new Set(), currentCode = "", kioskId) {
   const current = String(currentCode || "").toLowerCase();
   return (Array.isArray(controllers) ? controllers : [])
-    .filter(isBoard)
+    .filter(item => isBoard(item) || (
+      Boolean(kioskId) && item?.deviceType === "esp32-rail" &&
+      item.edgeState === "Unprovisioned" && isPreparedControllerCode(item.deviceCode)
+    ))
     .filter(item => kioskId === undefined || Boolean(kioskId && item.kioskId === kioskId))
     .filter(item => !usedDeviceIds.has(item.id) || String(item.deviceCode).toLowerCase() === current)
     .filter(item => !["Revoked", "Rejected"].includes(item.edgeState))

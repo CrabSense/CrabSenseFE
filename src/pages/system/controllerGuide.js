@@ -25,10 +25,19 @@ export const CONTROLLER_KINDS = [
   { key: "water", label: "Phân tích chất lượng nước", deviceType: "esp32-waterbench", auto: false },
 ];
 export const isPreparedControllerCode = code => /^CTRL-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(code || "");
-export const isControllerOfKind = (kind, code, deviceType) => {
-  const rail = isRailController(code) || deviceType === "esp32-rail";
-  return kind === "rail" ? rail : Boolean(code) && !isPreparedControllerCode(code) && !rail;
-};
+function controllerKind(code, deviceType) {
+  const type = deviceType?.trim().toLowerCase();
+  const known = CONTROLLER_KINDS.find(item => item.deviceType === type);
+  if (known) return known.key;
+  if (isRailController(code)) return "rail";
+  if (/^waterbench-(master|slave)-/i.test(code || "")) return "water";
+  return "";
+}
+export const isControllerOfKind = (kind, code, deviceType) =>
+  Boolean(code) && isDeviceCode(code) && !isPreparedControllerCode(code) && controllerKind(code, deviceType) === kind;
+const isUnclassifiedController = ({ deviceCode, deviceType }) =>
+  Boolean(deviceCode) && isDeviceCode(deviceCode) && !isPreparedControllerCode(deviceCode)
+    && !controllerKind(deviceCode, deviceType) && !/cam/i.test(deviceType || "");
 export function needsRailBoard(controller) {
   return (controller.deviceType === "esp32-rail" || isRailController(controller.deviceCode)) && !controller.mac
     && (isPreparedControllerCode(controller.deviceCode) || ["Rejected", "Revoked", "Unprovisioned"].includes(controller.edgeState));
@@ -37,11 +46,15 @@ export function needsRailBoard(controller) {
 export function selectKioskControllers(controllers, kioskId, kind) {
   const assigned = kioskId ? controllers.filter(controller => controller.kioskId === kioskId) : [];
   const needsBoard = controller => needsRailBoard(controller)
-    || (!controller.deviceType && isPreparedControllerCode(controller.deviceCode));
+    || (isPreparedControllerCode(controller.deviceCode) && !controller.mac);
   return {
     registered: assigned.filter(controller => !needsBoard(controller) && isDeviceCode(controller.deviceCode)
       && isControllerOfKind(kind, controller.deviceCode, controller.deviceType)),
-    prepared: assigned.filter(needsBoard),
+    unclassified: kind === "rail" ? [] : assigned.filter(isUnclassifiedController),
+    prepared: assigned.filter(controller => needsBoard(controller) && (
+      controllerKind(controller.deviceCode, controller.deviceType) === kind
+      || (!controller.deviceType && kind === "rail" && isPreparedControllerCode(controller.deviceCode))
+    )),
   };
 }
 
@@ -60,8 +73,12 @@ const online = state => state === "Approved" || state === "Online";
  */
 export function guideSteps(kiosks = [], controllers = [], kind = "rail", scope) {
   const live = kiosks.filter(kiosk => kiosk.status !== "Revoked" && (!scope || kiosk.id === scope.kioskId));
-  const rails = controllers.filter(item => isControllerOfKind(kind, item.deviceCode, item.deviceType) && (!scope ||
-    (scope.kioskId && scope.deviceCode && item.kioskId === scope.kioskId && item.deviceCode.toLowerCase() === scope.deviceCode.toLowerCase())));
+  const rails = controllers.filter(item => {
+    const matchesScope = !scope || (scope.kioskId && scope.deviceCode && item.kioskId === scope.kioskId
+      && item.deviceCode?.toLowerCase() === scope.deviceCode.toLowerCase());
+    return matchesScope && (isControllerOfKind(kind, item.deviceCode, item.deviceType)
+      || (kind !== "rail" && scope && isUnclassifiedController(item)));
+  });
   const approved = rails.filter(item => online(item.edgeState));
   const pending = rails.filter(item => item.edgeState === "Pending" || item.edgeState === "Rejected");
   return [

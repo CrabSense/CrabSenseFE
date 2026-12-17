@@ -8,7 +8,10 @@ import { formatBytes, formatWhen } from "./deviceModel";
 
 const field = "mt-1 w-full rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] px-3 py-2";
 const localIso = value => value ? new Date(value).toISOString() : "";
-const sourceLabels = { sensor: "Cảm biến", ups: "UPS", "edge-v2": "Edge V2", waterbench: "WaterBench" };
+const sourceLabels = {
+  sensor: "Cảm biến", ups: "UPS", "edge-v2": "Edge V2", waterbench: "WaterBench",
+  rail: "RailCam", relay: "Trạng thái relay", "waterbench-diagnostic": "Chẩn đoán WaterBench",
+};
 const dataColumns = [
   { key: "measuredAt", label: "Thời gian", render: row => formatWhen(row.measuredAt) },
   { key: "source", label: "Nguồn", render: row => sourceLabels[row.source] ?? row.source },

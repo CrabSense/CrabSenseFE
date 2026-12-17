@@ -52,11 +52,18 @@ test("automatic RailCam setup checks the code allocated by the backend at the Ki
 test("Controller choices only include the selected Kiosk and separate profiles that have no board", () => {
   const rail = { deviceCode: "RailCam-8546", kioskId: "kiosk-13" };
   const draft = { deviceCode: "CTRL-21CE30E1-5C44-4F10-BA82-9C99187F9565", kioskId: "kiosk-13" };
-  const relay = { deviceCode: "CrabSense-1234", kioskId: "kiosk-13" };
-  const controllers = [rail, draft, relay, { deviceCode: "RailCam-0012", kioskId: "kiosk-12" }, { deviceCode: "RailCam-0000" }];
-  assert.deepEqual(selectKioskControllers(controllers, "kiosk-13", "rail"), { registered: [rail], prepared: [draft] });
-  assert.deepEqual(selectKioskControllers(controllers, "kiosk-13", "device"), { registered: [relay], prepared: [draft] });
-  assert.deepEqual(selectKioskControllers(controllers, undefined, "rail"), { registered: [], prepared: [] });
+  const relay = { deviceCode: "CrabSense-1234", deviceType: "esp32-ras", kioskId: "kiosk-13" };
+  const legacy = { deviceCode: "esp32-old", deviceType: "esp32", kioskId: "kiosk-13" };
+  const sensor = { deviceCode: "sensor-live", deviceType: "esp32-realtime-sensor", kioskId: "kiosk-13" };
+  const bench = { deviceCode: "waterbench-slave-1234", deviceType: "esp32", kioskId: "kiosk-13" };
+  const sensorDraft = { deviceCode: "CTRL-31CE30E1-5C44-4F10-BA82-9C99187F9565", deviceType: "esp32-realtime-sensor", kioskId: "kiosk-13" };
+  const controllers = [rail, draft, relay, legacy, sensor, bench, sensorDraft,
+    { deviceCode: "RailCam-0012", kioskId: "kiosk-12" }, { deviceCode: "RailCam-0000" }];
+  assert.deepEqual(selectKioskControllers(controllers, "kiosk-13", "rail"), { registered: [rail], prepared: [draft], unclassified: [] });
+  assert.deepEqual(selectKioskControllers(controllers, "kiosk-13", "device"), { registered: [relay], prepared: [], unclassified: [legacy] });
+  assert.deepEqual(selectKioskControllers(controllers, "kiosk-13", "sensor"), { registered: [sensor], prepared: [sensorDraft], unclassified: [legacy] });
+  assert.deepEqual(selectKioskControllers(controllers, "kiosk-13", "water"), { registered: [bench], prepared: [], unclassified: [legacy] });
+  assert.deepEqual(selectKioskControllers(controllers, undefined, "rail"), { registered: [], prepared: [], unclassified: [] });
 });
 
 test("manual Controller types stay separate from cameras and draft codes are never offered as hardware", () => {
@@ -66,7 +73,8 @@ test("manual Controller types stay separate from cameras and draft codes are nev
   const code = "CTRL-21CE30E1-5C44-4F10-BA82-9C99187F9565";
   assert.equal(isPreparedControllerCode(code), true);
   assert.ok(CONTROLLER_KINDS.every(kind => !isControllerOfKind(kind.key, code)));
-  assert.equal(isControllerOfKind("device", "CTRL-ESP32-01"), true);
+  assert.equal(isControllerOfKind("device", "CTRL-ESP32-01", "esp32-ras"), true);
+  assert.equal(isControllerOfKind("device", "CTRL-ESP32-01", "esp32"), false);
 });
 
 test("RailCam onboarding checks the selected Kiosk and connects using the installed firmware", () => {
@@ -282,11 +290,16 @@ test("controller kinds list the supported and unsupported types", () => {
   assert.equal(CONTROLLER_KINDS.find(item => item.key === "water").auto, false);
 });
 
-test("non-RailCam controllers complete the steps of the device and sensor kinds", () => {
-  const kiosks = [{ status: "Online", lanIp: "10.0.0.2" }];
-  const controllers = [{ deviceCode: "CrabSense-C115", edgeState: "Pending" }];
+test("setup progress only counts a matching type or an explicitly selected legacy profile", () => {
+  const kiosks = [{ id: "kiosk-13", status: "Online", lanIp: "10.0.0.2" }];
+  const controllers = [
+    { deviceCode: "CrabSense-C115", deviceType: "esp32-ras", kioskId: "kiosk-13", edgeState: "Pending" },
+    { deviceCode: "CrabSense-old", deviceType: "esp32", kioskId: "kiosk-13", edgeState: "Pending" },
+  ];
   assert.equal(done(guideSteps(kiosks, controllers, "device")).serial, true);
   assert.equal(done(guideSteps(kiosks, controllers, "rail")).serial, false);
+  assert.equal(done(guideSteps(kiosks, controllers, "sensor")).serial, false);
+  assert.equal(done(guideSteps(kiosks, controllers, "sensor", { kioskId: "kiosk-13", deviceCode: "CrabSense-old" })).serial, true);
 });
 
 test("the script finds the Kiosk folder or clones it instead of assuming a path", () => {
