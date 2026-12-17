@@ -60,7 +60,7 @@ export default function HistoryTab({ rail, slots }) {
           <DataTable columns={columns} rows={runs.data || []} empty="Không có lượt nào phù hợp." />
         </LoadState>
         {runs.data && runs.error && <p role="alert" className="rail-alert">Chưa làm mới được: {runs.error}</p>}
-        <p className="rail-note">Hiển thị tối đa {TAKE} lượt gần nhất. Ảnh hộp chỉ quản lý trại và nhân viên được giao hộp đó xem được.</p>
+        <p className="rail-note">Hiển thị tối đa {TAKE} lượt gần nhất. Quản trị viên trại, quản lý trại và nhân viên được giao kiểm tra hộp có thể xem ảnh trong phạm vi được phân quyền.</p>
       </div>
     </Panel>
   );

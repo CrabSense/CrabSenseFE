@@ -12,10 +12,13 @@ function unwrap(response) {
 const alertService = {
   async getAll({
     activeOnly = true,
+    page, pageSize,
     farmingAreaId = null,
     boxId = null,
   } = {}) {
     const params = new URLSearchParams();
+    if (page) params.set("page", String(page));
+    if (pageSize) params.set("pageSize", String(pageSize));
 
     params.set("activeOnly", String(activeOnly));
 
@@ -39,9 +42,12 @@ const alertService = {
 
   async getHistory({
     days = 30,
+    page, pageSize,
     farmingAreaId = null,
   } = {}) {
     const params = new URLSearchParams();
+    if (page) params.set("page", String(page));
+    if (pageSize) params.set("pageSize", String(pageSize));
 
     params.set("days", String(days));
 

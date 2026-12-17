@@ -1,6 +1,4 @@
-// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
-
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useEffect, useState } from "react";
 import { BellRing, RefreshCw } from "lucide-react";
 import alertService from "../services/alertService";
 import useSelectedArea from "../hooks/useSelectedArea";
@@ -9,11 +7,22 @@ const panel = "rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5";
 const button = "rounded-lg border border-[#c9dfd9] px-3 py-2 text-sm text-[#244b60] hover:border-[#147e75] disabled:opacity-40";
 const field = "w-full rounded-lg border border-[#c9dfd9] bg-[#edf6f5] px-3 py-2 text-sm text-[#153b56]";
 
-function formatDate(value) {
-  return value ? new Date(value).toLocaleString("vi-VN") : "—";
-}
+import authService from "../services/authService";
+import useTranslation from "../hooks/useTranslation";
+import {canReceive,labels} from "./alertPolicy";
 
 export default function AlertManagement() {
+  const {selectedAreaId}=useSelectedArea();
+  return <AreaAlerts key={selectedAreaId || "all"} />;
+}
+function AreaAlerts(){
+  const {language}=useTranslation();
+  const tr=useCallback((vi,en)=>language==="en"?en:vi,[language]);
+  const label=value=>language==="en"?(value==="InProgress"?"In progress":value):labels[value]??value;
+  const formatDate=value=>value?new Date(value).toLocaleString(language==="en"?"en-GB":"vi-VN",{timeZone:"Asia/Ho_Chi_Minh"}):"—";
+  const generation=useRef({value:0}).current;
+  const [page,setPage]=useState(1);
+  const role=authService.getStoredUser()?.role;
   const { selectedAreaId } = useSelectedArea();
 
   const [tab, setTab] = useState("active");
@@ -23,86 +32,52 @@ export default function AlertManagement() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [resolveId, setResolveId] = useState(null);
 
-  const [resolution, setResolution] = useState({
-    reason: "",
-    action: "",
-    note: "",
-    deviceRecovered: false,
-  });
-
-  const load = useCallback(async () => {
+  const load=useCallback(async()=>{
+    const version=++generation.value;
     setLoading(true);
     setError("");
-
-    try {
-      const data = tab === "history"
-        ? await alertService.getHistory({
-            days,
-            farmingAreaId: selectedAreaId,
-          })
-        : await alertService.getAll({
-            activeOnly: true,
-            farmingAreaId: selectedAreaId,
-          });
-
-      setAlerts(data);
-    } catch (err) {
-      setError(err.message || "Không tải được cảnh báo.");
-    } finally {
-      setLoading(false);
+    setAlerts([]);
+    try{
+      const options={page,pageSize:25,farmingAreaId:selectedAreaId};
+      const rows=tab==="history"?await alertService.getHistory({...options,days}):await alertService.getAll(options);
+      if(version!==generation.value)return;
+      if(!rows.length&&page>1)setPage(p=>p-1);
+      else setAlerts(rows);
+    }catch{
+      if(version===generation.value)setError(tr("Không tải được cảnh báo.","Unable to load alerts."));
+    }finally{
+      if(version===generation.value)setLoading(false);
     }
-  }, [tab, days, selectedAreaId]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const execute = async (id, operation) => {
-    setBusy(true);
-    setError("");
+  },[tab,days,page,selectedAreaId,tr,generation]);
+  useEffect(()=>{
     setNotice("");
-
-    try {
-      if (operation === "acknowledge") {
-        await alertService.acknowledge(id);
-      } else if (operation === "process") {
-        await alertService.startProcessing(id);
-      } else if (operation === "resolve") {
-        await alertService.resolve(id, resolution);
-        setResolveId(null);
-      }
-
+    load();
+    return ()=>{generation.value++;};
+  },[load,generation]);
+  const execute=async id=>{
+    if(busy||!alerts.some(a=>a.id===id&&canReceive(role,a)))return;
+    const version=generation.value;
+    setBusy(true);setNotice("");
+    try{
+      await alertService.acknowledge(id);
+      if(version!==generation.value)return;
+      setNotice(tr("Đã tiếp nhận cảnh báo.","Alert acknowledged."));
       await load();
-      setNotice("Đã cập nhật trạng thái cảnh báo.");
-    } catch (err) {
-      setError(err.message || "Thao tác thất bại.");
-    } finally {
-      setBusy(false);
-    }
+    }catch{
+      if(version===generation.value)setError(tr("Không thể tiếp nhận cảnh báo.","Unable to acknowledge alert."));
+    }finally{setBusy(false);}
   };
-
-  const openResolve = (id) => {
-    setResolveId(id);
-    setResolution({
-      reason: "",
-      action: "",
-      note: "",
-      deviceRecovered: false,
-    });
-  };
-
   return (
     <main className="mx-auto max-w-[1500px] space-y-5 text-[#153b56]">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-semibold">
             <BellRing className="text-[#147e75]" />
-            Alert Management
+            {tr("Quản lý cảnh báo","Alert Management")}
           </h1>
           <p className="mt-2 text-sm text-[#526f79]">
-            Theo dõi và xử lý cảnh báo từ Backend CrabSense.
+            {tr("Theo dõi và tiếp nhận cảnh báo tại khu nuôi.","Monitor and acknowledge farm alerts.")}
           </p>
         </div>
 
@@ -112,7 +87,7 @@ export default function AlertManagement() {
           onClick={load}
         >
           <RefreshCw size={16} className="mr-2 inline" />
-          Refresh
+          {tr("Làm mới","Refresh")}
         </button>
       </div>
 
@@ -121,38 +96,36 @@ export default function AlertManagement() {
           className={`${button} ${
             tab === "active" ? "border-[#147e75] text-[#147e75]" : ""
           }`}
-          onClick={() => setTab("active")}
+          disabled={busy} onClick={()=>{setPage(1);setTab("active");}}
         >
-          Active Alerts
+          {tr("Sự cố đang mở","Open incidents")}
         </button>
 
         <button
           className={`${button} ${
             tab === "history" ? "border-[#147e75] text-[#147e75]" : ""
           }`}
-          onClick={() => setTab("history")}
+          disabled={busy} onClick={()=>{setPage(1);setTab("history");}}
         >
-          Alert History
+          {tr("Lịch sử cảnh báo","Alert history")}
         </button>
 
         {tab === "history" && (
           <select
             className={field}
             value={days}
-            onChange={(e) => setDays(Number(e.target.value))}
+            disabled={busy} onChange={(e)=>{setPage(1);setDays(Number(e.target.value));}}
           >
-            <option value={7}>7 days</option>
-            <option value={30}>30 days</option>
-            <option value={90}>90 days</option>
+            <option value={7}>7 {tr("ngày","days")}</option>
+            <option value={30}>30 {tr("ngày","days")}</option>
+            <option value={90}>90 {tr("ngày","days")}</option>
           </select>
         )}
       </div>
 
       {selectedAreaId && (
         <p className="text-xs text-[#526f79]">
-          Đang sử dụng bộ lọc Farming Area từ Header.
-          Theo logic BE hiện tại, cảnh báo không gắn SensorId
-          vẫn có thể xuất hiện khi lọc theo khu.
+          {tr("Đã lọc theo khu nuôi đang chọn.","Filtered by selected farming area.")}
         </p>
       )}
 
@@ -170,10 +143,10 @@ export default function AlertManagement() {
 
       <section className={panel}>
         {loading ? (
-          <p>Loading alerts...</p>
+          <p>{tr("Đang tải cảnh báo…","Loading alerts…")}</p>
         ) : alerts.length === 0 ? (
           <p className="text-[#526f79]">
-            Không có cảnh báo trong phạm vi đang xem.
+            {tr("Không có cảnh báo trong phạm vi đang xem.","No alerts in this view.")}
           </p>
         ) : (
           <div className="space-y-4">
@@ -195,20 +168,20 @@ export default function AlertManagement() {
                     <p className="mt-3 text-xs text-[#526f79]">
                       {alert.farmingAreaName ||
                         alert.locationLabel ||
-                        "System"}
+                        tr("Hệ thống","System")}
                       {" · "}
-                      {formatDate(alert.createdAt)}
+                      {formatDate(tab==="history"?alert.resolvedAt??alert.createdAt:alert.createdAt)}
                     </p>
 
                     {alert.sensorCode && (
                       <p className="mt-1 text-xs text-[#526f79]">
-                        Sensor: {alert.sensorCode} {alert.sensorId&&<a className="ml-2 underline" href={"#/environmental-thresholds?sensorId="+encodeURIComponent(alert.sensorId)}>Xem ngưỡng</a>}
+                        {tr("Cảm biến","Sensor")}: {alert.sensorCode} {alert.sensorId&&<a className="ml-2 underline" href={"#/environmental-thresholds?sensorId="+encodeURIComponent(alert.sensorId)}>{tr("Xem ngưỡng","View thresholds")}</a>}
                       </p>
                     )}
 
                     {alert.aiRecommendation && (
                       <p className="mt-3 rounded-lg border border-[#dcebe8] p-3 text-sm text-[#244b60]">
-                        Recommendation: {alert.aiRecommendation}
+                        {tr("Đề xuất","Recommendation")}: {alert.aiRecommendation}
                       </p>
                     )}
                   </div>
@@ -221,14 +194,14 @@ export default function AlertManagement() {
                           : "font-semibold text-yellow-400"
                       }
                     >
-                      {alert.severity}
+                      {label(alert.severity)}
                     </p>
 
-                    <p className="mt-1">{alert.status}</p>
+                    <p className="mt-1">{label(alert.status)}</p>
 
                     {alert.triggerValue != null && (
                       <p className="mt-2 text-xs">
-                        Value: {alert.triggerValue} {alert.unit || ""}
+                        {tr("Giá trị","Value")}: {alert.triggerValue} {alert.unit || ""}
                       </p>
                     )}
                   </div>
@@ -236,127 +209,28 @@ export default function AlertManagement() {
 
                 {tab === "active" && (
                   <div className="mt-4 flex flex-wrap gap-2">
-                    {alert.status === "Active" && (
+                    {canReceive(role,alert) && (
                       <button
                         className={button}
                         disabled={busy}
                         onClick={() =>
-                          execute(alert.id, "acknowledge")
+                          execute(alert.id)
                         }
                       >
-                        Acknowledge
-                      </button>
-                    )}
-
-                    {["Active", "Acknowledged"].includes(
-                      alert.status
-                    ) && (
-                      <button
-                        className={button}
-                        disabled={busy}
-                        onClick={() => execute(alert.id, "process")}
-                      >
-                        Start Processing
-                      </button>
-                    )}
-
-                    {!["Resolved", "Recovered"].includes(
-                      alert.status
-                    ) && (
-                      <button
-                        className={button}
-                        disabled={busy}
-                        onClick={() => openResolve(alert.id)}
-                      >
-                        Resolve
+                        {tr("Tiếp nhận","Acknowledge")}
                       </button>
                     )}
                   </div>
-                )}
-
-                {resolveId === alert.id && (
-                  <form
-                    className="mt-4 space-y-3 rounded-lg border border-[#c9dfd9] p-4"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      execute(alert.id, "resolve");
-                    }}
-                  >
-                    <h3 className="font-semibold">Resolve Alert</h3>
-
-                    <input
-                      className={field}
-                      placeholder="Resolution reason"
-                      value={resolution.reason}
-                      onChange={(e) =>
-                        setResolution((current) => ({
-                          ...current,
-                          reason: e.target.value,
-                        }))
-                      }
-                    />
-
-                    <input
-                      className={field}
-                      placeholder="Action taken"
-                      value={resolution.action}
-                      onChange={(e) =>
-                        setResolution((current) => ({
-                          ...current,
-                          action: e.target.value,
-                        }))
-                      }
-                    />
-
-                    <textarea
-                      className={field}
-                      placeholder="Notes"
-                      value={resolution.note}
-                      onChange={(e) =>
-                        setResolution((current) => ({
-                          ...current,
-                          note: e.target.value,
-                        }))
-                      }
-                    />
-
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={resolution.deviceRecovered}
-                        onChange={(e) =>
-                          setResolution((current) => ({
-                            ...current,
-                            deviceRecovered: e.target.checked,
-                          }))
-                        }
-                      />
-                      Device recovered
-                    </label>
-
-                    <div className="flex gap-2">
-                      <button
-                        type="submit"
-                        className="rounded-lg bg-[#147e75] px-4 py-2 font-semibold text-black"
-                        disabled={busy}
-                      >
-                        Confirm Resolve
-                      </button>
-
-                      <button
-                        type="button"
-                        className={button}
-                        onClick={() => setResolveId(null)}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
                 )}
               </article>
             ))}
           </div>
         )}
+        <nav className="flex gap-3 mt-4">
+          <button className={button} disabled={busy||loading||page===1} onClick={()=>setPage(page-1)}>{tr("Trước","Previous")}</button>
+          <span>{tr("Trang","Page")} {page}</span>
+          <button className={button} disabled={busy||loading||alerts.length<25} onClick={()=>setPage(page+1)}>{tr("Sau","Next")}</button>
+        </nav>
       </section>
     </main>
   );

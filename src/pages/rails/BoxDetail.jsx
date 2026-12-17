@@ -67,7 +67,7 @@ export function BoxHistory({ railId, boxId }) {
         <DataTable columns={columns} rows={runs.data || []} empty="Hộp này chưa có lượt chụp nào." />
       </LoadState>
       {runs.data && runs.error && <p role="alert" className="rail-alert">Chưa làm mới được: {runs.error}</p>}
-      <p className="rail-note">{TAKE} lượt gần nhất; xem đầy đủ ở thẻ Lịch sử chụp. Ảnh đã chụp quản trị viên trại, quản lý trại và nhân viên được giao kiểm tra hộp xem được.</p>
+      <p className="rail-note">{TAKE} lượt gần nhất; xem đầy đủ ở thẻ Lịch sử chụp. Quản trị viên trại, quản lý trại và nhân viên được giao kiểm tra hộp có thể xem ảnh trong phạm vi được phân quyền.</p>
     </section>
   );
 }
