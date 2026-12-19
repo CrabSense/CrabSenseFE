@@ -1,12 +1,13 @@
 // 2026-12-03 01:35 (+07): mục menu giống System Admin: chữ 12px đậm, mục đang chọn là gradient teal-xanh lá chữ trắng.
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
+import PropTypes from "prop-types";
 import { NavLink } from "react-router-dom";
 
-function SidebarNavItem({ to, icon: Icon, label, collapsed = false, onClick, multiline = false }) {
+function SidebarNavItem({ to, icon: Icon, label, collapsed = false, onClick, multiline = false, end = true }) {
   return (
     <NavLink
       to={to}
-      end
+      end={end}
       onClick={onClick}
       title={label}
       aria-label={label}
@@ -97,5 +98,15 @@ function SidebarNavItem({ to, icon: Icon, label, collapsed = false, onClick, mul
     </NavLink>
   );
 }
+
+SidebarNavItem.propTypes = {
+  to: PropTypes.string.isRequired,
+  icon: PropTypes.elementType.isRequired,
+  label: PropTypes.string.isRequired,
+  collapsed: PropTypes.bool,
+  onClick: PropTypes.func,
+  multiline: PropTypes.bool,
+  end: PropTypes.bool,
+};
 
 export default SidebarNavItem;

@@ -1,7 +1,8 @@
 import PropTypes from "prop-types";
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect,useMemo,useState } from "react";
-import { FlaskConical,RefreshCw } from "lucide-react";
+import { Box,FlaskConical,RefreshCw } from "lucide-react";
+import { Link } from "react-router-dom";
 import useSelectedArea from "../hooks/useSelectedArea";
 import useTranslation from "../hooks/useTranslation";
 import authService from "../services/authService";
@@ -141,7 +142,11 @@ export default function WaterBenchWorkspace() {
   const en=language==="en";
   const area=areas.find(x=>x.id===selectedAreaId);
   return <div className="space-y-5 text-[#244b60]">
-    <header className="flex items-center gap-3"><FlaskConical className="text-[#147e75]"/><h1 className="text-2xl font-semibold">{en?"Water analysis":"Phân tích nước"}</h1></header>
+    <header className="flex flex-wrap items-center gap-3"><FlaskConical className="text-[#147e75]"/><h1 className="text-2xl font-semibold">{en?"Water analysis":"Phân tích nước"}</h1>
+      <Link to="/water-bench/twin" className="ml-auto flex items-center gap-2 rounded-lg bg-[#147e75] px-4 py-2 text-sm font-semibold text-white">
+        <Box size={17}/>WaterBench 3D
+      </Link>
+    </header>
     <p className="text-sm text-[#526f79]">{en?"Operate the station, analyze sample images, review independent references and publish WaterBench records.":"Vận hành trạm, phân tích ảnh mẫu, duyệt đối chứng độc lập và công bố hồ sơ WaterBench."}</p>
     <label className="block" htmlFor="bench-area">{en?"Farm area":"Khu nuôi"}</label>
     <select id="bench-area" className={field+" w-full max-w-md"} value={area?.id??""} onChange={e=>setSelectedAreaId(e.target.value||null)} disabled={areasLoading}>

@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import { lazy, Suspense } from "react";
 
 import Login from "./pages/Login.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
@@ -50,6 +51,8 @@ import {
 import AreaProvider from "./context/AreaContext";
 import SettingsProvider from "./context/SettingsContext";
 
+const WaterBenchTwin = lazy(() => import("./pages/waterBench/twin/WaterBenchTwin.jsx"));
+
 function RoleHome() {
   const role = authService.getStoredUser()?.role;
   return <Navigate to={homePathForRole(role)} replace />;
@@ -64,6 +67,9 @@ function App() {
 
         {/* PUBLIC LOGIN */}
         <Route path="/login" element={<Login />} />
+        {import.meta.env.DEV && <Route path="/water-bench/twin/demo" element={
+          <Suspense fallback={null}><WaterBenchTwin demoOnly /></Suspense>
+        } />}
         {/* Trang công khai khi khách tham quan quét QR hộp cua. */}
         <Route path="/visit/box/:code" element={<PublicBoxVisit />} />
         {/* Trang công khai khi khách quét barcode cua đông. */}
@@ -94,6 +100,11 @@ function App() {
 
           <Route path="/monitoring" element={<Monitoring />} />
           <Route path="/water-bench" element={<ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}><WaterBenchWorkspace /></ProtectedRoute>} />
+          <Route path="/water-bench/twin" element={
+            <ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}>
+              <Suspense fallback={null}><WaterBenchTwin /></Suspense>
+            </ProtectedRoute>
+          } />
 
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/rail-setup" element={<ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}><RailSetup /></ProtectedRoute>} />

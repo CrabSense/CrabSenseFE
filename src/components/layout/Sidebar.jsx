@@ -31,7 +31,7 @@ const NAV = {
   dashboard: { to: "/dashboard", labelKey: "nav.dashboard", icon: Gauge },
   monitoring: { to: "/monitoring", labelKey: "nav.monitoring", icon: MonitorDot },
   analytics: { to: "/analytics", labelKey: "nav.analytics", icon: BarChart3 },
-  waterBench: { to: "/water-bench", labelKey: "nav.waterBench", icon: FlaskConical, adminOnly: true },
+  waterBench: { to: "/water-bench", labelKey: "nav.waterBench", icon: FlaskConical, adminOnly: true, end: false },
   farmManagement: { to: "/farm-management", labelKey: "nav.farmManagement", icon: Warehouse },
   // 2026-11-30 00:25 (+07): Quản trị viên trại xếp hộp vào ô khung ray; cũng là nơi thiết lập và điều khiển khung.
   railSetup: { to: "/rail-setup", labelKey: "nav.railSetup", icon: MoveHorizontal, adminOnly: true },
@@ -242,6 +242,7 @@ function Sidebar({
                     <SidebarNavItem
                       key={item.to}
                       to={item.to}
+                      end={item.end}
                       icon={item.icon}
                       label={t(item.labelKey)}
                       collapsed={collapsed}
