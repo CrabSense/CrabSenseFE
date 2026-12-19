@@ -5,6 +5,7 @@ import { RefreshCw } from "lucide-react";
 import { DataTable, LoadState, Panel } from "../../components/rails/RailPanels";
 import railService from "../../services/railService";
 import RunPhoto from "../../components/rails/RunPhoto";
+import RailAiStatus from "../../components/rails/RailAiStatus";
 import useRailData from "../../components/rails/useRailData";
 import { Field, Pill } from "../../components/rails/RailUi";
 import { formatWhen, jobLabel, phaseInfo, PHASES } from "../../components/rails/railModel";
@@ -33,6 +34,7 @@ export default function HistoryTab({ rail, slots }) {
     { key: "reason", label: "Lý do", render: run => run.reason || "—" },
     // 2026-12-03 17:50 (+07): xem ảnh của lượt chụp.
     { key: "photo", label: "Ảnh", render: run => <RunPhoto mediaId={run.mediaAssetId} label={(run.boxCode || "") + " " + formatWhen(run.startedAt)} /> },
+    { key: "ai", label: "Phân tích AI", render: run => <RailAiStatus run={run} /> },
   ];
 
   return (

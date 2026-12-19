@@ -163,6 +163,7 @@ export const JOB_LABELS = {
   hold: "Khóa động cơ",
   immediate: "Chụp theo yêu cầu",
   scheduled: "Chụp theo lịch",
+  makeup: "Chụp bù hộp lỗi",
 };
 export const jobLabel = kind => (kind ? JOB_LABELS[kind] || kind : "Không có");
 
@@ -181,7 +182,7 @@ export const PHASES = {
 export const phaseInfo = phase => PHASES[phase] || { label: phase || "—", tone: "neutral" };
 
 // 2026-12-03 17:30 (+07): tiến trình việc đang chạy theo từng bước, và kết quả từng lượt (có lưu ảnh hay chưa) cho nhật ký.
-const CAPTURE_KINDS = ["scheduled", "immediate"];
+const CAPTURE_KINDS = ["scheduled", "immediate", "makeup"];
 export const isCaptureKind = kind => CAPTURE_KINDS.includes(kind);
 
 /** Các bước của việc đang chạy; null khi khung đang rảnh. state: done | active | todo */

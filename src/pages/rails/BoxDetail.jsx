@@ -7,6 +7,7 @@ import CameraPreview from "../../components/rails/CameraPreview";
 import { DataTable, LoadState } from "../../components/rails/RailPanels";
 import { ActionMessage, Pill } from "../../components/rails/RailUi";
 import RunPhoto from "../../components/rails/RunPhoto";
+import RailAiStatus from "../../components/rails/RailAiStatus";
 import useRailData from "../../components/rails/useRailData";
 import railService from "../../services/railService";
 import {
@@ -56,6 +57,7 @@ export function BoxHistory({ railId, boxId }) {
     { key: "reason", label: "Lý do", render: run => run.reason || "—" },
     // 2026-12-03 17:50 (+07): xem ảnh của từng lượt (quản trị viên trại, quản lý trại, nhân viên được giao).
     { key: "photo", label: "Ảnh", render: run => <RunPhoto mediaId={run.mediaAssetId} label={formatWhen(run.startedAt)} /> },
+    { key: "ai", label: "Phân tích AI", render: run => <RailAiStatus run={run} /> },
   ];
   return (
     <section className="rail-section" aria-label="Lịch sử chụp">
