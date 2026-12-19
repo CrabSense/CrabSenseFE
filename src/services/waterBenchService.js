@@ -8,6 +8,7 @@ const resultPath=(area,batch,analyte)=>{
   return batchPath(area,batch)+"/results/"+analyte;
 };
 const waterBenchService={
+  twin:(area,after,signal)=>read(areaPath(area)+"/twin?after="+after,signal),
   control:(area,signal)=>read(areaPath(area)+"/control",signal),
   command:(area,payload)=>write(areaPath(area)+"/commands","POST",payload),
   uploadImage:async(payload,signal)=>unwrap(await fetchAPI("/media/upload",{method:"POST",body:payload,signal})),

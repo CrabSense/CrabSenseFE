@@ -1,5 +1,7 @@
 # WF04 — demo thao tác trên giao diện
 
+Xem [WaterBench 3D](./WATERBENCH_TWIN.md) để mô phỏng chu trình hoặc theo dõi ngõ ra của bơm và van tại trạm.
+
 Bản cập nhật ngày 07/12/2026 nối màn hình `/water-bench` với Backend và Kiosk để vận hành trạm, nhận ảnh, phân tích AI, đối chứng và công bố hồ sơ WaterBench. Dùng thông số bơm và cấu hình thiết bị đã nghiệm thu của trạm.
 
 ## Các phần cần chạy cùng phiên bản
