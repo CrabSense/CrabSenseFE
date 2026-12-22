@@ -573,7 +573,6 @@ export function firmwareScript({ kind = "rail", firmwareDir = "" }) {
   const dir = String(firmwareDir || "").trim();
   const build = fw.tool === "idf"
     ? [
-      "Remove-Item -Recurse -Force sdkconfig, sdkconfig.old, build, dependencies.lock -ErrorAction SilentlyContinue",
       "Invoke-RailIdf set-target esp32p4",
       "if ($LASTEXITCODE -ne 0) { Say 'LOI' 'set-target lỗi. Xem thông báo phía trên.'; return }",
       "Invoke-RailIdf build",
@@ -618,8 +617,16 @@ export function firmwareScript({ kind = "rail", firmwareDir = "" }) {
     "  $dir = $target",
     "}",
     "Set-Location $dir",
-    "git fetch origin 2>&1 | Out-Null",
-    "if (git status --porcelain --untracked-files=no) { Say 'CHU Y' 'Thư mục firmware có thay đổi chưa lưu, bỏ qua bước lấy code.' } else { git switch $branch 2>&1 | Out-Null; git pull --ff-only 2>&1 | Out-Null; Say 'OK' ('Firmware: ' + (git log --oneline -1)) }",
+    "$root = git rev-parse --show-toplevel 2>$null",
+    "if ($LASTEXITCODE -ne 0 -or -not $root) { Say 'LOI' 'Thư mục firmware không phải kho Git. Chọn đúng thư mục hoặc để trống để tải mới.'; return }",
+    "if (git status --porcelain --untracked-files=no) { Say 'LOI' 'Firmware có thay đổi chưa lưu. Giữ nguyên file; hãy xử lý thay đổi trước khi nạp.'; return }",
+    "git fetch origin $branch 2>&1 | Out-Null",
+    "if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Không lấy được code mới từ Git. Chưa nạp firmware.'; return }",
+    "git switch $branch 2>&1 | Out-Null",
+    "if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Không chuyển được sang nhánh main. Chưa nạp firmware.'; return }",
+    "git pull --ff-only origin $branch 2>&1 | Out-Null",
+    "if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -ne (git rev-parse ('origin/' + $branch))) { Say 'LOI' 'Chưa cập nhật được đúng bản main mới nhất. Chưa nạp firmware.'; return }",
+    "Say 'OK' ('Firmware mới: ' + (git log --oneline -1))",
     "$ports = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\\((COM\\d+)\\)' -and $_.Name -notmatch 'Bluetooth' } | ForEach-Object { [void]($_.Name -match '\\((COM\\d+)\\)'); $Matches[1] } | Sort-Object -Unique)",
     "if ($ports.Count -eq 1) { $com = $ports[0]; Say 'OK' ('Mạch ở cổng ' + $com) } else { Say 'CHU Y' ('Cổng COM tìm thấy: ' + ($ports -join ', ')); $com = Read-Host 'Nhập cổng COM của mạch (ví dụ COM3)' }",
     "if ($com -notmatch '^COM\\d+$') { Say 'LOI' 'Cổng COM không hợp lệ. Cắm cáp USB vào mạch rồi chạy lại.'; return }",
@@ -629,7 +636,7 @@ export function firmwareScript({ kind = "rail", firmwareDir = "" }) {
     "Write-Host ''",
     "Write-Host 'Nạp xong. Bấm nút reset (hoặc rút rồi cắm lại USB) rồi chạy lệnh nối controller.'",
   ];
-  return ["# CrabSense bước 0: nạp firmware cho mạch (chạy một lần; dán vào " + fw.where + ")", "& {", ...body.map(line => "  " + line), "}"].join("\n");
+  return ["# CrabSense " + (kind === "rail" ? "bước 3a: lấy code mới và nạp RailCam" : "bước 0: nạp firmware cho mạch") + " (dán vào " + fw.where + ")", "& {", ...body.map(line => "  " + line), "}"].join("\n");
 }
 
 // 2026-12-03 15:20 (+07): lệnh mở cổng Kiosk trong tường lửa Windows (Bước 2). Chạy lại nhiều lần không sao: có luật rồi thì bỏ qua.

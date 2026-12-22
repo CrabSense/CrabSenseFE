@@ -340,7 +340,12 @@ import { firmwareScript } from "../src/pages/system/controllerGuide.js";
 test("firmware script builds and flashes per controller kind", () => {
   const rail = firmwareScript({ kind: "rail" });
   assert.match(rail, /hardware-rail-camera-controller/);
+  assert.match(rail, /bước 3a: lấy code mới và nạp RailCam/);
   assert.match(rail, /\$branch = 'main'/);
+  assert.ok(rail.indexOf("git pull --ff-only origin $branch") < rail.indexOf("Invoke-RailIdf build"));
+  assert.match(rail, /Không lấy được code mới từ Git\. Chưa nạp firmware/);
+  assert.match(rail, /Firmware có thay đổi chưa lưu/);
+  assert.doesNotMatch(rail, /Remove-Item -Recurse/);
   assert.match(rail, /Invoke-RailIdf build/);
   assert.match(rail, /Invoke-RailIdf -p \$com flash/);
   assert.doesNotMatch(rail, /pio run/);

@@ -280,11 +280,25 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
                 </select>
               </label>
             </div>
+            {kind === "rail" && firmware && (
+              <div className="mt-4 rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] p-3">
+                <h3 className="text-sm font-semibold text-[#1f3a44]">Bước 3a. Lấy code mới và nạp firmware RailCam</h3>
+                <p className="mt-1 text-xs text-[#526f79]">Cắm ESP32-P4 vào máy chạy Kiosk. Lệnh lấy bản mới từ main, build và nạp qua cổng COM. Nạp xong, chạy phần nối mạch bên dưới để lấy mã ghép còn hiệu lực.</p>
+                <label className="mt-3 block text-sm">Thư mục firmware trên máy này (không bắt buộc)
+                  <input className={field + " mt-1 w-full"} value={fwDir} placeholder={"Ví dụ E:\\CrabSense_Repos\\" + firmware.name + ". Để trống: tự tìm hoặc tải về"} onChange={event => setFwDir(event.target.value)} />
+                </label>
+                <button type="button" className="system-primary-button mt-3" onClick={() => copyScript("firmware")}><Copy size={14} aria-hidden="true" /> {copied === "firmware" ? "Đã sao chép" : "Sao chép lệnh lấy code mới và nạp RailCam"}</button>
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-sm text-[#13796e]">Xem nội dung lệnh nạp firmware</summary>
+                  <pre className="mt-2 max-h-72 overflow-auto rounded-lg border border-[#c9dfd9] bg-white p-3 text-xs">{firmwareText}</pre>
+                </details>
+              </div>
+            )}
             {chosen && !registerAutomatically && !selectable.length && !prepared.length && <p role="status" className="mt-2 text-xs text-[#526f79]">Kiosk này chưa có Controller thuộc loại đã chọn.</p>}
             {selectedProfile && !canBindProfile && <p role="status" className="mt-2 text-xs text-[#526f79]">Hồ sơ {selectedProfile.deviceCode} chưa có mã mạch thật. Sao chép lệnh cài hồ sơ hiện hỗ trợ RailCam.</p>}
             {(canAssignBoard || (kind === "rail" && chosen && target?.kioskId === chosen.id)) && (
               <div className="mt-4 rounded-lg border border-[#c9dfd9] p-3">
-                <h3 className="text-sm font-semibold">{registerAutomatically ? "Đăng ký RailCam tự động" : `${canBindProfile ? "Gán mạch cho" : reconnectingBoard ? "Nối lại" : "Cài"} ${target?.deviceCode || selectedProfile?.deviceCode}`} vào {chosen.code}</h3>
+                <h3 className="text-sm font-semibold">Bước 3b. {registerAutomatically ? "Đăng ký RailCam tự động" : `${canBindProfile ? "Gán mạch cho" : reconnectingBoard ? "Nối lại" : "Nối"} ${target?.deviceCode || selectedProfile?.deviceCode}`} vào {chosen.code}</h3>
                 {registerAutomatically && <p className="mt-1 text-xs text-[#526f79]">Hệ thống lấy mã từ mạch và thêm hậu tố số nếu một mạch khác đã dùng mã đó.</p>}
                 <p className="mt-1 text-xs text-[#526f79]">Cắm ESP32-P4 vào máy chạy Kiosk và dán lệnh vào PowerShell. Lệnh tự dò cổng COM, thiết lập mạng và kiểm tra MAC của mạch. Khi PowerShell báo Chờ duyệt, bấm Duyệt trên Web.</p>
                 {canBindProfile && <p className="mt-1 text-xs text-[#526f79]">Nếu dùng lại mạch đã gán, PowerShell sẽ báo hồ sơ đang giữ mạch và chờ bạn thu hồi trên Web. Sau đó tiếp tục ngay trong cửa sổ PowerShell.</p>}
@@ -294,7 +308,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
                 </label>
                 {useLaptopHotspot && <p className="mt-1 text-xs text-[#526f79]">Lệnh lấy cấu hình hotspot trên máy chạy Kiosk và gửi qua USB. Nếu mạch chưa hỗ trợ hotspot qua USB, dùng Wi-Fi 2,4 GHz có sẵn.</p>}
                 <div className="mt-2 flex flex-wrap items-end gap-3">
-                  <button type="button" className="system-primary-button" disabled={copyingOnboarding || !onboardingPreview} onClick={() => copyOnboarding()}><Copy size={14} aria-hidden="true" /> {copyingOnboarding ? "Đang tạo lệnh…" : copied === "onboarding" ? "Đã sao chép" : canBindProfile ? "Sao chép lệnh gán mạch và kiểm tra" : reconnectingBoard ? "Sao chép lệnh nối lại và kiểm tra" : "Sao chép lệnh cài và kiểm tra RailCam"}</button>
+                  <button type="button" className="system-primary-button" disabled={copyingOnboarding || !onboardingPreview} onClick={() => copyOnboarding()}><Copy size={14} aria-hidden="true" /> {copyingOnboarding ? "Đang tạo lệnh…" : copied === "onboarding" ? "Đã sao chép" : canBindProfile ? "Sao chép lệnh gán mạch và kiểm tra" : reconnectingBoard ? "Sao chép lệnh nối lại và kiểm tra" : "Sao chép lệnh nối RailCam và kiểm tra"}</button>
                 </div>
                 {onboardingError && <p role="alert" className="mt-2 text-xs text-red-700">{onboardingError}</p>}
                 {onboardingPreview && <details className="mt-2">
