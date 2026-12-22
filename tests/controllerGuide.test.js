@@ -363,7 +363,10 @@ test("firmware script builds and flashes per controller kind", () => {
   assert.doesNotMatch(rail, /foreach \(\$name in/);
   assert.ok(rail.indexOf("$roots = @(") < rail.indexOf("Máy chưa có ESP-IDF 6.3"));
   assert.match(rail, /\$home2 = Join-Path \$HOME/);
-  assert.match(rail, /\$at = @\(\$dir, \$firmwareLaunchDir, \$home2\)/);
+  assert.match(rail, /foreach \(\$candidate in @\(\$dir, \$firmwareLaunchDir, \$home2\)\)/);
+  assert.match(rail, /if \(Test-FirmwareRepo \$candidate\) \{ \$at = \$candidate; break \}/);
+  assert.match(rail, /if \(-not \(Test-FirmwareRepo \$dir\)\)/);
+  assert.doesNotMatch(rail, /\$LASTEXITCODE -ne 0 -or \$actualRepo -ne \$expectedRepo/);
   assert.match(rail, /\$name = 'hardware-rail-camera-controller'/);
   assert.ok(rail.indexOf("$name = 'hardware-rail-camera-controller'") > rail.indexOf("ESP-IDF đã sẵn sàng"));
   assert.doesNotMatch(rail, /E:\\\\/);
@@ -372,7 +375,7 @@ test("firmware script builds and flashes per controller kind", () => {
   assert.match(rail, /\$branch = 'main'/);
   assert.ok(rail.indexOf("git pull --ff-only origin $branch") < rail.indexOf("Invoke-RailIdf build"));
   assert.match(rail, /Không lấy được code mới từ Git\. Chưa nạp firmware/);
-  assert.match(rail, /git remote get-url origin/);
+  assert.match(rail, /git -C \$candidate remote get-url origin/);
   assert.match(rail, /không phải kho firmware cần nạp/);
   assert.match(rail, /Firmware có thay đổi chưa lưu/);
   assert.doesNotMatch(rail, /Remove-Item -Recurse/);
