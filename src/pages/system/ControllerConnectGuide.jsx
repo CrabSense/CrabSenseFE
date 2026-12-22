@@ -79,8 +79,11 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
   const canOnboard = kind === "rail" && !selectedProfile && chosen && target?.kioskId === chosen.id
     && !["Rejected", "Revoked", "Maintenance"].includes(target.edgeState)
     && target.linkStatus !== "Maintenance";
-  const onboardingScript = canOnboard
-    ? railOnboardingScript({ kioskId: chosen.id, kioskCode: chosen.code, deviceCode: target.deviceCode, boardMac: target.mac, lanIp: chosen.lanIp, port: onboardingPort, reconnect, useLaptopHotspot, flashFirmware: true, firmwareDir: fwDir })
+  const onboardingOptions = canOnboard
+    ? { kioskId: chosen.id, kioskCode: chosen.code, deviceCode: target.deviceCode, boardMac: target.mac, lanIp: chosen.lanIp, port: onboardingPort, reconnect, useLaptopHotspot, firmwareDir: fwDir }
+    : null;
+  const onboardingScript = onboardingOptions
+    ? railOnboardingScript({ ...onboardingOptions, flashFirmware: true })
     : "";
   const canBindProfile = Boolean(selectedProfile && kind === "rail"
     && (!selectedProfile.deviceType || selectedProfile.deviceType === kindInfo.deviceType || isRailController(selectedProfile.deviceCode))
@@ -95,16 +98,18 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
   const onboardingPreview = profileOptions
     ? railOnboardingScript({ ...profileOptions, binding: { url: bindingEndpoint, automatic: registerAutomatically }, masked: true, flashFirmware: true, firmwareDir: fwDir })
     : onboardingScript;
-  async function copyOnboarding(ticketOnly = false) {
+  async function copyOnboarding(ticketOnly = false, skipFlash = false) {
     setOnboardingError("");
     setCopyingOnboarding(true);
     try {
-      let script = onboardingScript;
+      let script = skipFlash && onboardingOptions
+        ? railOnboardingScript({ ...onboardingOptions, flashFirmware: false })
+        : onboardingScript;
       if (canAssignBoard) {
         const bindingUrl = new URL(bindingEndpoint);
         if (bindingUrl.protocol !== "https:" && !["127.0.0.1", "localhost", "[::1]"].includes(bindingUrl.hostname))
           throw new Error("Địa chỉ API ghép mạch phải dùng HTTPS.");
-        const selection = JSON.stringify([profileOptions, selectedProfile?.id, bindingUrl.href, registerAutomatically, ticketOnly]);
+        const selection = JSON.stringify([profileOptions, selectedProfile?.id, bindingUrl.href, registerAutomatically, ticketOnly, skipFlash]);
         const earlier = pendingCopy.current;
         if (earlier?.selection === selection && earlier.expiresAt > Date.now()) {
           script = earlier.script;
@@ -116,7 +121,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
             throw new Error("Máy chủ chưa xác nhận đúng hồ sơ và Kiosk.");
           script = ticketOnly ? issued.ticket : railOnboardingScript({
             ...profileOptions, binding: { ticket: issued.ticket, url: bindingUrl.href, automatic: registerAutomatically },
-            flashFirmware: true, firmwareDir: fwDir,
+            flashFirmware: !skipFlash, firmwareDir: fwDir,
           });
           if (script) pendingCopy.current = { selection, script, expiresAt: Date.now() + 60_000 };
         }
@@ -131,7 +136,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
         return;
       }
       pendingCopy.current = null;
-      setCopied(ticketOnly ? "bindingTicket" : "onboarding");
+      setCopied(ticketOnly ? "bindingTicket" : skipFlash ? "resumeOnboarding" : "onboarding");
       setTimeout(() => setCopied(""), 2000);
     } catch (error) {
       setOnboardingError(canAssignBoard && error.status === 404
@@ -299,7 +304,9 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
                 {useLaptopHotspot && <p className="mt-1 text-xs text-[#526f79]">Lệnh lấy cấu hình hotspot trên máy chạy Kiosk và gửi qua USB. Nếu mạch chưa hỗ trợ hotspot qua USB, dùng Wi-Fi 2,4 GHz có sẵn.</p>}
                 <div className="mt-2 flex flex-wrap items-end gap-3">
                   <button type="button" className="system-primary-button" disabled={copyingOnboarding || !onboardingPreview} onClick={() => copyOnboarding()}><Copy size={14} aria-hidden="true" /> {copyingOnboarding ? "Đang tạo lệnh…" : copied === "onboarding" ? "Đã sao chép" : "Sao chép lệnh nạp và nối RailCam"}</button>
+                  <button type="button" className="system-secondary-button" disabled={copyingOnboarding || !onboardingPreview} onClick={() => copyOnboarding(false, true)}><Copy size={14} aria-hidden="true" /> {copied === "resumeOnboarding" ? "Đã sao chép" : "Đã nạp xong: chỉ tiếp tục nối"}</button>
                 </div>
+                <p className="mt-1 text-xs text-[#526f79]">Nếu firmware đã nạp xong nhưng lệnh cũ dừng khi tìm cổng USB, dùng nút tiếp tục nối. Lệnh này không build hoặc nạp lại ESP.</p>
                 {onboardingError && <p role="alert" className="mt-2 text-xs text-red-700">{onboardingError}</p>}
                 {onboardingPreview && <details className="mt-2">
                   <summary className="cursor-pointer text-sm text-[#13796e]">{canAssignBoard ? "Xem nội dung lệnh (mã ghép được che)" : "Xem nội dung lệnh"}</summary>
