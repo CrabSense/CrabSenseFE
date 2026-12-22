@@ -359,7 +359,14 @@ test("Step 3 uses one command to update, flash, and connect RailCam", () => {
 test("firmware script builds and flashes per controller kind", () => {
   const rail = firmwareScript({ kind: "rail" });
   assert.match(rail, /hardware-rail-camera-controller/);
-  assert.match(rail, /\$missingSetup/);
+  assert.match(rail, /foreach \(\$candidateRootName in 'Espressif', 'esp', 'esp-idf'\)/);
+  assert.doesNotMatch(rail, /foreach \(\$name in/);
+  assert.ok(rail.indexOf("$roots = @(") < rail.indexOf("Máy chưa có ESP-IDF 6.3"));
+  assert.match(rail, /\$home2 = Join-Path \$HOME/);
+  assert.match(rail, /\$at = @\(\$dir, \$firmwareLaunchDir, \$home2\)/);
+  assert.match(rail, /\$name = 'hardware-rail-camera-controller'/);
+  assert.ok(rail.indexOf("$name = 'hardware-rail-camera-controller'") > rail.indexOf("ESP-IDF đã sẵn sàng"));
+  assert.doesNotMatch(rail, /E:\\\\/);
   assert.match(rail, /Need 'git' 'git' 'Git.Git' \$installApproved/);
   assert.match(rail, /# CrabSense: lấy code mới và nạp firmware/);
   assert.match(rail, /\$branch = 'main'/);
