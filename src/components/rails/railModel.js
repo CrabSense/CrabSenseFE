@@ -530,11 +530,11 @@ export function checkTarget(x, z, maxX, maxZ) {
   return checkStop(x, z, maxX, maxZ);
 }
 
-/** Chế độ động cơ theo tin mới nhất mạch báo về. Mất kết nối thì không khẳng định đang giữ lực. */
+/** BE lưu chế độ được yêu cầu, không đo được lực giữ thực tế tại driver. */
 export function motorMode(rail) {
-  if (rail.motorsReleased) return { key: "released", label: "Chỉnh tay: động cơ đã nhả", tone: "warn" };
+  if (rail.motorsReleased) return { key: "released", label: "Đã yêu cầu chỉnh tay; kiểm tra tại mạch", tone: "warn" };
   if (!rail.online) return { key: "unknown", label: "Chưa rõ chế độ (mất kết nối)", tone: "neutral" };
-  return { key: "held", label: "Động cơ đang giữ lực", tone: "ok" };
+  return { key: "held", label: "Chưa xác nhận lực giữ từ mạch", tone: "neutral" };
 }
 
 const ONLINE = new Set(["online", "connected", "active", "running"]);
