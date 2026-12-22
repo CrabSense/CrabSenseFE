@@ -194,10 +194,8 @@ const RAIL_SERIAL = [
   "  $writeWifi = [bool]$ssid",
   "  if (-not $provisioningCom -and $status.Ip -match $isIp) {",
   "    Say 'OK' ('Mạch ' + $selected.Code + ' đã có Wi-Fi. Địa chỉ Kiosk hiện tại: ' + $status.Kiosk + '. Địa chỉ cần dùng: ' + $want)",
-  "    $choices = if ($ssid) { 'Enter/1: giữ Wi-Fi và tiếp tục nối Kiosk, 2: thiết lập lại Wi-Fi, 0: hủy' } else { 'Enter/1: giữ Wi-Fi và tiếp tục nối Kiosk, 0: hủy' }",
-  "    $railChoice = (Read-Host $choices).Trim()",
-  "    if ($railChoice -notin '', '1' -and -not ($railChoice -eq '2' -and $ssid)) { Say 'CHU Y' 'Đã dừng cấu hình mạch.'; return }",
-  "    $writeWifi = $railChoice -eq '2'",
+  "    $writeWifi = [bool]($ssid -and $status.SsidHex -and $status.SsidHex -ne [BitConverter]::ToString([Text.Encoding]::UTF8.GetBytes($ssid)).Replace('-', ''))",
+  "    if ($writeWifi) { Say 'OK' 'Mạch đang dùng Wi-Fi khác mạng đã chọn. Tự cấu hình lại Wi-Fi.' }",
   "  }",
   "  if ($writeWifi) {",
   "    if (-not $status.SsidHex) { Say 'LOI' 'Firmware chưa hỗ trợ xác nhận tên Wi-Fi. Cập nhật firmware RailCam rồi thử lại.'; return }",
@@ -567,7 +565,7 @@ export const FIRMWARE = {
   sensor: { repo: "https://github.com/CrabSense/hardware-realtime-sensors.git", name: "hardware-realtime-sensors", branch: "main", marker: "platformio.ini", tool: "pio", where: "PowerShell có PlatformIO (lệnh pio)" },
 };
 
-export function firmwareScript({ kind = "rail", firmwareDir = "" }) {
+function firmwareLines({ kind = "rail", firmwareDir = "", combined = false }) {
   const fw = FIRMWARE[kind];
   if (!fw) return "";
   const dir = String(firmwareDir || "").trim();
@@ -590,7 +588,11 @@ export function firmwareScript({ kind = "rail", firmwareDir = "" }) {
     "$marker = " + psQuote(fw.marker),
     ...NEED_HELPER,
     "$installApproved = $false",
-    "if (-not (Need 'git' 'git' 'Git.Git')) { Say 'LOI' 'Cần git để tải firmware. Cài git rồi chạy lại.'; return }",
+    ...(fw.tool === "idf" ? [
+      "$missingSetup = (-not (Get-Command git -ErrorAction SilentlyContinue)) -or (-not (Get-Command idf.py -ErrorAction SilentlyContinue) -and -not (Get-Command eim -ErrorAction SilentlyContinue))",
+      "if ($missingSetup) { $installApproved = (Read-Host 'Máy thiếu công cụ lấy code hoặc nạp ESP32-P4. Tự cài các công cụ còn thiếu? (Y/N)') -match '^[Yy]'; if (-not $installApproved) { return } }",
+    ] : []),
+    "if (-not (Need 'git' 'git' 'Git.Git' $installApproved)) { Say 'LOI' 'Cần git để tải firmware. Cài git rồi chạy lại.'; return }",
     ...(fw.tool === "idf"
       ? ESP_IDF_SETUP
       : [
@@ -619,6 +621,10 @@ export function firmwareScript({ kind = "rail", firmwareDir = "" }) {
     "Set-Location $dir",
     "$root = git rev-parse --show-toplevel 2>$null",
     "if ($LASTEXITCODE -ne 0 -or -not $root) { Say 'LOI' 'Thư mục firmware không phải kho Git. Chọn đúng thư mục hoặc để trống để tải mới.'; return }",
+    "$origin = (git remote get-url origin 2>$null | Select-Object -First 1)",
+    "$expectedRepo = $repo -replace '^https://github\\.com/', '' -replace '\\.git$', ''",
+    "$actualRepo = $origin -replace '^https://github\\.com/', '' -replace '^git@github\\.com:', '' -replace '\\.git$', ''",
+    "if ($LASTEXITCODE -ne 0 -or $actualRepo -ne $expectedRepo) { Say 'LOI' ('Thư mục này không phải kho firmware cần nạp: ' + $name + '. Kiểm tra lại thư mục.'); return }",
     "if (git status --porcelain --untracked-files=no) { Say 'LOI' 'Firmware có thay đổi chưa lưu. Giữ nguyên file; hãy xử lý thay đổi trước khi nạp.'; return }",
     "git fetch origin $branch 2>&1 | Out-Null",
     "if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Không lấy được code mới từ Git. Chưa nạp firmware.'; return }",
@@ -634,9 +640,17 @@ export function firmwareScript({ kind = "rail", firmwareDir = "" }) {
     ...build,
     "if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Nạp firmware thất bại. Kiểm tra cáp USB, cổng COM và cửa sổ monitor đang giữ cổng.'; return }",
     "Write-Host ''",
-    "Write-Host 'Nạp xong. Bấm nút reset (hoặc rút rồi cắm lại USB) rồi chạy lệnh nối controller.'",
+    combined ? "Write-Host 'Nạp xong. Tiếp tục nối RailCam trong cùng cửa sổ PowerShell.'"
+      : "Write-Host 'Nạp xong. Bấm nút reset (hoặc rút rồi cắm lại USB) rồi chạy lệnh nối controller.'",
   ];
-  return ["# CrabSense " + (kind === "rail" ? "bước 3a: lấy code mới và nạp RailCam" : "bước 0: nạp firmware cho mạch") + " (dán vào " + fw.where + ")", "& {", ...body.map(line => "  " + line), "}"].join("\n");
+  return body;
+}
+
+export function firmwareScript({ kind = "rail", firmwareDir = "" }) {
+  const fw = FIRMWARE[kind];
+  if (!fw) return "";
+  const body = firmwareLines({ kind, firmwareDir });
+  return ["# CrabSense: lấy code mới và nạp firmware (dán vào " + fw.where + ")", "& {", ...body.map(line => "  " + line), "}"].join("\n");
 }
 
 // 2026-12-03 15:20 (+07): lệnh mở cổng Kiosk trong tường lửa Windows (Bước 2). Chạy lại nhiều lần không sao: có luật rồi thì bỏ qua.
@@ -720,7 +734,7 @@ export function checkScript({ kind = "rail", deviceCode = "", boardMac = "", boa
   ].join("\n");
 }
 
-export function railOnboardingScript({ kioskId, kioskCode, deviceCode, boardMac, lanIp, port, reconnect = false, binding, masked = false, useLaptopHotspot = false }) {
+export function railOnboardingScript({ kioskId, kioskCode, deviceCode, boardMac, lanIp, port, reconnect = false, binding, masked = false, useLaptopHotspot = false, flashFirmware = false, firmwareDir = "" }) {
   const prepared = Boolean(binding);
   const validCode = isPreparedControllerCode(deviceCode) || /^RailCam-[0-9a-f]{4}(?:-[0-9]+)?$/i.test(deviceCode || "");
   if (!kioskId || !isKioskPort(port)) return "";
@@ -961,5 +975,9 @@ export function railOnboardingScript({ kioskId, kioskCode, deviceCode, boardMac,
     "if ($announcedPending) { Say 'CHU Y' 'Đã xác nhận đăng ký nhưng chưa nhận tín hiệu sau khi duyệt. Kiểm tra trạng thái trên Web.' }",
     "else { Say 'LOI' ('Chưa xác nhận đăng ký hoặc tín hiệu mới của ' + $expectedDevice + '. Kiểm tra mạng LAN, cổng Kiosk và trạng thái trên Web.') }",
   ];
-  return [reconnect ? "# Nối lại RailCam vào Kiosk đích" : "# Nối RailCam vào Kiosk", "& {", ...body.map(line => line === "'@" ? line : "  " + line), "}"].join("\n");
+  if (prepared && masked) return "# Bước 3: xem trước lệnh nối RailCam\n& { Write-Warning 'Bản xem trước không thể chạy. Bấm Sao chép lệnh trên Web để nhận mã ghép và lệnh nạp.' }";
+  const flash = flashFirmware ? firmwareLines({ kind: "rail", firmwareDir, combined: true }) : [];
+  return [flashFirmware ? "# Bước 3: lấy code mới, nạp RailCam rồi nối với Kiosk" : reconnect ? "# Nối lại RailCam vào Kiosk đích" : "# Nối RailCam vào Kiosk",
+    "& {", ...flash.map(line => "  " + line),
+    ...body.map(line => line === "'@" ? line : "  " + line), "}"].join("\n");
 }

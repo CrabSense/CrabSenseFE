@@ -31,8 +31,8 @@ test("a prepared RailCam command gets the MAC from the connected board and binds
   const preview = railOnboardingScript({
     ...profile, binding: { url: "https://example.test/api/controllers/bind-prepared-rail" }, masked: true,
   });
-  assert.ok(preview.indexOf("Write-Warning") < preview.indexOf("$kioskPort = Find-RunningKioskPort"));
-  assert.ok(preview.includes("$bindingTicket = " + psQuote(MASK)));
+  assert.match(preview, /Bản xem trước không thể chạy/);
+  assert.doesNotMatch(preview, /\$kioskPort = Find-RunningKioskPort|\$bindingTicket = |Invoke-RailIdf/);
   assert.match(script, /Dán mã ghép mới.*-AsSecureString/);
   assert.doesNotMatch(script, /idf\.py|git clone|WriteLine\('identity /);
   assert.equal(railOnboardingScript({
@@ -228,8 +228,8 @@ test("RailCam discovery snapshots status and refuses ambiguous matches before wr
   assert.match(script, /\$_\.Code -eq \$expectedDevice/);
   assert.ok(script.indexOf("if ($matching.Count -ne 1)") < script.indexOf("$port.WriteLine('wifi "));
   assert.match(script, /if \(-not \$status -or \$status\.Code -ne \$selected\.Code\)/);
-  assert.ok(script.indexOf("2: thiết lập lại Wi-Fi") < script.indexOf("$port.WriteLine('wifi "));
-  assert.match(script, /\$writeWifi = \$railChoice -eq '2'/);
+  assert.match(script, /\$writeWifi = \[bool\]\(\$ssid -and \$status\.SsidHex/);
+  assert.doesNotMatch(script, /\$railChoice|2: thiết lập lại Wi-Fi/);
   assert.ok(script.indexOf("Bấm Reset trên RailCam") < script.indexOf("$port.WriteLine('kiosk "));
   assert.match(script, /\$status\.SsidHex -eq \$expectedSsid/);
 });
@@ -337,13 +337,36 @@ test("the script splits into a Kiosk part and a controller part wrapped in one b
 
 // 2026-12-02 22:20 (+07): lệnh nạp firmware theo từng loại mạch.
 import { firmwareScript } from "../src/pages/system/controllerGuide.js";
+test("Step 3 uses one command to update, flash, and connect RailCam", () => {
+  const script = railOnboardingScript({
+    kioskId: "kiosk-011", kioskCode: "KIOSK-011", deviceCode: "RailCam-8546",
+    boardMac: "80:F1:B2:D6:85:46", port: 8090, flashFirmware: true,
+  });
+  assert.match(script, /^# Bước 3: lấy code mới, nạp RailCam rồi nối với Kiosk\n& \{/);
+  assert.ok(script.indexOf("git fetch origin $branch") < script.indexOf("Invoke-RailIdf build"));
+  assert.ok(script.indexOf("Invoke-RailIdf build") < script.indexOf("Invoke-RailIdf -p $com flash"));
+  assert.ok(script.indexOf("Invoke-RailIdf -p $com flash") < script.indexOf("$kioskPort = Find-RunningKioskPort"));
+  assert.match(script, /Nạp firmware thất bại[\s\S]*?return/);
+  const preview = railOnboardingScript({
+    kioskId: "kiosk-011", kioskCode: "KIOSK-011", deviceCode: "RailCam-8546",
+    port: 8090, flashFirmware: true, masked: true,
+    binding: { url: "https://example.test/bind", automatic: false },
+  });
+  assert.match(preview, /Bản xem trước không thể chạy/);
+  assert.doesNotMatch(preview, /Invoke-RailIdf|git clone|flash/);
+});
+
 test("firmware script builds and flashes per controller kind", () => {
   const rail = firmwareScript({ kind: "rail" });
   assert.match(rail, /hardware-rail-camera-controller/);
-  assert.match(rail, /bước 3a: lấy code mới và nạp RailCam/);
+  assert.match(rail, /\$missingSetup/);
+  assert.match(rail, /Need 'git' 'git' 'Git.Git' \$installApproved/);
+  assert.match(rail, /# CrabSense: lấy code mới và nạp firmware/);
   assert.match(rail, /\$branch = 'main'/);
   assert.ok(rail.indexOf("git pull --ff-only origin $branch") < rail.indexOf("Invoke-RailIdf build"));
   assert.match(rail, /Không lấy được code mới từ Git\. Chưa nạp firmware/);
+  assert.match(rail, /git remote get-url origin/);
+  assert.match(rail, /không phải kho firmware cần nạp/);
   assert.match(rail, /Firmware có thay đổi chưa lưu/);
   assert.doesNotMatch(rail, /Remove-Item -Recurse/);
   assert.match(rail, /Invoke-RailIdf build/);
