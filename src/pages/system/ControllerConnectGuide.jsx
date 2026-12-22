@@ -317,7 +317,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
                 <summary className="cursor-pointer text-sm font-semibold text-[#1f3a44]">Nạp firmware cho mạch</summary>
                 {firmware ? (
                   <div className="mt-2">
-                    <p className="text-xs text-[#526f79]">Dán vào <b>{firmware.where}</b>, cắm cáp USB vào mạch và đóng mọi cửa sổ monitor serial. Lệnh tự tải firmware nhánh <b>{firmware.branch}</b>, build và nạp, mất vài phút. Nạp xong, bấm Reset trên mạch rồi tiếp tục nối Controller.</p>
+                    <p className="text-xs text-[#526f79]">Dán vào <b>{firmware.where}</b>, cắm cáp USB vào mạch và đóng mọi cửa sổ monitor serial. Lệnh tự tải firmware nhánh <b>{firmware.branch}</b>, build và nạp, mất vài phút. Nạp xong, lệnh tự chờ nhận mạch và tiếp tục nối Controller. Nếu chưa nhận qua USB, bấm Reset hoặc kiểm tra cáp; lệnh sẽ tiếp tục thử đến khi bạn nhấn Ctrl+C.</p>
                     <label className="mt-2 block text-sm">Thư mục firmware trên máy này (không bắt buộc)
                       <input className={field + " mt-1 w-full"} value={fwDir} placeholder={"Ví dụ E:\\CrabSense_Repos\\" + firmware.name + ". Để trống: tự tìm hoặc tải về"} onChange={event => setFwDir(event.target.value)} />
                     </label>

@@ -346,6 +346,12 @@ test("Step 3 uses one command to update, flash, and connect RailCam", () => {
   assert.ok(script.indexOf("git fetch origin $branch") < script.indexOf("Invoke-RailIdf build"));
   assert.ok(script.indexOf("Invoke-RailIdf build") < script.indexOf("Invoke-RailIdf -p $com flash"));
   assert.ok(script.indexOf("Invoke-RailIdf -p $com flash") < script.indexOf("$kioskPort = Find-RunningKioskPort"));
+  assert.match(script, /while \(\$true\) \{\n\s*\$ports = @\(\[IO\.Ports\.SerialPort\]::GetPortNames\(\)\)/);
+  assert.match(script, /if \(\$choices\) \{ break \}/);
+  assert.match(script, /while \(-not \$kioskPort\) \{ Start-Sleep -Seconds 5/);
+  assert.doesNotMatch(script, /Rejected','Revoked','Maintenance'\) \{[^\n]*return/);
+  assert.match(script, /\} while \(\$true\)/);
+  assert.doesNotMatch(script, /Không tìm thấy RailCam phù hợp qua USB.*return|tối đa 120 giây/);
   assert.match(script, /Nạp firmware thất bại[\s\S]*?return/);
   const preview = railOnboardingScript({
     kioskId: "kiosk-011", kioskCode: "KIOSK-011", deviceCode: "RailCam-8546",
