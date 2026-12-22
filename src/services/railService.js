@@ -1,6 +1,7 @@
 // 2026-11-30 00:21 (+07): gọi API khung ray camera cho Quản trị hệ thống và Quản trị viên trại.
 // 2026-11-30 23:52 (+07): tách việc của quản trị hệ thống và quản trị viên trại.
 import fetchAPI from "./api";
+import { areaParams, collectPages } from "../lib/areaPages.js";
 import { motionFailReason, railErrorMessage } from "../components/rails/railModel";
 
 const id = value => encodeURIComponent(value);
@@ -37,14 +38,22 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** POST xong chỉ là máy chủ nhận việc. Đợi mạch báo, lỗi thì ném ra để hiện trên nút. */
 // 2026-12-01 18:26 (+07): quãng dài chạy chậm được chờ lâu hơn 2 phút.
-async function awaitMotion(railId, waitMs = 120000) {
+async function awaitMotion(railId, waitMs = 120000, expectedKind) {
+  let runId;
   const deadline = Date.now() + waitMs;
   while (Date.now() < deadline) {
     const status = await request(rail(railId) + "/status");
+    if (status?.farmingRowId && expectedKind && status.currentKind === expectedKind) {
+      runId ??= status.currentRunId;
+    }
     if (!status?.currentKind) {
       const rows = await list(rail(railId) + "/runs", { params: { take: 1 } });
       const why = motionFailReason(rows[0]);
       if (why) throw new Error(why);
+      if (status?.farmingRowId && expectedKind && (rows[0]?.phase !== "done" || rows[0]?.kind !== expectedKind
+        || (runId && rows[0]?.id !== runId) || !status.homed || status.error)) {
+        throw new Error("Chưa xác nhận được camera đã tới đích. Kiểm tra lại trạng thái ray.");
+      }
       return;
     }
     await pause(250);
@@ -54,17 +63,44 @@ async function awaitMotion(railId, waitMs = 120000) {
 
 async function command(railId, path, body, waitMs) {
   await request(rail(railId) + path, { method: "POST", body });
-  await awaitMotion(railId, waitMs);
+  await awaitMotion(railId, waitMs, path === "/home" ? "home" : undefined);
 }
 
 const railService = {
   // Khung của trại (quản trị viên trại, quản lý trại)
   list: signal => list("/rails", { signal }),
-  layouts: signal => list("/rails/layouts", { signal }),
+  layouts: (signal, farmingAreaId, pageSize) => collectPages(areaParams(farmingAreaId), pageSize, signal,
+    query => request("/rails/layouts" + (query ? "?" + query : ""), { signal })),
+  connections: signal => list("/rails/connections", { signal }),
+  kioskOptions: (railId, signal) => list(rail(railId) + "/kiosks", { signal }),
+  connectKiosk: (railId, body) => request(rail(railId) + "/kiosk", { method: "PUT", body }),
+  approveController: controllerId => request("/controllers/" + id(controllerId) + "/approve", { method: "POST" }),
+  createSimulation: body => request("/rails/simulations", { method: "POST", body }),
+  availableControllers: (railId, signal) => list(rail(railId) + "/available-controllers", { signal }),
+  pairController: (railId, controllerDeviceId) => request(rail(railId) + "/pair-controller", {
+    method: "POST", body: { controllerDeviceId },
+  }),
+  updateSimulationOffset: (railId, body) => request(rail(railId) + "/simulation-offset", { method: "PUT", body }),
+  deleteSimulation: railId => request(rail(railId) + "/simulation", { method: "DELETE" }),
   status: (railId, signal) => request(rail(railId) + "/status", { signal }),
   slots: (railId, signal) => list(rail(railId) + "/slots", { signal }),
   // 2026-11-30 23:04 (+07): hình camera đang thấy; null khi chưa có hình mới.
   preview: (railId, signal) => request(rail(railId) + "/preview", { signal }),
+  previewAi: (railId, signal) => request(rail(railId) + "/preview-scan/ai", {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+  }),
+  comparePreviews: (railId, body, signal) => request(rail(railId) + "/preview-scan/compare", {
+    method: "POST", body, signal: AbortSignal.any([signal, AbortSignal.timeout(100000)]),
+  }),
+  startPreview: (railId, body) => request(rail(railId) + "/preview-scan", {
+    method: "POST", body, signal: AbortSignal.timeout(30000),
+  }),
+  readPreview: (railId, runId, signal) => request(rail(railId) + "/preview-scan/" + id(runId), {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+  }),
+  endPreview: (railId, runId) => request(rail(railId) + "/preview-scan/" + id(runId), {
+    method: "DELETE", signal: AbortSignal.timeout(10000),
+  }),
   // Quản trị hệ thống: thêm, nối thiết bị, cho dùng hoặc khóa, gỡ
   platformList: signal => list("/rails/platform", { signal }),
   setEnabled: (railId, enabled) => request(rail(railId) + "/enabled", { method: "PUT", body: { enabled } }),
@@ -95,7 +131,11 @@ const railService = {
   // 2026-12-01 10:38 (+07): đưa camera thẳng tới điểm X, Z.
   moveTo: async (railId, xMm, zMm) => {
     await request(rail(railId) + "/move", { method: "POST", body: { xMm, zMm }, context: "move" });
-    await awaitMotion(railId);
+    await awaitMotion(railId, undefined, "goto");
+  },
+  moveToBox: async (railId, boxId) => {
+    await request(rail(railId) + "/stops/" + id(boxId) + "/move", { method: "POST", context: "move" });
+    await awaitMotion(railId, undefined, "goto");
   },
   resume: railId => request(rail(railId) + "/resume", { method: "POST" }),
   // 2026-12-01 19:12 (+07): chạy lịch ngay; dừng lượt đang chạy và tạm dừng lịch.
@@ -114,6 +154,7 @@ const railService = {
   // 2026-12-01 22:06 (+07): ghi 4 góc xuống controller.
   saveCorners: (railId, corners) => request(rail(railId) + "/corners", { method: "PUT", body: { corners } }),
   setLimits: (railId, maxX, maxZ) => request(rail(railId) + "/calibration", { method: "PUT", body: { maxX, maxZ } }),
+  calibrateGrid: (railId, body) => request(rail(railId) + "/calibration/grid", { method: "PUT", body }),
   saveStop: (railId, boxId, x, z) =>
     request(rail(railId) + "/stops/" + id(boxId), { method: "PUT", body: { x, z }, context: "stop" }),
   clearStop: (railId, boxId) =>

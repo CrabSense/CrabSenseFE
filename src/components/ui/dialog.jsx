@@ -1,4 +1,5 @@
 import * as React from "react";
+import PropTypes from "prop-types";
 import { cn } from "cn";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
@@ -21,9 +22,10 @@ function DialogClose({ ...props }) {
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />;
 }
 
-function DialogOverlay({ className, ...props }) {
+const DialogOverlay = React.forwardRef(function DialogOverlay({ className, ...props }, ref) {
   return (
     <DialogPrimitive.Overlay
+      ref={ref}
       data-slot="dialog-overlay"
       className={cn(
         "fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
@@ -32,7 +34,7 @@ function DialogOverlay({ className, ...props }) {
       {...props}
     />
   );
-}
+});
 
 function DialogContent({
   className,
@@ -129,6 +131,15 @@ function DialogDescription({ className, ...props }) {
     />
   );
 }
+
+const styledPart = { className: PropTypes.string };
+const contentProps = { ...styledPart, children: PropTypes.node, showCloseButton: PropTypes.bool };
+DialogOverlay.propTypes = styledPart;
+DialogContent.propTypes = contentProps;
+DialogHeader.propTypes = styledPart;
+DialogFooter.propTypes = contentProps;
+DialogTitle.propTypes = styledPart;
+DialogDescription.propTypes = styledPart;
 
 export {
   Dialog,

@@ -1,4 +1,6 @@
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
+import PropTypes from "prop-types";
+import { frameSize, rowFrame } from "@/lib/rowFrame";
 import { Boxes, Pencil, Shell, PowerOff, Check, MapPin } from "lucide-react";
 
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -78,7 +80,8 @@ function RowCard({
   onDeactivate,
   index = 0,
 }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const frame = rowFrame(row);
 
   const isRevealActive = useRevealActive();
 
@@ -185,6 +188,9 @@ function RowCard({
             )}
           </div>
 
+          {frame && <p className="mt-3 text-left text-xs font-medium text-[#106a62]">
+            {frame.tiers} × {frame.columns} · {frameSize(frame, language)}
+          </p>}
           {/* ROW STATISTICS */}
           <div className="mt-5 grid grid-cols-2 gap-2">
             {/* BOX COUNT */}
@@ -262,5 +268,22 @@ function RowCard({
     </Card>
   );
 }
+
+RowStatItem.propTypes = {
+  label: PropTypes.string.isRequired,
+  value: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  icon: PropTypes.elementType.isRequired,
+  cardIndex: PropTypes.number,
+  statIndex: PropTypes.number,
+};
+
+RowCard.propTypes = {
+  row: PropTypes.object.isRequired,
+  selected: PropTypes.bool,
+  onSelect: PropTypes.func,
+  onEdit: PropTypes.func,
+  onDeactivate: PropTypes.func,
+  index: PropTypes.number,
+};
 
 export default RowCard;

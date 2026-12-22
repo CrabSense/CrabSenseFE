@@ -1,10 +1,14 @@
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect, useState } from "react";
-import { MapPin, Save, LoaderCircle } from "lucide-react";
+import PropTypes from "prop-types";
+import { addressKeys, addressValidationError, changeAreaField } from "@/lib/areaAddress";
+import { dimensionKeys, hasDimensions, validDimension } from "@/lib/areaDimensions";
+import { MapPin, Save, LoaderCircle, X } from "lucide-react";
 
 import {
   Dialog,
   DialogContent,
+  DialogClose,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -19,6 +23,7 @@ import farmManagementService from "../../../services/farmManagementService";
 import useTranslation from "@/hooks/useTranslation";
 
 import AreaForm from "./AreaForm";
+import useAreaLocation from "./useAreaLocation";
 
 // ============================
 // DATE HELPERS
@@ -49,26 +54,17 @@ function toDateInputValue(value) {
 // INITIAL FORM STATE
 // ============================
 function buildInitialForm(area) {
-  if (!area) {
-    return {
-      name: "",
-      location: "",
-      address: "",
-      region: "",
-      areaSquareMeters: "",
-      establishedAt: getTodayLocalDate(),
-      description: "",
-    };
-  }
-
   return {
-    name: area.name ?? "",
-    location: area.location ?? "",
-    address: area.address ?? "",
-    region: area.region ?? "",
-    areaSquareMeters: area.areaSquareMeters ?? "",
-    establishedAt: toDateInputValue(area.establishedAt),
-    description: area.description ?? "",
+    name: area?.name ?? "",
+    location: area?.location ?? "",
+    address: area?.address ?? "",
+    legacyRegion: area?.communeCode ? "" : area?.region ?? "",
+    ...Object.fromEntries(addressKeys.map(key => [key, area?.[key] ?? ""])),
+    lengthMeters: area?.lengthMeters ?? "",
+    widthMeters: area?.widthMeters ?? "",
+    heightMeters: area?.heightMeters ?? "",
+    establishedAt: area ? toDateInputValue(area.establishedAt) : getTodayLocalDate(),
+    description: area?.description ?? "",
   };
 }
 
@@ -85,6 +81,10 @@ function AreaFormModal({ open, area, onClose, onSuccess }) {
   const isEdit = Boolean(area);
 
   const [form, setForm] = useState(() => buildInitialForm(null));
+  const location = useAreaLocation(open, area, form);
+
+  // An unmeasured legacy area can still be renamed without fabricating dimensions.
+  const needsDimensions = !isEdit || hasDimensions(area) || dimensionKeys.some(key => form[key] !== "");
 
   const [saving, setSaving] = useState(false);
 
@@ -107,11 +107,11 @@ function AreaFormModal({ open, area, onClose, onSuccess }) {
   // ============================
   // HANDLE FIELD CHANGE
   // ============================
-  const handleChange = (field, value) => {
-    setForm((current) => ({
-      ...current,
-      [field]: value,
-    }));
+  const handleChange = (field, value, placeId) => {
+    if (field === "address" || (addressKeys.includes(field) && value !== form[field])) {
+      location.addressChanged(field, value, placeId);
+    }
+    setForm(current => changeAreaField(current, field, value));
 
     setError(null);
     setErrorIsKey(false);
@@ -133,26 +133,27 @@ function AreaFormModal({ open, area, onClose, onSuccess }) {
     const payload = {
       name: form.name.trim(),
 
-      location: normalizeOptional(form.location),
+      location: form.location.trim(),
 
-      areaSquareMeters:
-        form.areaSquareMeters === "" ? null : Number(form.areaSquareMeters),
+      ...(needsDimensions && {
+        lengthMeters: Number(form.lengthMeters),
+        widthMeters: Number(form.widthMeters),
+        heightMeters: Number(form.heightMeters),
+      }),
 
       description: normalizeOptional(form.description),
 
       status: isEdit ? (area?.status ?? null) : null,
 
-      address: normalizeOptional(form.address),
-
-      region: normalizeOptional(form.region),
+      address: form.address.trim(),
+      ...Object.fromEntries(addressKeys.map(key => [key, form[key]])),
 
       establishedAt: form.establishedAt || null,
 
       avatarUrl: isEdit ? (area?.avatarUrl ?? null) : null,
 
-      latitude: isEdit ? (area?.latitude ?? null) : null,
-
-      longitude: isEdit ? (area?.longitude ?? null) : null,
+      latitude: location.point?.latitude ?? null,
+      longitude: location.point?.longitude ?? null,
     };
 
     if (isEdit) {
@@ -187,7 +188,7 @@ function AreaFormModal({ open, area, onClose, onSuccess }) {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (saving) return;
+    if (saving || location.busy || location.placeFailed) return;
 
     const name = form.name.trim();
 
@@ -197,11 +198,14 @@ function AreaFormModal({ open, area, onClose, onSuccess }) {
       return;
     }
 
-    // Validate area size.
-    const size = Number(form.areaSquareMeters);
+    const addressError = addressValidationError(form);
+    if (addressError) {
+      setLocalError(addressError);
+      return;
+    }
 
-    if (form.areaSquareMeters !== "" && (!Number.isFinite(size) || size < 0)) {
-      setLocalError("farmAreas.invalidSize");
+    if (needsDimensions && !dimensionKeys.every(key => validDimension(key, form[key]))) {
+      setLocalError("farmAreas.invalidDimensions");
       return;
     }
 
@@ -236,9 +240,9 @@ function AreaFormModal({ open, area, onClose, onSuccess }) {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        showCloseButton={!saving}
+        showCloseButton={false}
         onEscapeKeyDown={(event) => {
-          if (saving) {
+          if (saving || document.activeElement?.matches('[role="combobox"][aria-expanded="true"]')) {
             event.preventDefault();
           }
         }}
@@ -250,13 +254,19 @@ function AreaFormModal({ open, area, onClose, onSuccess }) {
         className={[
           "max-h-[calc(100dvh-24px)]",
           "w-[calc(100%-24px)]",
-          "max-w-[620px] overflow-y-auto",
+          "sm:max-w-[620px] grid-cols-1 gap-0 overflow-y-auto scroll-pb-20",
           "rounded-2xl border-[#147e75]/20",
           "bg-[#f7fbfa] p-0",
           "text-[#153b56]",
           "shadow-2xl",
         ].join(" ")}
       >
+        {!saving && (
+          <DialogClose aria-label={t("farm.cancel")}
+            className="absolute right-3 top-3 rounded-lg p-2 hover:bg-[#e2f2ef]">
+            <X size={16} />
+          </DialogClose>
+        )}
         {/* ============================
             MODAL HEADER
            ============================ */}
@@ -288,7 +298,7 @@ function AreaFormModal({ open, area, onClose, onSuccess }) {
             CREATE / EDIT FORM
            ============================ */}
         <form onSubmit={handleSubmit}>
-          <div className="space-y-5 px-5 py-5">
+          <div className="space-y-4 p-5">
             {/* AREA CODE - EDIT ONLY */}
             {isEdit && (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#dcebe8] bg-[#ffffff] px-3 py-2.5">
@@ -307,14 +317,21 @@ function AreaFormModal({ open, area, onClose, onSuccess }) {
             )}
 
             {/* AREA INPUT FIELDS */}
-            <AreaForm form={form} onChange={handleChange} disabled={saving} />
+            <AreaForm
+              form={form}
+              onChange={handleChange}
+              disabled={saving}
+              needsDimensions={needsDimensions}
+              legacySize={area?.areaSquareMeters}
+              location={location}
+            />
 
             {/* ERROR MESSAGE */}
             {displayError && (
               <Alert
                 variant="destructive"
                 role="alert"
-                className="border-red-500/20 bg-red-500/[0.06] text-red-300"
+                className="border-red-500/20 bg-red-500/[0.06] text-red-700"
               >
                 <AlertDescription>{displayError}</AlertDescription>
               </Alert>
@@ -324,7 +341,7 @@ function AreaFormModal({ open, area, onClose, onSuccess }) {
           {/* ============================
               FORM ACTIONS
              ============================ */}
-          <DialogFooter className="flex flex-col-reverse gap-2 border-t border-[#dcebe8] px-5 py-4 sm:flex-row sm:justify-end">
+          <DialogFooter className="sticky bottom-0 mx-0! mb-0! flex-row! justify-end gap-2 border-t border-[#dcebe8] bg-[#f7fbfa] px-5 py-3">
             <Button
               type="button"
               variant="outline"
@@ -337,7 +354,7 @@ function AreaFormModal({ open, area, onClose, onSuccess }) {
 
             <Button
               type="submit"
-              disabled={saving}
+              disabled={saving || location.busy || location.placeFailed}
               className="gap-2 bg-[#147e75] font-semibold text-white hover:bg-[#106a62]"
             >
               {saving ? (
@@ -362,5 +379,12 @@ function AreaFormModal({ open, area, onClose, onSuccess }) {
     </Dialog>
   );
 }
+
+AreaFormModal.propTypes = {
+  open: PropTypes.bool.isRequired,
+  area: PropTypes.object,
+  onClose: PropTypes.func,
+  onSuccess: PropTypes.func,
+};
 
 export default AreaFormModal;

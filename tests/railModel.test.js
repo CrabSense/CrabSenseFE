@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildGrid, slotCellName, checkCaptureSettings, checkJog, checkLimits, checkStop, cornerCells, cornersReady,
+  buildGrid, gridLayout, slotCellName, checkCaptureSettings, checkJog, checkLimits, checkStop, cornerCells, cornersReady,
   daysText, minuteToTime, railErrorMessage, railState, speedMm, speedText, timeToMinute, jobLabel, padMoves, machineJog, viewMm, viewPose, zoneFromCorners, zoneFromPoints, planeExtent, planeDot,
   JOG_STEP_MIN, JOG_STEP_MAX, JOG_UNHOMED_MAX, jogStepCap, motionFailReason,
   jogBlockReason, jogPastFrame, motorMode, crabText, slotList, boxLegs, boxMoveBlockReason, driveToBox, jogWaitMs, aiCameraOptions, idleBoards, railFaultHelp, railStatusNotes,
@@ -40,6 +40,25 @@ test("limits, stops, jog and capture settings follow the server rules", () => {
   assert.notEqual(checkCaptureSettings({ ...settings, speedPercent: 0 }), "");
   assert.notEqual(checkCaptureSettings({ ...settings, speedPercent: 1.5 }), "");
   assert.notEqual(checkCaptureSettings({ ...settings, settleMs: "" }), "");
+});
+
+test("pairing a rack keeps the same 15 cells while the first stops are being measured", () => {
+  const slots = Array.from({ length: 15 }, (_, i) => ({
+    tier: Math.floor(i / 5), column: i % 5, boxId: i + 1, stopX: null, stopZ: null,
+  }));
+  const codes = rows => rows.map(row => row.map(cell => cell.slot.boxId));
+  const expected = [[11, 12, 13, 14, 15], [6, 7, 8, 9, 10], [1, 2, 3, 4, 5]];
+  for (const measured of [0, 1, 5, 15]) {
+    const sample = slots.map((slot, i) => i < measured
+      ? { ...slot, stopX: 100 + slot.column * 350, stopZ: 100 + slot.tier * 250 } : slot);
+    const { rows, bottomUp } = gridLayout(3, 5, sample, true);
+    assert.deepEqual(codes(rows), expected);
+    assert.equal(rows[2][0].key, "0:0");
+    assert.equal(bottomUp, true);
+    assert.equal(rows[2][0].name, "Tầng 1 · Cột 1");
+    assert.equal(slotCellName(3, 5, sample, sample[14], true), "Tầng 3 · Cột 5");
+  }
+  assert.equal(gridLayout(3, 5, slots).rows[0][0].key, "0:0");
 });
 
 test("grid and corner cells", () => {

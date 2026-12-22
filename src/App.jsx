@@ -50,8 +50,27 @@ import {
 
 import AreaProvider from "./context/AreaContext";
 import SettingsProvider from "./context/SettingsContext";
+import useTranslation from "./hooks/useTranslation";
 
 const WaterBenchTwin = lazy(() => import("./pages/waterBench/twin/WaterBenchTwin.jsx"));
+const FarmMap = lazy(() => import("./pages/farm-map/FarmMap.jsx"));
+const AreaSimulation = lazy(() => import("./pages/simulation/AreaSimulation.jsx")
+  .catch(error => {
+    if (!(error instanceof TypeError)) throw error;
+    return { default: SimulationLoadError };
+  }));
+
+function SimulationLoadError() {
+  const { t } = useTranslation();
+  return (
+    <div role="alert" className="flex flex-wrap items-center justify-center gap-3 p-6 text-sm">
+      {t("simulation.loadError")}
+      <button type="button" className="font-medium text-teal-800 underline" onClick={() => window.location.reload()}>
+        {t("simulation.retry")}
+      </button>
+    </div>
+  );
+}
 
 function RoleHome() {
   const role = authService.getStoredUser()?.role;
@@ -110,6 +129,16 @@ function App() {
           <Route path="/rail-setup" element={<ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}><RailSetup /></ProtectedRoute>} />
 
           <Route path="/farm-management" element={<FarmManagement />} />
+          <Route path="/farm-map" element={
+            <ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}>
+              <Suspense fallback={null}><FarmMap /></Suspense>
+            </ProtectedRoute>
+          } />
+          <Route path="/simulation-3d" element={
+            <ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}>
+              <Suspense fallback={null}><AreaSimulation /></Suspense>
+            </ProtectedRoute>
+          } />
 
           <Route path="/settings" element={<Settings />} />
 

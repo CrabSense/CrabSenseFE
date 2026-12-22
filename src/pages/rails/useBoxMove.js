@@ -14,7 +14,8 @@ export default function useBoxMove(rail, slot, onChanged, onArrived) {
   const go = async () => {
     stop.clear();
     const ok = await move.run(
-      () => railService.moveTo(rail.id, Number(slot.stopX), Number(slot.stopZ)),
+      () => rail.farmingRowId ? railService.moveToBox(rail.id, slot.boxId)
+        : railService.moveTo(rail.id, Number(slot.stopX), Number(slot.stopZ)),
       "Camera đã tới hộp " + slot.boxCode + ".",
     );
     if (ok && !closed.current && onArrived) onArrived();

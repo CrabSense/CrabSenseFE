@@ -232,7 +232,9 @@ const fetchAPI = async (endpoint, options = {}, configOptions = {}) => {
 
     return result;
   } catch (error) {
-    if (import.meta.env?.DEV) console.error("API request failed", error.status ?? "network");
+    // React cancels pending reads when a view changes or an effect restarts.
+    const cancelled = options.signal?.aborted && error.name === "AbortError";
+    if (import.meta.env?.DEV && !cancelled) console.error("API request failed", error.status ?? "network");
     throw error;
   }
 };

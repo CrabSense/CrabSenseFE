@@ -19,7 +19,7 @@ import CameraPreview from "../../components/rails/CameraPreview";
 import LiveProgress from "./LiveProgress";
 import {
   formatMm, jobLabel, jogBlockReason, jogPastFrame, JOG_STEP_MIN, jogStepCap, machineJog, motorMode,
-  viewMm, viewPose,
+  moveBlockReason, rackHomeBlock, viewPose,
   padMoves, phaseInfo, jogWaitMs,
 } from "../../components/rails/railModel";
 
@@ -30,8 +30,14 @@ const ARROWS = [
   ["down", "Đi xuống", ArrowDown],
 ];
 
-export default function MovePanel({ rail, reload, slots = [] }) {
-  const { busy, run, clear, error, notice } = useRailAction(reload);
+export default function MovePanel({ rail, reload, slots = [], motion, saving = false }) {
+  const ownMotion = useRailAction(reload);
+  const { busy, run, clear, error, notice } = motion || ownMotion;
+  const linked = Boolean(rail.farmingRowId);
+  const [confirmHome, setConfirmHome] = useState(false);
+  const home = () => run(() => railService.home(rail.id), rail.limitsEnabled
+    ? "Đã hoàn tất tự tìm gốc và đo khung." : linked
+      ? "Controller đã xác nhận gốc X 0, Z 0." : "Đã gửi lệnh về gốc. Chờ mạch báo xong.");
   const zero = useRailAction(reload);
   const speedSave = useRailAction(reload);
   const motor = useRailAction(reload);
@@ -45,7 +51,8 @@ export default function MovePanel({ rail, reload, slots = [] }) {
   const lastSaved = useRef(savedSpeed);
   const [confirmRelease, setConfirmRelease] = useState(false);
   const [confirmZero, setConfirmZero] = useState(false);
-  const blocked = jogBlockReason(rail);
+  const blocked = linked ? moveBlockReason(rail) : jogBlockReason(rail);
+  const homeBlocked = linked ? rackHomeBlock(rail) : rail.currentKind === "home" || rail.motorsReleased;
   const switchBlocked = rail.limitsEnabled === true && (rail.limitOpen ?? 0) !== 0;
   const mode = motorMode(rail);
   const changingMode = rail.currentKind === "release" || rail.currentKind === "hold";
@@ -57,12 +64,17 @@ export default function MovePanel({ rail, reload, slots = [] }) {
     setSpeed(savedSpeed);
   }, [savedSpeed]);
   const pose = viewPose(rail);
-  const seen = { ...rail, positionX: viewMm(rail.positionX), positionZ: viewMm(rail.positionZ) };
+  const seen = { ...rail, positionX: pose?.x, positionZ: pose?.z };
   const move = (moveAxis, value) => {
     const over = jogPastFrame(seen, moveAxis, value);
     if (over) { run(() => Promise.reject(new Error(over))); return; }
-    run(() => railService.jog(rail.id, moveAxis, machineJog(value), jogWaitMs(speed, moveAxis, value)),
-      "Khung đã dịch trục " + moveAxis.toUpperCase() + " " + formatMm(value) + " mm.");
+    if (linked) {
+      const target = { ...pose, [moveAxis]: Number((pose[moveAxis] + value).toFixed(2)) };
+      run(() => railService.moveTo(rail.id, target.x, target.z), "Camera đã tới X " + formatMm(target.x) + " · Z " + formatMm(target.z) + " mm.");
+    } else {
+      run(() => railService.jog(rail.id, moveAxis, machineJog(value), jogWaitMs(speed, moveAxis, value)),
+        "Khung đã dịch trục " + moveAxis.toUpperCase() + " " + formatMm(value) + " mm.");
+    }
   };
   const saveSpeed = async value => {
     queued.current = value;
@@ -92,12 +104,12 @@ export default function MovePanel({ rail, reload, slots = [] }) {
           {jobLabel(rail.currentKind)}{rail.currentKind ? " · " + phaseInfo(rail.currentPhase).label : ""} · {position}
         </p>
         <LiveProgress rail={rail} slots={slots} />
-        {!rail.online && <p className="rail-warning">Mất kết nối.</p>}
+        {!linked && !rail.online && <p className="rail-warning">Mất kết nối.</p>}
         {rail.limitsEnabled === false && <p className="rail-warning">Bốn công tắc hành trình chưa bật trên ESP. Kiểm tra dây NC rồi bật tại mạch trước khi tự tìm gốc.</p>}
         {switchBlocked && <p className="rail-alert">Công tắc biên đang tác động hoặc dây hở. ESP đã khóa chuyển động; kiểm tra tại mạch. Nút Dừng vẫn dùng được.</p>}
         {rail.limitsEnabled && rail.homed && <p className="rail-note">Khổ ray đo từ công tắc: X {formatMm(rail.maxX)} mm × Z {formatMm(rail.maxZ)} mm. Mỗi đầu chừa vùng an toàn 5 mm.</p>}
         {rail.currentKind === "home" && rail.limitsEnabled && <p className="rail-note">Mạch đang tự tìm gốc và đo khổ ray. Giữ nút Dừng sẵn nếu hướng chạy không đúng.</p>}
-        {!rail.homed && !rail.currentKind && !rail.motorsReleased && (
+        {!linked && !rail.homed && !rail.currentKind && !rail.motorsReleased && (
           <p className="rail-warning">{rail.limitsEnabled ? "Chưa tìm gốc. Kiểm tra bốn công tắc đóng, rồi bấm Tự tìm gốc và đo khung." : "Chưa gốc. Đưa cam về vạch rồi Đặt gốc."}</p>
         )}
 
@@ -107,15 +119,15 @@ export default function MovePanel({ rail, reload, slots = [] }) {
             <div className="rail-actions">
               <Pill tone={mode.tone}>{mode.label}</Pill>
               {rail.motorsReleased ? (
-                <button type="button" className="rail-button rail-button-primary" disabled={motor.busy || changingMode || !rail.online}
+                <button type="button" className="rail-button rail-button-primary" disabled={motor.busy || changingMode || saving || busy || rail.controlDisabled || !rail.online}
                   onClick={() => motor.run(() => railService.setManualMode(rail.id, false), "Đã gửi lệnh khóa động cơ. Chờ mạch báo xong.")}>Khóa động cơ</button>
               ) : (
-                <button type="button" className="rail-button" disabled={motor.busy || Boolean(rail.currentKind) || !rail.online}
+                <button type="button" className="rail-button" disabled={motor.busy || saving || busy || rail.controlDisabled || Boolean(rail.currentKind) || !rail.online}
                   onClick={() => { motor.clear(); setConfirmRelease(true); }}>Chỉnh tay</button>
               )}
             </div>
-            {rail.motorsReleased && !rail.limitsEnabled && (
-              <p className="rail-warning">Mũi tên tắt. Đẩy tay rồi Đặt gốc.</p>
+            {rail.motorsReleased && (linked || !rail.limitsEnabled) && (
+              <p className="rail-warning">{linked ? "Khóa động cơ rồi đưa ray về gốc." : "Mũi tên tắt. Đẩy tay rồi Đặt gốc."}</p>
             )}
           </div>
         </div>
@@ -148,17 +160,18 @@ export default function MovePanel({ rail, reload, slots = [] }) {
             <div className="rail-pad" role="group" aria-label="Di chuyển khung bằng mũi tên">
               {ARROWS.map(([key, label, Icon]) => (
                 <button key={key} type="button" className={"rail-button rail-pad-button rail-pad-" + key} aria-label={label}
-                  disabled={busy || Boolean(blocked) || switchBlocked} onClick={() => move(moves[key].axis, moves[key].distance)}>
+                  disabled={busy || saving || motor.busy || Boolean(blocked) || switchBlocked} onClick={() => move(moves[key].axis, moves[key].distance)}>
                   <Icon size={20} aria-hidden="true" />
                   <small>{moves[key].axis.toUpperCase()} {moves[key].distance > 0 ? "+" : "−"}{stepNow}</small>
                 </button>
               ))}
             </div>
             <div className="rail-actions">
-              {!rail.limitsEnabled && <button type="button" className="rail-button rail-button-primary" disabled={zero.busy || Boolean(rail.currentKind) || !rail.online || switchBlocked}
+              {!linked && !rail.limitsEnabled && <button type="button" className="rail-button rail-button-primary" disabled={zero.busy || Boolean(rail.currentKind) || !rail.online || switchBlocked}
                 onClick={() => { zero.clear(); setConfirmZero(true); }}>Đặt gốc</button>}
-              <button type="button" className="rail-button" disabled={busy || rail.currentKind === "home" || Boolean(rail.motorsReleased) || switchBlocked}
-                onClick={() => run(() => railService.home(rail.id), rail.limitsEnabled ? "Đã gửi lệnh tự tìm gốc và đo khung. Chờ mạch báo xong." : "Đã gửi lệnh về gốc. Chờ mạch báo xong.")}>{rail.limitsEnabled ? "Tự tìm gốc và đo khung" : "Về gốc"}</button>
+              <button type="button" className={"rail-button" + (linked ? " rail-button-primary" : "")}
+                disabled={busy || saving || motor.busy || Boolean(homeBlocked) || switchBlocked}
+                onClick={() => linked ? setConfirmHome(true) : home()}>{rail.limitsEnabled ? "Tự tìm gốc và đo khung" : "Về gốc"}</button>
               <button type="button" className="rail-button rail-button-danger"
                 onClick={() => stop.run(() => railService.cancel(rail.id), "Đã gửi yêu cầu dừng. Chờ mạch xác nhận đứng yên.")}>Dừng</button>
             </div>
@@ -171,6 +184,13 @@ export default function MovePanel({ rail, reload, slots = [] }) {
           error={error || speedSave.error || (confirmRelease ? "" : motor.error) || (confirmZero ? "" : (zero.error || stop.error))}
           notice={notice || speedSave.notice || motor.notice || zero.notice || stop.notice} />
       </div>
+      {confirmHome && !homeBlocked && !switchBlocked && (
+        <ConfirmModal title="Đưa ray về gốc?" confirmLabel="Bắt đầu về gốc" busy={busy}
+          onClose={() => setConfirmHome(false)}
+          onConfirm={() => { setConfirmHome(false); home(); }}>
+          Đảm bảo đường chạy của camera đang trống. Ray sẽ tạm dừng lịch chụp, về gốc và giữ lại điểm dừng đã lưu.
+        </ConfirmModal>
+      )}
       {confirmRelease && (
         <ConfirmModal title="Chuyển sang chỉnh tay?" confirmLabel="Nhả động cơ" busy={motor.busy} error={motor.error}
           onClose={() => setConfirmRelease(false)}
@@ -178,7 +198,7 @@ export default function MovePanel({ rail, reload, slots = [] }) {
           Đỡ camera và trục đứng trước khi bấm: động cơ nhả lực thì trục đứng có thể tụt xuống. Gốc sẽ mất, phải đặt gốc lại mới chụp tiếp.
         </ConfirmModal>
       )}
-      {confirmZero && !rail.limitsEnabled && (
+      {confirmZero && !linked && !rail.limitsEnabled && (
         <ConfirmModal title="Đặt gốc tại vị trí này?" confirmLabel="Đặt gốc" busy={zero.busy} error={zero.error}
           onClose={() => setConfirmZero(false)}
           onConfirm={async () => { if (await zero.run(() => railService.setZero(rail.id), "Đã gửi lệnh đặt gốc. Chờ mạch báo xong.")) setConfirmZero(false); }}>
@@ -188,4 +208,7 @@ export default function MovePanel({ rail, reload, slots = [] }) {
     </Panel>
   );
 }
-MovePanel.propTypes = { rail: PropTypes.object.isRequired, reload: PropTypes.func.isRequired, slots: PropTypes.array };
+MovePanel.propTypes = {
+  rail: PropTypes.object.isRequired, reload: PropTypes.func.isRequired, slots: PropTypes.array,
+  motion: PropTypes.object, saving: PropTypes.bool,
+};

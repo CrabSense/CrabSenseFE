@@ -24,6 +24,8 @@ import farmManagementService from "@/services/farmManagementService";
 import useTranslation from "@/hooks/useTranslation";
 
 import BoxForm from "./BoxForm";
+import BoxGrid from "./BoxGrid";
+import { slotKey, toggleBoxSlot } from "@/lib/boxPositions";
 
 // ============================
 // DEFAULT BOX FORM
@@ -53,6 +55,11 @@ function BoxFormModal({
   open,
   box,
   farmingRowId,
+  frame,
+  boxes,
+  initialPosition,
+  inventoryFailed,
+  reloadInventory,
   maxCount = 100,
   rowName,
   areaName,
@@ -61,8 +68,19 @@ function BoxFormModal({
 }) {
   const { t, language } = useTranslation();
   const [quantity, setQuantity] = useState("1");
+  const [position, setPosition] = useState(null);
+  const [placement, setPlacement] = useState("auto");
+  const [choices, setChoices] = useState([]);
 
   const isEdit = Boolean(box);
+  const en = language === "en";
+  const mode = isEdit ? "edit" : frame ? placement : "auto";
+  const manual = mode === "manual";
+  const taken = new Set(boxes?.map(slotKey));
+  const selected = manual ? choices.filter(p => !taken.has(slotKey(p))) : [];
+  const count = manual ? selected.length : Number(quantity);
+  const waiting = Boolean(frame && !boxes);
+  const invalidCount = !Number.isInteger(count) || count < 1 || count > maxCount;
 
   // ============================
   // FORM STATE
@@ -85,10 +103,13 @@ function BoxFormModal({
     if (!open) return;
 
     setQuantity("1");
+    setPosition(null);
+    setPlacement(initialPosition && !box ? "manual" : "auto");
+    setChoices(initialPosition && !box ? [initialPosition] : []);
     setForm(buildInitialForm(box));
     setError(null);
     setErrorIsKey(false);
-  }, [open, box]);
+  }, [open, box, initialPosition]);
 
   // ============================
   // HANDLE FORM CHANGES
@@ -137,7 +158,7 @@ function BoxFormModal({
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (saving) return;
+    if (saving || (!isEdit && waiting)) return;
 
     // Creating a box requires a selected row.
     if (!isEdit && !farmingRowId) {
@@ -174,8 +195,10 @@ function BoxFormModal({
 
         // Administrator configuration uses one PUT, never the Staff-only
         // operational PATCH. BE independently validates actual occupancy.
-        if (codeChanged || (!isOccupied && statusChanged)) {
+        const moved = position && (box.tierNumber !== position.tierNumber || box.columnNumber !== position.columnNumber);
+        if (moved || codeChanged || (!isOccupied && statusChanged)) {
           savedBox = await farmManagementService.updateBox(box.id, {
+            ...(moved && { ...position, expectedTierNumber: box.tierNumber, expectedColumnNumber: box.columnNumber }),
             code: nextCode,
             expectedCode: box.code,
             expectedStatus: box.status,
@@ -187,16 +210,13 @@ function BoxFormModal({
         // ============================
         // CREATE NEW BOX
         // ============================
-        // Backend automatically generates
-        // a new box code.
-        const count = Number(quantity);
-        if (!Number.isInteger(count) || count < 1 || count > maxCount) {
+        if (invalidCount) {
           setBackendError(language === "en" ? `Enter 1–${maxCount} boxes.` : `Nhập từ 1 đến ${maxCount} hộp.`);
           return;
         }
         savedBox = count === 1
-          ? await farmManagementService.createBox(farmingRowId)
-          : await farmManagementService.createBoxes(farmingRowId, count);
+          ? await farmManagementService.createBox(farmingRowId, selected[0])
+          : await farmManagementService.createBoxes(farmingRowId, count, manual ? selected : undefined);
       }
 
       // Notify parent component.
@@ -205,7 +225,14 @@ function BoxFormModal({
       // Close after successful operation.
       onClose?.();
     } catch (err) {
-      console.error("Box save failed:", err);
+      if (err?.status === 409 && frame) {
+        reloadInventory?.();
+        if (!isEdit) {
+          setBackendError([err.message, en ? "No boxes were created. Check the refreshed rack before saving again." :
+            "Chưa tạo hộp nào. Kiểm tra lại sơ đồ vừa cập nhật trước khi lưu."].join(" "));
+          return;
+        }
+      }
 
       setBackendError(
         err?.message,
@@ -233,7 +260,7 @@ function BoxFormModal({
         className={[
           "max-h-[calc(100dvh-24px)]",
           "w-[calc(100%-24px)]",
-          "max-w-[520px] overflow-y-auto",
+          "max-w-[620px] gap-0 overflow-y-auto sm:max-w-[620px]",
           "rounded-2xl border-[#147e75]/20",
           "bg-[#f7fbfa] p-0",
           "text-[#153b56] shadow-2xl",
@@ -262,7 +289,7 @@ function BoxFormModal({
           <DialogDescription className="mt-2 text-xs text-[#526f79]">
             {isEdit
               ? t("farmBoxes.editDescription")
-              : t("farmBoxes.createDescription")}
+              : en ? "Each new box gets a code automatically." : "Mỗi hộp mới sẽ được cấp mã tự động."}
           </DialogDescription>
         </DialogHeader>
 
@@ -270,11 +297,11 @@ function BoxFormModal({
             CREATE / EDIT FORM
            ============================ */}
         <form onSubmit={handleSubmit}>
-          <div className="space-y-5 px-5 py-5">
+          <div className="space-y-4 px-4 py-4 sm:px-5">
             {/* ============================
                 SELECTED FARM STRUCTURE
                ============================ */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-3">
               {/* FARMING AREA */}
               <div className="min-w-0 rounded-lg border border-[#dcebe8] bg-[#ffffff] px-3 py-3">
                 <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#64818b]">
@@ -302,31 +329,39 @@ function BoxFormModal({
                 NEW BOX INFORMATION
                ============================ */}
             {!isEdit && (
-              <>
-                {/* AUTO-GENERATED BOX CODE */}
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#147e75]/15 bg-[#147e75]/[0.035] px-3 py-3">
-                  <div>
-                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#64818b]">
-                      {t("farm.boxCode")}
-                    </span>
-
-                    <strong className="mt-1 block text-xs text-[#147e75]">
-                      {t("farm.autoGenerated")}
-                    </strong>
-                  </div>
-
-                  <span className="text-[10px] text-[#64818b]">
-                    BOX-0001, BOX-0002, ...
-                  </span>
+              <fieldset className="space-y-3" disabled={saving}>
+                <legend className="mb-2 text-sm font-semibold">{en ? "Placement" : "Cách xếp hộp"}</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    ["auto", en ? "Automatic" : "Tự động xếp"],
+                    ["manual", en ? "Choose slots" : "Chọn thủ công"],
+                  ].map(([value, label]) => (
+                    <label key={value} className={"flex items-center gap-2 rounded-lg border px-2.5 py-3 text-xs font-semibold sm:text-sm " +
+                      (mode === value ? "border-teal-600 bg-teal-50 text-teal-900" : "border-[#c9dddf] bg-white text-[#34576b]") +
+                      (value === "manual" && !frame ? " opacity-50" : " cursor-pointer")}>
+                      <input type="radio" name="placement" className="size-4 shrink-0 accent-[#147e75]"
+                        value={value} checked={mode === value} disabled={value === "manual" && !frame}
+                        onChange={() => { setPlacement(value); setError(null); }} />
+                      {label}
+                    </label>
+                  ))}
                 </div>
-
-                <label className="block text-sm text-[#244b60]">
-                  {language === "en" ? "Number of boxes" : "Số hộp cần tạo"} (1–{maxCount})
-                  <input className="mt-2 block w-full rounded-lg border px-3 py-2"
-                    type="number" min="1" max={maxCount} step="1" required
-                    value={quantity} disabled={saving} onChange={event => setQuantity(event.target.value)} />
-                </label>
-              </>
+                {!maxCount ? <p role="alert" className="text-sm text-amber-800">
+                  {en ? "No available slots." : "Dãy đã hết ô trống."}
+                </p> : manual ? (
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-[#486778]">
+                    <span>{en ? "Select one or more free slots." : "Bấm chọn một hoặc nhiều ô trống."}</span>
+                    <strong role="status" className="text-[#147e75]">{en ? "Selected" : "Đã chọn"} {count}/{maxCount} {en ? "slots" : "ô"}</strong>
+                  </div>
+                ) : (
+                  <label className="flex items-center justify-between gap-3 text-sm text-[#244b60]">
+                    <span>{en ? "Number of boxes" : "Số hộp cần tạo"} (1–{maxCount})</span>
+                    <input className="w-24 rounded-lg border border-[#c9dddf] bg-white px-3 py-2"
+                      type="number" min="1" max={maxCount} step="1" required value={quantity}
+                      onChange={event => { setQuantity(event.target.value); setError(null); }} />
+                  </label>
+                )}
+              </fieldset>
             )}
 
             {/* ============================
@@ -341,14 +376,26 @@ function BoxFormModal({
               />
             )}
 
-            {/* ============================
-                ERROR MESSAGE
-               ============================ */}
+            {waiting && (inventoryFailed ? <p role="alert" className="text-sm text-amber-800">
+              {en ? "Could not load rack positions. " : "Không tải được sơ đồ kệ. "}
+              <button type="button" onClick={reloadInventory} className="font-semibold underline">{t("simulation.retry")}</button>
+            </p> : <p role="status" className="text-sm">{en ? "Loading rack…" : "Đang tải sơ đồ kệ…"}</p>)}
+            {frame && boxes && <BoxGrid mode={mode} frame={frame} boxes={boxes} current={box} position={position}
+              quantity={count} limit={maxCount} selectedSlots={selected} disabled={saving}
+              onPick={slot => {
+                if (manual) setChoices(slot ? toggleBoxSlot(selected, slot, maxCount) : []);
+                else if (isEdit) setPosition(slot);
+                setError(null);
+              }} />}
+            {!isEdit && !frame && <p className="text-xs text-amber-800">
+              {language === "en" ? "Positions will be assigned when this row has tiers and columns." :
+                "Hộp sẽ được xếp khi dãy có số tầng và số cột."}
+            </p>}
             {displayError && (
               <Alert
                 variant="destructive"
                 role="alert"
-                className="border-red-500/20 bg-red-500/[0.06] text-red-300"
+                className="border-red-500/20 bg-red-500/[0.06] text-red-800"
               >
                 <AlertDescription>{displayError}</AlertDescription>
               </Alert>
@@ -358,7 +405,7 @@ function BoxFormModal({
           {/* ============================
               MODAL FOOTER
              ============================ */}
-          <DialogFooter className="flex flex-col-reverse gap-2 border-t border-[#dcebe8] px-5 py-4 sm:flex-row sm:justify-end">
+          <DialogFooter className="mx-0 mb-0 flex flex-row justify-end gap-2 border-t border-[#dcebe8] px-5 py-4">
             {/* CANCEL */}
             <Button
               type="button"
@@ -373,7 +420,7 @@ function BoxFormModal({
             {/* SAVE / CREATE */}
             <Button
               type="submit"
-              disabled={saving}
+              disabled={saving || (!isEdit && (waiting || invalidCount))}
               className="gap-2 bg-[#147e75] font-semibold text-white hover:bg-[#106a62]"
             >
               {saving ? (
@@ -390,7 +437,7 @@ function BoxFormModal({
                 ? t("farm.saving")
                 : isEdit
                   ? t("farm.saveChanges")
-                  : t("farmBoxes.createBox")}
+                  : count > 1 && !invalidCount ? (en ? `Create ${count} boxes` : `Tạo ${count} hộp`) : t("farmBoxes.createBox")}
             </Button>
           </DialogFooter>
         </form>
@@ -405,6 +452,11 @@ BoxFormModal.propTypes = {
   open: PropTypes.bool,
   box: PropTypes.object,
   farmingRowId: PropTypes.string,
+  frame: PropTypes.object,
+  boxes: PropTypes.array,
+  initialPosition: PropTypes.object,
+  inventoryFailed: PropTypes.bool,
+  reloadInventory: PropTypes.func,
   maxCount: PropTypes.number,
   rowName: PropTypes.string,
   areaName: PropTypes.string,

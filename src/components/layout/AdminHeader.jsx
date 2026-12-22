@@ -26,6 +26,8 @@ const PAGE_TITLE_KEYS = {
   "/monitoring": "nav.monitoring",
   "/analytics": "nav.analytics",
   "/farm-management": "nav.farmManagement",
+  "/farm-map": "nav.farmMap",
+  "/simulation-3d": "nav.simulation",
   // 2026-11-30 00:25 (+07): tiêu đề trang xếp hộp khung ray.
   "/rail-setup": "nav.railSetup",
   "/settings": "nav.settings",

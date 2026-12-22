@@ -29,6 +29,8 @@ import { BOX_STATUS } from "@/constants/boxStatuses";
 import { formatFarmMessage } from "@/utils/farmTranslations";
 
 import BoxRow from "./BoxRow";
+import BoxGrid from "./BoxGrid";
+import { rowFrame } from "@/lib/rowFrame";
 import { boxHasCrab } from "@/utils/boxOccupancy";
 import { AccountPagination } from "@/components/AccountPagination";
 import BoxFormModal from "./BoxFormModal";
@@ -66,6 +68,8 @@ function BoxTable({
   const [modalOpen, setModalOpen] = useState(false);
   const [editingBox, setEditingBox] = useState(null);
   const [modalRow, setModalRow] = useState(null);
+  const [initialPosition, setInitialPosition] = useState(null);
+  const [inventory, setInventory] = useState(null);
 
   // ============================
   // CLEAR BOX STATE
@@ -86,20 +90,31 @@ function BoxTable({
   const selectedRow = safeRows.find((row) => row.id === selectedRowId) ?? null;
 
   // ============================
-  // CHECK ROW CAPACITY
-  // ============================
-  const canCreate =
-    Boolean(selectedRow) &&
-    (Number(selectedRow.capacity) === 0 ||
-      (Number(selectedRow.boxCount) || 0) < Number(selectedRow.capacity));
-
-  // ============================
   // FILTER BOXES
   // ============================
   const [index, setIndex] = useState(1);
   const [size, setSize] = useState(10);
   const [result, setResult] = useState(null);
   const [retry, setRetry] = useState(0);
+  const frame = rowFrame(selectedRow);
+  const configured = Boolean(frame);
+  const allBoxes = inventory?.row === selectedRow && inventory?.retry === retry ? inventory.items : null;
+  const available = selectedRow?.capacity > 0
+    ? selectedRow.capacity - (allBoxes?.length ?? selectedRow.boxCount ?? 0) : 100;
+  const maxCount = Math.min(100, Math.max(0, available));
+  const canCreate = Boolean(selectedRow) && maxCount > 0;
+  // The grid always covers the whole row, even on a filtered or paginated table.
+  useEffect(() => {
+    if (!configured || !selectedRow) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    farmManagementService.getBoxes({ farmingRowId: selectedRow.id, signal })
+      .then(items => {
+        if (!signal.aborted) setInventory({ row: selectedRow, retry, items: items.filter(b => b.farmingRowId === selectedRow.id) });
+      })
+      .catch(() => { if (!signal.aborted) setInventory({ row: selectedRow, retry, items: false }); });
+    return () => controller.abort();
+  }, [configured, selectedRow, retry]);
   const query = JSON.stringify([selectedRowId, search, index, size, retry]);
   useEffect(() => {
     if (!selectedRow) return;
@@ -182,9 +197,10 @@ function BoxTable({
   // ============================
   // CREATE BOX
   // ============================
-  const handleCreate = () => {
+  const handleCreate = (position = null) => {
     if (!canCreate) return;
 
+    setInitialPosition(position?.tierNumber ? position : null);
     setEditingBox(null);
     setModalRow(selectedRow);
     setModalOpen(true);
@@ -194,6 +210,7 @@ function BoxTable({
   // EDIT BOX
   // ============================
   const handleEdit = (box) => {
+    setInitialPosition(null);
     const parentRow =
       safeRows.find((row) => row.id === box.farmingRowId) ?? selectedRow;
 
@@ -215,8 +232,7 @@ function BoxTable({
   // HANDLE SAVE SUCCESS
   // ============================
   const handleSuccess = async () => {
-
-
+    setRetry(n => n + 1);
     try {
       await onBoxesChanged?.();
     } catch (error) {
@@ -390,9 +406,17 @@ function BoxTable({
           </div>
         </div>
 
-        {/* ============================
-            NO SELECTED ROW
-           ============================ */}
+        {selectedRow && (frame ? (
+          allBoxes === false ? <p role="alert" className="mb-4 text-sm text-amber-900">
+            {language === "en" ? "Could not load rack positions. " : "Không tải được sơ đồ kệ. "}
+            <button className="font-medium underline" onClick={() => setRetry(n => n + 1)}>{t("simulation.retry")}</button>
+          </p> : allBoxes ? <BoxGrid frame={frame} boxes={allBoxes}
+            onPick={(position, box) => box ? handleEdit(box) : handleCreate(position)} />
+          : <p role="status" className="mb-4 text-sm">{language === "en" ? "Loading rack…" : "Đang tải sơ đồ kệ…"}</p>
+        ) : <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          {language === "en" ? "Set tiers and columns on this row to place boxes in 3D." :
+            "Nhập số tầng và số cột trong Sửa dãy để tự xếp các hộp lên kệ 3D."}
+        </p>)}
         {!selectedRowId ? (
           <Card className="border-dashed border-[#147e75]/15 bg-[#147e75]/[0.015] shadow-none">
             <CardContent className="flex flex-col items-center px-6 py-10 text-center">
@@ -517,9 +541,13 @@ function BoxTable({
       <BoxFormModal
         open={modalOpen}
         box={editingBox}
+        frame={frame}
+        boxes={allBoxes || null}
+        initialPosition={initialPosition}
         farmingRowId={modalRow?.id}
-        maxCount={modalRow?.capacity > 0
-          ? Math.min(100, modalRow.capacity - (modalRow.boxCount || 0)) : 100}
+        maxCount={maxCount}
+        inventoryFailed={allBoxes === false}
+        reloadInventory={() => setRetry(n => n + 1)}
         rowName={modalRow?.name}
         areaName={selectedArea?.name}
         onClose={handleClose}

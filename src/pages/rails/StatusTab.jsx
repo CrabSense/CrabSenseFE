@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { Panel } from "../../components/rails/RailPanels";
 import { Pill } from "../../components/rails/RailUi";
 import { formatMm, formatWhen, jobLabel, motorMode, phaseInfo, railFaultHelp, railStatusNotes } from "../../components/rails/railModel";
+import { linkLabel } from "../../components/rails/connectionModel";
 import { tabProps } from "./railProps";
 
 export default function StatusTab({ rail, slots, reload, loadedAt }) {
@@ -14,8 +15,9 @@ export default function StatusTab({ rail, slots, reload, loadedAt }) {
   const notes = railStatusNotes(rail);
   const limitNames = ["Trái", "Phải", "Dưới", "Trên"];
   const limitState = rail.limitsEnabled == null ? "Mạch chưa báo" : rail.limitsEnabled ? "Đã bật trên ESP" : "Chưa bật trên ESP";
+  const connection = linkLabel(rail.connection?.state || (rail.online ? "Online" : "Offline"));
   const facts = [
-    ["Kết nối", <Pill key="online" tone={rail.online ? "ok" : "neutral"}>{rail.online ? "Đang kết nối" : "Mất kết nối"}</Pill>],
+    ["Kết nối", <Pill key="online" tone={connection.tone}>{connection.label}</Pill>],
     ["Thấy lần cuối", formatWhen(rail.lastSeenAt)],
     ["Về gốc", <Pill key="homed" tone={rail.homed ? "ok" : "warn"}>{rail.homed ? "Đã về gốc" : "Chưa về gốc"}</Pill>],
     ["Về gốc lần cuối", formatWhen(rail.lastHomedAt)],
@@ -25,6 +27,7 @@ export default function StatusTab({ rail, slots, reload, loadedAt }) {
         <Pill key={name} tone={(rail.limitOpen ?? 0) & (1 << index) ? "bad" : "ok"}>
           {(rail.limitOpen ?? 0) & (1 << index) ? "Đang tác động hoặc dây hở" : "Bình thường"}
         </Pill>]),
+    ...(rail.farmingRowId ? [["Điểm dừng đã hiệu chuẩn", slots.filter(s => s.stopStatus === "valid").length + "/" + slots.length + " hộp"]] : []),
     ["Lỗi chuyển động", fault
       ? <span key="error">{fault.why} {fault.fix}</span>
       : <Pill key="error" tone="ok">Không lỗi</Pill>],

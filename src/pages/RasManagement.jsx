@@ -1,8 +1,10 @@
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PropTypes from "prop-types";
 import {
   Waves,
+  PanelsTopLeft,
   RefreshCw,
   Plus,
   Trash2,
@@ -17,8 +19,14 @@ import {
 } from "lucide-react";
 
 import rasService from "../services/rasService";
+import { notifyRasChange } from "../lib/rackEvents";
 import fetchAPI from "../services/api";
 import useSelectedArea from "../hooks/useSelectedArea";
+import authService from "../services/authService";
+import { FARM_ADMINISTRATOR_ROLE } from "../constants/roles";
+import RasLayout from "./ras/RasLayout";
+import { circulationError, commands, componentDescription, countEquipment, nodeName, stateLabel } from "./ras/circulationText.js";
+import { EquipmentList, InventoryDialog } from "./ras/RasInventory";
 
 const panel =
   "rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5";
@@ -45,40 +53,13 @@ const emptyRelay = {
   paramDefaultsJson: "",
 };
 
-const emptyNode = {
-  nodeCode: "",
-  displayLabel: "",
-  type: "",
-  sortOrder: 0,
-};
-
 const emptyFlow = {
   fromComponentId: "",
   toComponentId: "",
 };
 
-// 2026-12-01 13:52 (+07): khớp RasComponentCatalog ở máy chủ.
-const RAS_COMPONENT_TYPES = [
-  ["CULTURE", "Hộp nuôi"],
-  ["FILTER", "Lọc cơ học"],
-  ["DRAIN_TANK", "Bể xả"],
-  ["BIOFILTER", "Bể vi sinh"],
-  ["SKIMMER", "Skimmer"],
-  ["CORAL_TANK", "Bể san hô"],
-  ["SETTLING_TANK", "Bể lắng"],
-  ["PUMP", "Máy bơm"],
-  ["VALVE", "Van"],
-  ["UV", "Đèn UV"],
-  ["OZONE", "Máy ozone"],
-  ["HEATER", "Máy sưởi"],
-];
-
 const GUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function nodeName(node) {
-  return node?.name || node?.displayLabel || node?.code || "Unknown node";
-}
 
 function displayValue(value) {
   return value === null || value === undefined || value === ""
@@ -86,10 +67,57 @@ function displayValue(value) {
     : String(value);
 }
 
-export default function RasManagement() {
-  const { areas = [], selectedAreaId, setSelectedAreaId } = useSelectedArea();
+function localizeValidation({ target }) {
+  const message = target.type === "number" ? "Kênh rơ-le phải là số nguyên dương."
+    : target.tagName === "SELECT" ? "Vui lòng chọn một thành phần."
+    : "Vui lòng điền thông tin này.";
+  target.setCustomValidity(message);
+}
 
-  const [areaId, setAreaId] = useState(selectedAreaId || "");
+export default function RasManagement() {
+  const { areas, selectedArea, selectedAreaId, setSelectedAreaId, areasLoading, areasError } = useSelectedArea();
+  const canPlan = authService.getStoredUser()?.role === FARM_ADMINISTRATOR_ROLE;
+  const [tab, setTab] = useState(canPlan ? "layout" : "water");
+  const [waterArea, setWaterArea] = useState(null);
+  const showLayout = canPlan && tab === "layout";
+  const area = selectedArea || areas.find(a => a.id === selectedAreaId);
+
+  return (
+    <main className="mx-auto max-w-[1500px] space-y-4 text-[#153b56]">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+          <Waves size={26} className="text-[#147e75]" /> Quản lý RAS
+        </h1>
+        {!area && !areasLoading && areas.length > 0 && (
+          <select aria-label="Chọn khu nuôi" className={field + " max-w-xs"} value={selectedAreaId || ""}
+            onChange={event => setSelectedAreaId(event.target.value || null)}>
+            <option value="">Chọn khu nuôi</option>
+            {areas.map(a => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
+          </select>
+        )}
+      </header>
+      {canPlan && <nav aria-label="Quản lý RAS" className="flex gap-4 border-b border-[#d5e6e4] sm:gap-6">
+        {[[ "layout", PanelsTopLeft, "Bố trí mặt bằng" ], [ "water", Waves, "Hệ thống tuần hoàn" ]].map(([id, Icon, title]) =>
+          <button type="button" key={id} aria-pressed={tab === id}
+            onClick={() => { setTab(id); setWaterArea(id === "layout" && tab === "water" ? area?.id : null); }}
+            className={"flex items-center gap-2 border-b-2 px-1 pb-3 text-xs font-semibold sm:text-sm " +
+              (tab === id ? "border-[#147e75] text-[#116f68]" : "border-transparent text-[#526f79] hover:text-[#116f68]")}>
+            <Icon size={17} className="hidden sm:block" />{title}
+          </button>
+        )}
+      </nav>}
+      {!area ? <p className={panel} role="status">
+        {areasLoading ? "Đang tải các khu…" : areasError ? "Không tải được danh sách khu." :
+          areas.length ? "Chọn khu nuôi để xem hệ RAS." : "Chưa có khu nuôi đang hoạt động."}
+      </p> : <>
+        {canPlan && <div hidden={!showLayout}><RasLayout key={area.id} area={area} /></div>}
+        {(!showLayout || waterArea === area.id) && <div hidden={showLayout}><Circulation key={area.id} areaId={area.id} canManage={canPlan} /></div>}
+      </>}
+    </main>
+  );
+}
+
+function Circulation({ areaId, canManage }) {
   const [diagram, setDiagram] = useState(null);
   const [relayControllers, setRelayControllers] = useState([]);
   const [relayControllersError, setRelayControllersError] = useState("");
@@ -98,14 +126,14 @@ export default function RasManagement() {
     const request = new AbortController();
     setRelayControllers([]);
     setRelayControllersError("");
-    if (!areaId) return () => request.abort();
+    if (!areaId || canManage) return () => request.abort();
     fetchAPI("/devices?farmingAreaId=" + encodeURIComponent(areaId), { signal: request.signal })
       .then(response => {
         if (!request.signal.aborted) setRelayControllers(Array.isArray(response?.data) ? response.data : []);
       })
-      .catch(() => { if (!request.signal.aborted) setRelayControllersError("Không tải được Controller của khu."); });
+      .catch(() => { if (!request.signal.aborted) setRelayControllersError("Không tải được danh sách bộ điều khiển của khu."); });
     return () => request.abort();
-  }, [areaId]);
+  }, [areaId, canManage]);
 
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -113,7 +141,7 @@ export default function RasManagement() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const [nodeForm, setNodeForm] = useState({ ...emptyNode });
+  const [editor, setEditor] = useState(null);
   const [flowForm, setFlowForm] = useState({ ...emptyFlow });
 
   const [editingRelayNode, setEditingRelayNode] = useState(null);
@@ -123,10 +151,6 @@ export default function RasManagement() {
   const requestIdRef = useRef(0);
   const areaIdRef = useRef(areaId);
   areaIdRef.current = areaId;
-
-  useEffect(() => {
-    setAreaId(selectedAreaId || "");
-  }, [selectedAreaId]);
 
   const load = useCallback(async () => {
     const requestedAreaId = areaId;
@@ -161,7 +185,7 @@ export default function RasManagement() {
       }
 
       setDiagram(null);
-      setError(err.message || "Không tải được sơ đồ RAS.");
+      setError(circulationError(err, "load"));
     } finally {
       if (requestId === requestIdRef.current) {
         setLoading(false);
@@ -190,14 +214,14 @@ export default function RasManagement() {
     () =>
       [...nodes].sort(
         (a, b) =>
-          (a.position ?? 0) - (b.position ?? 0) ||
+          (a.sortOrder ?? a.position ?? 0) - (b.sortOrder ?? b.position ?? 0) ||
           String(a.code || "").localeCompare(String(b.code || ""))
       ),
     [nodes]
   );
 
   // All mutations go through one handler.
-  const execute = async (operation, successMessage) => {
+  const execute = async (operation, successMessage, kind) => {
     if (!areaId || busy || loading) return false;
 
     const operationAreaId = areaId;
@@ -207,17 +231,22 @@ export default function RasManagement() {
     setNotice("");
 
     try {
-      await operation(operationAreaId);
+      const result = await operation(operationAreaId);
+      notifyRasChange(operationAreaId);
 
       if (areaIdRef.current === operationAreaId) {
-        await load();
+        if (result?.areaId === operationAreaId && Array.isArray(result.nodes)) {
+          setDiagram(result);
+        } else {
+          await load();
+        }
         setNotice(successMessage);
       }
 
       return true;
     } catch (err) {
       if (areaIdRef.current === operationAreaId) {
-        setError(err.message || "Thao tác thất bại.");
+        setError(circulationError(err, kind));
       }
       return false;
     } finally {
@@ -226,35 +255,18 @@ export default function RasManagement() {
   };
 
   // --------------------------------------
-  // CREATE NODE
+  // COMPONENT AND EQUIPMENT EDITORS
   // --------------------------------------
 
-  const addNode = async (event) => {
-    event.preventDefault();
+  function openEditor(kind, node, item) {
+    setError("");
+    setNotice("");
+    setEditor({ kind, node, item });
+  }
 
-    const nodeCode = nodeForm.nodeCode.trim();
-    const displayLabel = nodeForm.displayLabel.trim();
-
-    if (!nodeCode || !displayLabel) {
-      setError("Node Code và Display Label bắt buộc.");
-      return;
-    }
-
-    const payload = {
-      nodeCode,
-      displayLabel,
-      type: nodeForm.type.trim() || null,
-      sortOrder: Number(nodeForm.sortOrder) || 0,
-    };
-
-    const success = await execute(
-      (id) => rasService.addNode(id, payload),
-      "Đã thêm node RAS."
-    );
-
-    if (success) {
-      setNodeForm({ ...emptyNode });
-    }
+  const deleteEquipment = (node, item) => {
+    if (!window.confirm(`Xóa thiết bị “${item.name}” khỏi “${nodeName(node)}”?`)) return;
+    return execute(id => rasService.deleteEquipment(id, node.id, item.id), "Đã xóa thiết bị.", "equipment");
   };
 
   // --------------------------------------
@@ -265,15 +277,16 @@ export default function RasManagement() {
     if (busy || loading) return;
 
     const confirmed = window.confirm(
-      `Xóa node "${nodeName(node)}" và các Water Flow liên quan?\n\n` +
-      "Thao tác này có thể ảnh hưởng cấu hình hệ thống RAS."
+      `Xóa thành phần “${nodeName(node)}” và các đường nước liên quan?\n\n` +
+      (node.equipment?.length ? `${node.equipment.length} thiết bị của thành phần này cũng sẽ bị xóa.`
+        : "Thao tác này có thể ảnh hưởng cấu hình hệ thống RAS.")
     );
 
     if (!confirmed) return;
 
     await execute(
       (id) => rasService.deleteNode(id, node.id),
-      "Đã xóa node RAS."
+      "Đã xóa thành phần và các đường nước liên quan."
     );
   };
 
@@ -291,7 +304,7 @@ export default function RasManagement() {
       !toComponentId ||
       fromComponentId === toComponentId
     ) {
-      setError("Vui lòng chọn hai node khác nhau.");
+      setError("Vui lòng chọn hai thành phần khác nhau làm điểm đầu và điểm cuối.");
       return;
     }
 
@@ -301,7 +314,7 @@ export default function RasManagement() {
           fromComponentId,
           toComponentId,
         }),
-      "Đã thêm Water Flow."
+      "Đã thêm đường nước."
     );
 
     if (success) {
@@ -316,13 +329,13 @@ export default function RasManagement() {
   const deleteFlow = async (flow) => {
     if (busy || loading) return;
 
-    if (!window.confirm("Bạn có chắc muốn xóa đường kết nối này?")) {
+    if (!window.confirm("Bạn có chắc muốn xóa đường nước này?")) {
       return;
     }
 
     await execute(
       (id) => rasService.deleteFlow(id, flow.id),
-      "Đã xóa Water Flow."
+      "Đã xóa đường nước."
     );
   };
 
@@ -362,17 +375,17 @@ export default function RasManagement() {
     const paramDefaultsJson = relayForm.paramDefaultsJson.trim();
 
     if (!relayDeviceId && !relayDeviceCode) {
-      setError("Vui lòng nhập Controller Device ID hoặc Device Code.");
+      setError("Vui lòng chọn bộ điều khiển của khu.");
       return;
     }
 
     if (relayDeviceId && !GUID_REGEX.test(relayDeviceId)) {
-      setError("Controller Device ID phải là GUID hợp lệ.");
+      setError("Mã định danh bộ điều khiển không hợp lệ. Vui lòng chọn lại.");
       return;
     }
 
     if (!/^[1-9]\d*$/.test(relayChannel)) {
-      setError("SSR Relay Channel phải là số nguyên dương.");
+      setError("Kênh rơ-le phải là số nguyên dương.");
       return;
     }
 
@@ -385,18 +398,17 @@ export default function RasManagement() {
           Array.isArray(parsed) ||
           typeof parsed !== "object"
         ) {
-          throw new Error("Expected JSON object");
+          throw new Error("Cần một đối tượng JSON.");
         }
       } catch {
-        setError("Param Defaults JSON phải là JSON object hợp lệ.");
+        setError("Thông số mặc định phải là một đối tượng JSON hợp lệ.");
         return;
       }
     }
 
     const confirmed = window.confirm(
-      `Cập nhật Relay Assignment cho "${nodeName(editingRelayNode)}"?\n\n` +
-      "Backend sẽ cập nhật cấu hình và đặt lại trạng thái IsOn. " +
-      "Điều này không xác nhận trạng thái phần cứng thực tế."
+      `Cập nhật cấu hình rơ-le cho “${nodeName(editingRelayNode)}”?\n\n` +
+      "Máy chủ sẽ đặt lại trạng thái bật/tắt đã lưu. Hãy kiểm tra trạng thái thực tế trên thiết bị."
     );
 
     if (!confirmed) return;
@@ -414,7 +426,8 @@ export default function RasManagement() {
 
     const success = await execute(
       (id) => rasService.updateRelay(id, nodeId, payload),
-      "Đã cập nhật Relay Assignment trên Backend."
+      "Đã lưu cấu hình rơ-le.",
+      "relay"
     );
 
     if (success) {
@@ -427,9 +440,8 @@ export default function RasManagement() {
     if (busy || loading) return;
 
     const confirmed = window.confirm(
-      `Bỏ gán relay của "${nodeName(node)}"?\n\n` +
-      "Cấu hình sẽ bị hủy trên Backend. " +
-      "Thiết bị vật lý không nhất thiết đã tắt."
+      `Bỏ gán rơ-le cho “${nodeName(node)}”?\n\n` +
+      "Máy chủ sẽ xóa liên kết. Thiết bị thực tế có thể vẫn đang bật."
     );
 
     if (!confirmed) return;
@@ -442,7 +454,8 @@ export default function RasManagement() {
           relayChannel: null,
           paramDefaultsJson: null,
         }),
-      "Đã bỏ gán relay trên Backend."
+      "Đã bỏ gán rơ-le.",
+      "relay"
     );
 
     if (success) {
@@ -484,7 +497,7 @@ export default function RasManagement() {
 
     await execute(
       (id) => rasService.reorder(id, nodeIds),
-      "Đã cập nhật thứ tự hiển thị node."
+      "Đã cập nhật thứ tự hiển thị các thành phần."
     );
   };
 
@@ -496,7 +509,7 @@ export default function RasManagement() {
     if (busy || loading || !node.hasRelay) return;
 
     const confirmed = window.confirm(
-      `Gửi lệnh ${command.toUpperCase()} đến "${nodeName(node)}"?\n\n` +
+      `Gửi lệnh “${commands[command]}” đến “${nodeName(node)}”?\n\n` +
       "Lệnh này có thể điều khiển thiết bị vật lý. " +
       "Chỉ tiếp tục khi hệ thống đã được kiểm tra an toàn."
     );
@@ -505,22 +518,19 @@ export default function RasManagement() {
 
     await execute(
       (id) => rasService.command(id, node.id, command),
-      "Backend đã tiếp nhận lệnh. Kiểm tra trạng thái thiết bị thực tế."
+      "Máy chủ đã tiếp nhận lệnh. Hãy kiểm tra trạng thái thực tế trên thiết bị.",
+      "command"
     );
   };
 
   return (
-    <main className="mx-auto max-w-[1500px] space-y-5 text-[#153b56]">
+    <section lang="vi" className="space-y-5 text-[#153b56]"
+      onInvalid={localizeValidation} onInput={event => event.target.setCustomValidity("")}>
       {/* HEADER */}
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-3 text-2xl font-semibold">
-            <Waves size={26} className="text-[#147e75]" />
-            RAS Management
-          </h1>
-
-          <p className="mt-2 text-sm text-[#526f79]">
-            Quản lý hệ thống tuần hoàn nước theo Farming Area.
+          <p className="text-sm text-[#526f79]">
+            Quản lý các thành phần, hướng nước chảy và trạng thái thiết bị trong khu đang chọn.
           </p>
         </div>
 
@@ -534,43 +544,15 @@ export default function RasManagement() {
             size={16}
             className={loading ? "animate-spin" : ""}
           />
-          Refresh
+          Làm mới
         </button>
       </header>
 
-      {/* AREA SELECTOR */}
-      {/* 2026-12-02 23:58 (+07): đã chọn khu ở thanh trên thì ẩn ô chọn khu riêng; chưa chọn thì chọn ở đây và đồng bộ lên thanh trên. */}
-      {!selectedAreaId && <section className={panel}>
-        <label className="block space-y-2 text-sm">
-          <span>Select Farming Area</span>
-
-          <select
-            className={field}
-            value={areaId}
-            disabled={busy}
-            onChange={(event) => { setAreaId(event.target.value); setSelectedAreaId?.(event.target.value || null); }}
-          >
-            <option value="">Choose Farming Area</option>
-
-            {areas.map((area) => (
-              <option key={area.id} value={area.id}>
-                {area.code} — {area.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <p className="mt-3 text-xs text-[#526f79]">
-          Theo Backend hiện tại, lần đọc RAS đầu tiên có thể
-          tự tạo WaterSystem và pipeline mặc định.
-        </p>
-      </section>}
-
       {/* FEEDBACK */}
-      {error && (
+      {error && !editor && (
         <div
           role="alert"
-          className="rounded-lg border border-red-500/40 bg-red-500/5 p-4 text-sm text-red-400"
+          className="rounded-lg border border-red-500/40 bg-red-500/5 p-4 text-sm text-red-700"
         >
           {error}
         </div>
@@ -587,11 +569,11 @@ export default function RasManagement() {
 
       {!areaId ? (
         <section className={panel}>
-          Hãy chọn Farming Area để xem RAS.
+          Hãy chọn khu nuôi để xem RAS.
         </section>
       ) : loading ? (
         <section className={panel}>
-          Loading RAS diagram...
+          Đang tải sơ đồ RAS…
         </section>
       ) : !diagram ? (
         <section className={panel}>
@@ -599,117 +581,126 @@ export default function RasManagement() {
         </section>
       ) : (
         <>
-          {/* RAS OVERVIEW */}
           <section className={panel}>
-            <h2 className="text-lg font-semibold">
-              {diagram.waterSystemName ||
-                diagram.areaName ||
-                "RAS Flow"}
-            </h2>
-
-            <div className="mt-3 flex flex-wrap gap-4 text-sm text-[#526f79]">
-              <span>{nodes.length} nodes</span>
-              <span>{flows.length} flows</span>
-              <span>
-                Flow Status: {diagram.flowStatus || "Unknown"}
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-semibold">{diagram.waterSystemName || diagram.areaName || "Sơ đồ tuần hoàn nước"}</h2>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#526f79]">
+                  <span>{nodes.length} thành phần</span>
+                  <span>{countEquipment(nodes)} thiết bị</span>
+                  <span>{flows.length} đường nước</span>
+                  {diagram.flowStatus && <span>Trạng thái · {stateLabel(diagram.flowStatus)}</span>}
+                </div>
+              </div>
+              {canManage && <div className="flex flex-wrap gap-2">
+                {diagram.simulationTemplate && <button type="button"
+                  className={nodes.length ? button : primaryButton} disabled={busy} onClick={() => openEditor("template")}>
+                  <PanelsTopLeft size={16} />{nodes.length ? "Xem mẫu 3D" : "Tạo nhanh theo mẫu 3D"}
+                </button>}
+                <button type="button" className={nodes.length ? primaryButton : button} disabled={busy}
+                  onClick={() => openEditor("component")}><Plus size={16} />Thêm thành phần</button>
+              </div>}
             </div>
           </section>
+          {canManage && editor && <InventoryDialog editor={editor} diagram={diagram} busy={busy} error={error}
+            onClose={() => { setEditor(null); setError(""); }} execute={execute} />}
 
-          {/* NODE CARDS */}
           <section className={panel}>
-            <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-lg font-semibold">
-                RAS Components
-              </h2>
-              <span className="text-sm text-[#526f79]">
-                {nodes.length} nodes
-              </span>
-            </div>
-
+            <h2 className="mb-4 text-lg font-semibold">Thành phần hệ RAS</h2>
             {orderedNodes.length === 0 ? (
-              <p className="text-sm text-[#526f79]">
-                No RAS nodes available.
-              </p>
+              <div className="rounded-xl border border-dashed border-[#b9d7d1] bg-[#f7fbfa] px-4 py-8 text-center">
+                <Waves size={30} className="mx-auto mb-3 text-[#147e75]" />
+                <p className="font-medium">Khu này chưa có thành phần RAS.</p>
+                {canManage && <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-[#526f79]">
+                  Thêm từng bể để tự thiết lập đường nước, hoặc xem mẫu 3D có sẵn thiết bị và đường tuần hoàn.
+                </p>}
+              </div>
             ) : (
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {orderedNodes.map((node) => (
+                {orderedNodes.map((node, index) => (
                   <article
                     key={node.id}
-                    className="rounded-xl border border-[#c9dfd9] bg-[#f7fbfa] p-4"
+                    className="flex min-w-0 flex-col rounded-xl border border-[#c9dfd9] bg-[#f7fbfa] p-4 [overflow-wrap:anywhere]"
                   >
-                    <div className="flex justify-between gap-3">
-                      <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
                         <h3 className="font-semibold">
                           {nodeName(node)}
                         </h3>
                         <p className="mt-1 text-xs text-[#526f79]">
-                          {node.code} · {displayValue(node.type)}
+                          {componentDescription(node)}
                         </p>
                       </div>
 
-                      <span className="text-xs text-[#526f79]">
-                        {displayValue(node.status)}
-                      </span>
+                      {canManage ? <div className="flex shrink-0 gap-1">
+                        <button type="button" className="rounded p-1 text-[#116f68] hover:bg-[#dcebe8] disabled:opacity-30"
+                          aria-label={`Đưa ${nodeName(node)} lên`} title="Đưa lên trong danh sách"
+                          disabled={busy || index === 0} onClick={() => moveNode(node.id, -1)}><ArrowUp size={16} /></button>
+                        <button type="button" className="rounded p-1 text-[#116f68] hover:bg-[#dcebe8] disabled:opacity-30"
+                          aria-label={`Đưa ${nodeName(node)} xuống`} title="Đưa xuống trong danh sách"
+                          disabled={busy || index === orderedNodes.length - 1} onClick={() => moveNode(node.id, 1)}><ArrowDown size={16} /></button>
+                      </div> : <span className="text-xs text-[#526f79]">{stateLabel(node.status)}</span>}
                     </div>
 
-                    <div className="mt-4 space-y-2 text-sm">
-                      <p>
-                        {node.metricLabel ||
-                          node.metric ||
-                          "No metric"}
-                      </p>
+                    <div className="mt-2 min-h-5 space-y-1 text-sm">
+                      {node.capacity && <p className="text-[#116f68]">Dung tích · {node.capacity.toLocaleString("vi-VN")} L</p>}
+                      {canManage && node.status && node.status !== "active" && <p>{stateLabel(node.status)}</p>}
+                      {node.metricLabel && node.metricLabel !== "—" && (node.metricLabel.startsWith("pH ") ||
+                        (!node.capacity && node.tempC == null && node.flowLph == null)) && <p>{node.metricLabel}</p>}
 
                       {node.tempC != null && (
                         <p className="text-[#526f79]">
-                          Temperature: {node.tempC} °C
+                          Nhiệt độ · {node.tempC} °C
                         </p>
                       )}
 
                       {node.flowLph != null && (
                         <p className="text-[#526f79]">
-                          Flow: {node.flowLph} L/h
+                          Lưu lượng · {node.flowLph} L/h
                         </p>
                       )}
                     </div>
 
-                    {/* RELAY STATUS */}
-                    <div className="mt-4 border-t border-[#dcebe8] pt-4">
+                    <EquipmentList node={node} busy={busy}
+                      onEdit={canManage ? (parent, item) => openEditor("equipment", parent, item) : null}
+                      onDelete={deleteEquipment} />
+
+                    {/* Existing relay bindings are read-only for farm administrators. */}
+                    {(!canManage || node.relayDeviceId) && <div className="mt-4 border-t border-[#dcebe8] pt-4">
                       <h4 className="mb-2 flex items-center gap-2 text-sm font-medium">
                         <Cable size={15} />
-                        Relay Configuration
+                        Cấu hình rơ-le
                       </h4>
 
                       <div className="space-y-1 text-xs text-[#526f79]">
                         <p>
-                          Controller:{" "}
-                          {node.relayDeviceId ? (relayControllers.find(device => device.id === node.relayDeviceId)?.deviceCode || "Đã gán Controller") : "—"}
+                          Bộ điều khiển ·{" "}
+                          {node.relayDeviceId ? (relayControllers.find(device => device.id === node.relayDeviceId)?.deviceCode || "Đã gán bộ điều khiển") : "—"}
                         </p>
                         <p>
-                          Channel:{" "}
+                          Kênh ·{" "}
                           {displayValue(node.relayChannel)}
                         </p>
                         <p>
-                          Assignment:{" "}
-                          {node.hasRelay ? "Assigned" : "Not assigned"}
+                          {node.hasRelay ? "Đã gán rơ-le" : "Chưa gán rơ-le"}
                         </p>
-                        <p>Port: {displayValue(node.portCode)} · {node.portPresent === true ? "Hiện diện" : node.portPresent === false ? "Không có port hiện hành" : "Chưa có dữ liệu"}</p>
-                        <p>Commissioning: {displayValue(node.commissioningStatus)}</p>
+                        <p>Cổng · {displayValue(node.portCode)} · {node.portPresent === true ? "Đã nhận diện" : node.portPresent === false ? "Chưa có cổng" : "Chưa có dữ liệu"}</p>
+                        <p>Nghiệm thu · {stateLabel(node.commissioningStatus)}</p>
                         <p>
-                          Mode:{" "}
-                          {displayValue(node.controlMode)}
+                          Chế độ ·{" "}
+                          {stateLabel(node.controlMode)}
                         </p>
                         <p>
-                          Reported IsOn:{" "}
+                          Thiết bị báo ·{" "}
                           {node.isOn == null
-                            ? "Unknown"
+                            ? "Chưa xác định"
                             : node.isOn
-                              ? "ON"
-                              : "OFF"}
+                              ? "Đang bật"
+                              : "Đang tắt"}
                         </p>
                       </div>
 
-                      <div className="mt-3 flex flex-wrap gap-2">
+                      {!canManage && <div className="mt-3 flex flex-wrap gap-2">
                         <button
                           type="button"
                           className={button}
@@ -717,7 +708,7 @@ export default function RasManagement() {
                           onClick={() => openRelayEditor(node)}
                         >
                           <Cable size={15} />
-                          Configure
+                          Cấu hình
                         </button>
 
                         {node.hasRelay && (
@@ -730,18 +721,18 @@ export default function RasManagement() {
                             }
                           >
                             <Unplug size={15} />
-                            Unassign
+                            Bỏ gán
                           </button>
                         )}
-                      </div>
-                    </div>
+                      </div>}
+                    </div>}
 
                     {/* DEVICE COMMANDS */}
-                    {node.hasRelay && (
+                    {!canManage && node.hasRelay && (
                       <div className="mt-4 border-t border-[#dcebe8] pt-4">
                         <h4 className="mb-3 flex items-center gap-2 text-sm font-medium">
                           <Power size={15} />
-                          Device Control
+                          Điều khiển thiết bị
                         </h4>
 
                         <div className="flex flex-wrap gap-2">
@@ -755,29 +746,32 @@ export default function RasManagement() {
                                 sendCommand(node, command)
                               }
                             >
-                              {command.toUpperCase()}
+                              {commands[command]}
                             </button>
                           ))}
                         </div>
 
                         <p className="mt-2 text-xs text-amber-300">
-                          {diagram?.hardwareControlDisabled !== false ? "Điều khiển phần cứng đang khóa. Chỉ xem trạng thái." : "Lệnh có thể tác động đến phần cứng thật. ON/AUTO yêu cầu port hiện diện và đã nghiệm thu."}
+                          {diagram?.hardwareControlDisabled !== false ? "Điều khiển phần cứng đang bị khóa. Bạn chỉ có thể xem trạng thái." : "Lệnh có thể tác động đến thiết bị thật. Để bật hoặc chuyển sang chế độ tự động, cổng phải được nhận diện và đã nghiệm thu."}
                         </p>
                       </div>
                     )}
 
-                    <div className="mt-4 border-t border-[#dcebe8] pt-4">
+                    {canManage && <div className="mt-auto pt-4">
+                      {node.hasRelay && !node.relayDeviceId && <p className="mb-2 text-xs leading-5 text-[#795316]">
+                        Cấu hình cũ có đánh dấu rơ-le dù chưa gán bộ điều khiển. Bạn vẫn có thể thêm thiết bị, nhưng chưa thể xóa thành phần này.
+                      </p>}
                       <button
                         type="button"
-                        className="inline-flex items-center gap-2 text-xs text-red-400 disabled:opacity-40"
-                        disabled={busy || node.hasRelay}
-                        title={node.hasRelay ? "Yêu cầu System Admin gỡ liên kết relay an toàn trước khi xóa." : undefined}
+                        className="inline-flex items-center gap-2 text-xs text-red-700 disabled:opacity-40"
+                        disabled={busy || node.hasRelay || !!node.relayDeviceId || !!node.controllerPortId}
+                        title={node.hasRelay ? "Hãy nhờ quản trị viên hệ thống ngắt liên kết rơ-le an toàn trước khi xóa." : undefined}
                         onClick={() => deleteNode(node)}
                       >
                         <Trash2 size={14} />
-                        Delete Node
+                        Xóa thành phần
                       </button>
-                    </div>
+                    </div>}
                   </article>
                 ))}
               </div>
@@ -791,7 +785,7 @@ export default function RasManagement() {
                 <div>
                   <h2 className="flex items-center gap-2 text-lg font-semibold text-[#147e75]">
                     <Cable size={20} />
-                    Relay Assignment
+                    Gán rơ-le
                   </h2>
 
                   <p className="mt-1 text-sm text-[#526f79]">
@@ -803,6 +797,7 @@ export default function RasManagement() {
                   type="button"
                   className={button}
                   disabled={busy}
+                  aria-label="Đóng cấu hình rơ-le"
                   onClick={() => setEditingRelayNode(null)}
                 >
                   <X size={17} />
@@ -814,12 +809,12 @@ export default function RasManagement() {
                 className="space-y-4"
               >
                 <label className="block space-y-2 text-sm">
-                  <span>Controller của khu</span>
+                  <span>Bộ điều khiển của khu</span>
                   <select className={field} value={relayForm.relayDeviceId}
                     onChange={event => changeRelay("relayDeviceId", event.target.value)}>
-                    <option value="">Chọn Controller</option>
+                    <option value="">Chọn bộ điều khiển</option>
                     {relayForm.relayDeviceId && !relayControllers.some(device => device.id === relayForm.relayDeviceId) && (
-                      <option value={relayForm.relayDeviceId}>Controller đang gán</option>
+                      <option value={relayForm.relayDeviceId}>Bộ điều khiển đang được gán</option>
                     )}
                     {relayControllers.map(device => (
                       <option key={device.id} value={device.id}>
@@ -831,7 +826,7 @@ export default function RasManagement() {
                 </label>
 
                 <label className="block space-y-2 text-sm">
-                  <span>SSR Relay Channel</span>
+                  <span>Kênh rơ-le bán dẫn (SSR)</span>
                   <input
                     type="number"
                     min="1"
@@ -849,13 +844,13 @@ export default function RasManagement() {
                 </label>
 
                 <label className="block space-y-2 text-sm">
-                  <span>Param Defaults JSON (Optional)</span>
+                  <span>Thông số mặc định dạng JSON (tùy chọn)</span>
 
                   <textarea
                     rows={5}
                     className={`${field} font-mono`}
                     value={relayForm.paramDefaultsJson}
-                    placeholder="JSON object from backend configuration"
+                    placeholder="Đối tượng JSON từ cấu hình máy chủ"
                     onChange={(event) =>
                       changeRelay(
                         "paramDefaultsJson",
@@ -868,9 +863,8 @@ export default function RasManagement() {
                 <div className="flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs text-amber-200">
                   <AlertTriangle size={17} className="shrink-0" />
                   <span>
-                    Cập nhật relay có thể thay đổi trạng thái
-                    lưu trong Backend. Không được xem đây là
-                    xác nhận thiết bị vật lý đã bật hoặc tắt.
+                    Cập nhật rơ-le có thể thay đổi trạng thái lưu trên máy chủ.
+                    Hãy kiểm tra trực tiếp để biết thiết bị đang bật hay tắt.
                   </span>
                 </div>
 
@@ -881,7 +875,7 @@ export default function RasManagement() {
                     disabled={busy}
                   >
                     <Save size={16} />
-                    Save Assignment
+                    Lưu cấu hình
                   </button>
 
                   <button
@@ -890,100 +884,22 @@ export default function RasManagement() {
                     disabled={busy}
                     onClick={() => setEditingRelayNode(null)}
                   >
-                    Cancel
+                    Hủy
                   </button>
                 </div>
               </form>
             </section>
           )}
 
-          {/* NODE REORDER */}
-          <section className={panel}>
-            <div className="mb-5">
-              <h2 className="text-lg font-semibold">
-                RAS Node Display Order
-              </h2>
-
-              <p className="mt-2 text-sm text-[#526f79]">
-                Di chuyển node lên hoặc xuống.
-                Backend chỉ thay đổi Position,
-                không thay đổi Water Flow.
-              </p>
-            </div>
-
-            {orderedNodes.length === 0 ? (
-              <p className="text-sm text-[#526f79]">
-                No nodes available.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {orderedNodes.map((node, index) => (
-                  <div
-                    key={node.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-[#c9dfd9] bg-[#f7fbfa] p-3"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#147e75]/10 font-semibold text-[#147e75]">
-                        {index + 1}
-                      </div>
-
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">
-                          {nodeName(node)}
-                        </p>
-
-                        <p className="text-xs text-[#526f79]">
-                          {node.code} · {displayValue(node.type)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 gap-2">
-                      <button
-                        type="button"
-                        className={button}
-                        aria-label={`Move ${nodeName(node)} up`}
-                        title="Move up"
-                        disabled={
-                          busy ||
-                          loading ||
-                          index === 0
-                        }
-                        onClick={() => moveNode(node.id, -1)}
-                      >
-                        <ArrowUp size={16} />
-                      </button>
-
-                      <button
-                        type="button"
-                        className={button}
-                        aria-label={`Move ${nodeName(node)} down`}
-                        title="Move down"
-                        disabled={
-                          busy ||
-                          loading ||
-                          index === orderedNodes.length - 1
-                        }
-                        onClick={() => moveNode(node.id, 1)}
-                      >
-                        <ArrowDown size={16} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* WATER FLOWS */}
+          {nodes.length > 0 && <div className="grid items-start gap-5 xl:grid-cols-2">
           <section className={panel}>
             <h2 className="mb-4 text-lg font-semibold">
-              Water Flow Connections
+              Kết nối đường nước
             </h2>
 
             {flows.length === 0 ? (
               <p className="text-sm text-[#526f79]">
-                No connections found.
+                Chưa có kết nối.
               </p>
             ) : (
               <div className="space-y-3">
@@ -1005,9 +921,7 @@ export default function RasManagement() {
                     >
                       <div>
                         <span>
-                          {nodeName(from) === "Unknown node"
-                            ? flow.fromComponentId
-                            : nodeName(from)}
+                          {nodeName(from)}
                         </span>
 
                         <span className="mx-3 text-[#147e75]">
@@ -1015,21 +929,19 @@ export default function RasManagement() {
                         </span>
 
                         <span>
-                          {nodeName(to) === "Unknown node"
-                            ? flow.toComponentId
-                            : nodeName(to)}
+                          {nodeName(to)}
                         </span>
                       </div>
 
-                      <button
+                      {canManage && <button
                         type="button"
-                        className="inline-flex items-center gap-1 text-red-400 disabled:opacity-40"
+                        className="inline-flex items-center gap-1 text-red-700 disabled:opacity-40"
                         disabled={busy}
                         onClick={() => deleteFlow(flow)}
                       >
                         <Trash2 size={15} />
-                        Delete
-                      </button>
+                        Xóa
+                      </button>}
                     </div>
                   );
                 })}
@@ -1037,90 +949,16 @@ export default function RasManagement() {
             )}
           </section>
 
-          {/* CREATE FORMS */}
-          <div className="grid gap-5 xl:grid-cols-2">
-            {/* ADD NODE */}
-            <form
-              onSubmit={addNode}
-              className={`${panel} space-y-4`}
-            >
-              <h2 className="text-lg font-semibold">
-                Add RAS Node
-              </h2>
-
-              <label className="block space-y-2 text-sm">
-                <span>Node Code</span>
-                <input
-                  className={field}
-                  required
-                  value={nodeForm.nodeCode}
-                  onChange={(event) =>
-                    setNodeForm((current) => ({
-                      ...current,
-                      nodeCode: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-
-              <label className="block space-y-2 text-sm">
-                <span>Display Label</span>
-                <input
-                  className={field}
-                  required
-                  value={nodeForm.displayLabel}
-                  onChange={(event) =>
-                    setNodeForm((current) => ({
-                      ...current,
-                      displayLabel: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-
-              {/* 2026-12-01 13:52 (+07): loại thiết bị chọn trong danh mục máy chủ, không gõ tay. */}
-              <label className="block space-y-2 text-sm">
-                <span>Loại thiết bị</span>
-                <select
-                  className={field}
-                  value={nodeForm.type}
-                  onChange={(event) =>
-                    setNodeForm((current) => ({
-                      ...current,
-                      type: event.target.value,
-                    }))
-                  }
-                >
-                  <option value="">Tự nhận theo mã node</option>
-                  {RAS_COMPONENT_TYPES.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <button
-                type="submit"
-                className={primaryButton}
-                disabled={busy}
-              >
-                <Plus size={16} />
-                Add Node
-              </button>
-            </form>
-
-            {/* ADD FLOW */}
-            <form
+            {canManage && <form
               onSubmit={addFlow}
               className={`${panel} space-y-4`}
             >
               <h2 className="text-lg font-semibold">
-                Add Water Flow
+                Thêm đường nước
               </h2>
 
               <label className="block space-y-2 text-sm">
-                <span>From Node</span>
+                <span>Điểm đầu</span>
 
                 <select
                   className={field}
@@ -1133,7 +971,7 @@ export default function RasManagement() {
                     }))
                   }
                 >
-                  <option value="">Select source node</option>
+                  <option value="">Chọn điểm đầu</option>
 
                   {orderedNodes.map((node) => (
                     <option key={node.id} value={node.id}>
@@ -1144,7 +982,7 @@ export default function RasManagement() {
               </label>
 
               <label className="block space-y-2 text-sm">
-                <span>To Node</span>
+                <span>Điểm cuối</span>
 
                 <select
                   className={field}
@@ -1157,7 +995,7 @@ export default function RasManagement() {
                     }))
                   }
                 >
-                  <option value="">Select target node</option>
+                  <option value="">Chọn điểm cuối</option>
 
                   {orderedNodes.map((node) => (
                     <option key={node.id} value={node.id}>
@@ -1173,12 +1011,17 @@ export default function RasManagement() {
                 disabled={busy || nodes.length < 2}
               >
                 <Plus size={16} />
-                Add Connection
+                Thêm kết nối
               </button>
-            </form>
-          </div>
+            </form>}
+          </div>}
         </>
       )}
-    </main>
+    </section>
   );
 }
+
+Circulation.propTypes = {
+  areaId: PropTypes.string.isRequired,
+  canManage: PropTypes.bool.isRequired,
+};

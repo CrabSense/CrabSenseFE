@@ -33,7 +33,7 @@ function BoxRow({
   animateEntrance = false,
   onRowSeen,
 }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   // Preserve the initial animation decision
   // across API refresh and React re-renders.
@@ -93,6 +93,11 @@ function BoxRow({
       {/* FARMING ROW */}
       <TableCell className="text-xs text-[#416573]">
         {box.rowCode || box.rowName || "—"}
+        <span className="mt-1 block whitespace-nowrap text-[11px] text-[#526f79]">
+          {box.tierNumber && box.columnNumber
+            ? (language === "en" ? "Tier " : "Tầng ") + box.tierNumber + (language === "en" ? " · Column " : " · Cột ") + box.columnNumber
+            : language === "en" ? "Unplaced" : "Chưa xếp"}
+        </span>
       </TableCell>
 
       {/* BOX STATUS */}

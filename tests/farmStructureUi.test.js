@@ -20,11 +20,16 @@ test("Farm Admin box actions reflect occupancy and operational state", async () 
       React.createElement(SettingsProvider, null, React.createElement(component, props)),
     );
     const { default: RowForm } = await load("components/farm-management/rows/RowForm");
-    const rowForm = render(RowForm, { form: { capacity: 0 }, onChange() {} });
-    const capacity = rowForm.match(/<input[^>]+id="row-capacity"[^>]*>/)[0];
-    assert.match(capacity, /min="0"/);
-    assert.match(capacity, /max="500"/);
-    assert.match(capacity, /value="0"/);
+    const rowForm = render(RowForm, { form: { tierCount: "3", columnCount: "5" }, optional: false, onChange() {} });
+    for (const field of ["tierCount", "columnCount"]) {
+      const input = rowForm.match(new RegExp(`<input[^>]+id="row-${field}"[^>]*>`))[0];
+      assert.match(input, /min="1"/);
+      assert.match(input, /max="500"/);
+      assert.match(input, /required/);
+    }
+    assert.doesNotMatch(rowForm, /<input[^>]+id="row-capacity"/);
+    assert.match(rowForm, /<output id="row-capacity"[^>]*>15 /);
+    assert.match(rowForm, /190 × 55 × 175 cm/);
     const actions = box => (render(Row, { box }).match(/<button/g) || []).length;
     assert.equal(actions({ status: "empty" }), 1);
     assert.equal(actions({ status: "maintenance" }), 2);

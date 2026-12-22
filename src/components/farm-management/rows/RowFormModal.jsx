@@ -24,6 +24,7 @@ import farmManagementService from "@/services/farmManagementService";
 import { formatFarmMessage } from "@/utils/farmTranslations";
 
 import RowForm from "./RowForm";
+import { rowFrame } from "@/lib/rowFrame";
 
 // ============================
 // DEFAULT FORM
@@ -31,7 +32,8 @@ import RowForm from "./RowForm";
 const emptyForm = {
   name: "",
   location: "",
-  capacity: "0",
+  tierCount: "3",
+  columnCount: "5",
   sortOrder: "0",
   description: "",
 };
@@ -47,7 +49,8 @@ function buildInitialForm(row) {
   return {
     name: row.name ?? "",
     location: row.location ?? "",
-    capacity: String(row.capacity ?? 0),
+    tierCount: String(row.tierCount ?? ""),
+    columnCount: String(row.columnCount ?? ""),
     sortOrder: String(row.sortOrder ?? 0),
     description: row.description ?? "",
   };
@@ -80,6 +83,9 @@ function RowFormModal({
   // ============================
   const [form, setForm] = useState(() => buildInitialForm(null));
 
+  const frame = rowFrame(form);
+  const optional = isEdit && row.tierCount == null && row.columnCount == null &&
+    form.tierCount === "" && form.columnCount === "";
   const [saving, setSaving] = useState(false);
 
   // Local errors use translation keys.
@@ -164,14 +170,8 @@ function RowFormModal({
       return false;
     }
 
-    const capacityRaw = String(form.capacity ?? "").trim();
-
-    const capacity = Number(capacityRaw);
-
-    // Capacity must be a whole,
-    // non-negative integer.
-    if (capacityRaw === "" || !Number.isSafeInteger(capacity) || capacity < 0 || capacity > 500) {
-      setLocalError("farmRows.invalidCapacity");
+    if (!optional && !frame) {
+      setLocalError("farmRows.invalidFrame");
       return false;
     }
 
@@ -190,19 +190,9 @@ function RowFormModal({
       return false;
     }
 
-    // ============================
-    // EXISTING BOX CAPACITY RULE
-    // ============================
-    // Capacity = 0 means unlimited.
-    // For a limited capacity, do not allow
-    // fewer slots than existing boxes.
-    if (isEdit && capacity !== 0) {
-      const existingBoxes = Number(row.boxCount ?? 0);
-
-      if (capacity < existingBoxes) {
-        setLocalError("farmRows.capacityBelowBoxes", { count: existingBoxes });
-        return false;
-      }
+    if (frame && frame.capacity < Number(row?.boxCount ?? 0)) {
+      setLocalError("farmRows.capacityBelowBoxes", { count: row.boxCount });
+      return false;
     }
 
     return true;
@@ -216,7 +206,7 @@ function RowFormModal({
 
     location: normalizeOptional(form.location),
 
-    capacity: Number(form.capacity),
+    ...(frame && { tierCount: frame.tiers, columnCount: frame.columns }),
 
     sortOrder: Number(form.sortOrder),
 
@@ -291,7 +281,7 @@ function RowFormModal({
         className={[
           "max-h-[calc(100dvh-24px)]",
           "w-[calc(100%-24px)]",
-          "max-w-[580px]",
+          "sm:max-w-[580px] grid-cols-1 gap-0",
           "overflow-y-auto rounded-2xl",
           "border-[#147e75]/20",
           "bg-[#f7fbfa] p-0",
@@ -367,7 +357,7 @@ function RowFormModal({
             {/* ============================
                 INPUT FIELDS
                ============================ */}
-            <RowForm form={form} onChange={handleChange} disabled={saving} />
+            <RowForm row={row} optional={optional} form={form} onChange={handleChange} disabled={saving} />
 
             {/* ============================
                 ERROR MESSAGE
@@ -376,7 +366,7 @@ function RowFormModal({
               <Alert
                 variant="destructive"
                 role="alert"
-                className="border-red-500/20 bg-red-500/[0.06] text-red-300"
+                className="border-red-500/20 bg-red-500/[0.06] text-red-700"
               >
                 <AlertDescription>{displayError}</AlertDescription>
               </Alert>
@@ -386,7 +376,7 @@ function RowFormModal({
           {/* ============================
               MODAL FOOTER
              ============================ */}
-          <DialogFooter className="flex flex-col-reverse gap-2 border-t border-[#dcebe8] px-5 py-4 sm:flex-row sm:justify-end">
+          <DialogFooter className="sticky bottom-0 z-10 mx-0 mb-0 flex flex-row! justify-end gap-2 border-t border-[#dcebe8] bg-[#f7fbfa] px-5 py-3">
             {/* CANCEL */}
             <Button
               type="button"

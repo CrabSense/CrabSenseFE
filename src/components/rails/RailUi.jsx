@@ -4,7 +4,7 @@ import { useContext } from "react";
 import PropTypes from "prop-types";
 import { Dialog } from "radix-ui";
 import { X } from "lucide-react";
-import { buildGrid } from "./railModel";
+import { gridLayout } from "./railModel";
 import RailTheme from "./railTheme";
 import "./rails.css";
 
@@ -89,14 +89,15 @@ ConfirmModal.propTypes = {
 };
 
 /** Lưới ô theo tầng và cột. renderCell trả { tone, title, lines, selected, disabled, label }. */
-export function SlotGrid({ tiers, columns, slots, renderCell, onSelect }) {
+export function SlotGrid({ tiers, columns, slots, renderCell, onSelect, linkedToRow = false }) {
+  const { rows, bottomUp } = gridLayout(tiers, columns, slots, linkedToRow);
   return (
     <div className="rail-grid-scroll" role="region" aria-label="Lưới ô của khung ray" tabIndex={0}>
       <div className="rail-grid" style={{ gridTemplateColumns: "64px repeat(" + columns + ", minmax(104px, 1fr))" }}>
         <span aria-hidden="true" />
         {Array.from({ length: columns }, (_, column) => <span key={column} className="rail-grid-head">Cột {column + 1}</span>)}
-        {buildGrid(tiers, columns, slots).map((row, tier) => [
-          <span key={"tier" + tier} className="rail-grid-head rail-grid-tier">Tầng {tier + 1}</span>,
+        {rows.map((row, tier) => [
+          <span key={"tier" + tier} className="rail-grid-head rail-grid-tier">Tầng {bottomUp ? tiers - tier : tier + 1}</span>,
           ...row.map(cell => {
             const view = renderCell(cell);
             return (
@@ -114,6 +115,7 @@ export function SlotGrid({ tiers, columns, slots, renderCell, onSelect }) {
   );
 }
 SlotGrid.propTypes = {
+  linkedToRow: PropTypes.bool,
   tiers: PropTypes.number.isRequired,
   columns: PropTypes.number.isRequired,
   slots: PropTypes.array.isRequired,

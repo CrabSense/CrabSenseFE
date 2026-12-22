@@ -110,18 +110,18 @@ export function railStatusNotes(rail) {
   if (fault) {
     notes.push({ key: "error", tone: "bad", title: "Lỗi chuyển động", tab: "calibration", ...fault });
   }
-  if (rail.online === false) {
+  if (rail.online === false && (!rail.connection || ["Offline", "KioskOffline"].includes(rail.connection.state))) {
     notes.push({
       key: "offline", tone: "warn", title: "Mất kết nối", tab: "status",
       why: "Kiosk hoặc mạch không gửi tin trong khoảng thời gian cho phép.",
-      fix: "Kiểm tra Kiosk đang chạy, mạch còn nguồn và Wi-Fi. Khi có tin trở lại, dòng Kết nối trên thẻ Trạng thái đổi thành đang kết nối.",
+      fix: "Kiểm tra Kiosk, nguồn điện của mạch và Wi-Fi. Khi có tín hiệu, trạng thái sẽ tự cập nhật.",
     });
   }
-  if (!rail.kioskId) {
+  if (!rail.kioskId && (!rail.connection || rail.connection.state === "Unlinked")) {
     notes.push({
       key: "kiosk", tone: "warn", title: "Chưa ghép Kiosk", tab: null,
       why: "Khung chưa gắn máy Kiosk nên lệnh và ảnh không đi được.",
-      fix: "Nhờ quản trị hệ thống ghép Kiosk trên trang khung ray của hệ thống.",
+      fix: "Chọn Kết nối Kiosk trên trang Khung ray camera và chọn Kiosk cùng khu.",
     });
   }
   if (rail.schedulePaused) {
@@ -302,9 +302,10 @@ function placesByStop(tiers, columns, slots) {
   return places;
 }
 
-export function buildGrid(tiers, columns, slots = []) {
+export function gridLayout(tiers, columns, slots = [], linkedToRow = false) {
   const byCell = new Map(slots.map(slot => [slot.tier + ":" + slot.column, slot]));
-  const places = placesByStop(tiers, columns, slots);
+  // The rack's physical tier and column are authoritative, even after every stop is measured.
+  const places = linkedToRow ? null : placesByStop(tiers, columns, slots);
   const rows = Array.from({ length: Math.max(0, tiers) }, () => Array(Math.max(0, columns)).fill(null));
   rows.forEach((_, tier) => {
     for (let column = 0; column < columns; column++) {
@@ -314,11 +315,17 @@ export function buildGrid(tiers, columns, slots = []) {
       rows[row][at % columns] = { tier, column, key, name: cellName(row, at % columns), slot: byCell.get(key) || null };
     }
   });
-  return rows;
+  const bottomUp = linkedToRow;
+  return { rows: bottomUp ? rows.reverse() : rows, bottomUp };
+}
+
+export function buildGrid(tiers, columns, slots = []) {
+  return gridLayout(tiers, columns, slots).rows;
 }
 
 /** Tên ô của một hộp theo chỗ vẽ trên lưới. */
-export const slotCellName = (tiers, columns, slots, slot) =>
+export const slotCellName = (tiers, columns, slots, slot, linkedToRow = false) =>
+  linkedToRow ? cellName(slot.tier, slot.column) :
   buildGrid(tiers, columns, slots).flat().find(cell => cell.key === slot.tier + ":" + slot.column)?.name
     || cellName(slot.tier, slot.column);
 
@@ -398,6 +405,8 @@ export function viewMm(value) {
 }
 export function viewPose(rail) {
   if (!rail || rail.positionX == null || rail.positionZ == null) return null;
+  // A rack uses the same absolute X/Z in goto, the Kiosk report and the stored stop.
+  if (rail.farmingRowId) return { x: Number(rail.positionX), z: Number(rail.positionZ) };
   return { x: viewMm(rail.positionX), z: viewMm(rail.positionZ) };
 }
 export function machineJog(distance) {
@@ -508,7 +517,20 @@ export function jogBlockReason(rail) {
 }
 
 // 2026-12-01 10:38 (+07): đưa camera tới điểm cần đã đặt gốc, vì mạch đi theo tọa độ.
+export function rackHomeBlock(rail) {
+  if (rail.controlDisabled) return "Máy chủ đang khóa điều khiển phần cứng.";
+  if (rail.enabled === false) return "Khung đang bị tạm khóa.";
+  if (!rail.online) return "Chờ Kiosk và controller trực tuyến.";
+  return jogBlockReason(rail);
+}
+
 export function moveBlockReason(rail) {
+  if (rail?.farmingRowId) {
+    return rackHomeBlock(rail)
+      || ((!rail.homed || !rail.lastHomedAt || rail.error) && "Đưa ray về gốc trước khi di chuyển.")
+      || (!(rail.maxX > 0 && rail.maxZ > 0) && "Lưu hành trình X và Z trước khi di chuyển.")
+      || (!viewPose(rail) && "Chưa nhận được vị trí camera.") || "";
+  }
   const blocked = jogBlockReason(rail);
   if (blocked) return blocked;
   return !rail.homed || rail.error ? (rail.limitsEnabled ? "Tự tìm gốc và đo khung trước khi đưa camera tới điểm." : "Đặt gốc trước khi đưa camera tới điểm.") : "";
@@ -609,6 +631,9 @@ export function boxMoveBlockReason(rail, slot) {
   const blocked = moveBlockReason(rail);
   if (blocked) return blocked;
   if (!viewPose(rail)) return "Chưa rõ vị trí camera.";
+  if (rail.farmingRowId) {
+    return slot.stopStatus === "valid" ? checkStop(slot.stopX, slot.stopZ, rail.maxX, rail.maxZ) : "Cần đo lại điểm dừng của hộp.";
+  }
   const seen = { ...rail, positionX: viewMm(rail.positionX), positionZ: viewMm(rail.positionZ) };
   return ["x", "z"].map(axis => {
     const target = Number(axis === "z" ? slot.stopZ : slot.stopX);

@@ -5,6 +5,8 @@ import PropTypes from "prop-types";
 import {
   BarChart3,
   Warehouse,
+  MapPinned,
+  Box,
   Gauge,
   MonitorDot,
   Settings,
@@ -33,6 +35,8 @@ const NAV = {
   analytics: { to: "/analytics", labelKey: "nav.analytics", icon: BarChart3 },
   waterBench: { to: "/water-bench", labelKey: "nav.waterBench", icon: FlaskConical, adminOnly: true, end: false },
   farmManagement: { to: "/farm-management", labelKey: "nav.farmManagement", icon: Warehouse },
+  farmMap: { to: "/farm-map", labelKey: "nav.farmMap", icon: MapPinned, adminOnly: true },
+  simulation: { to: "/simulation-3d", labelKey: "nav.simulation", icon: Box, adminOnly: true },
   // 2026-11-30 00:25 (+07): Quản trị viên trại xếp hộp vào ô khung ray; cũng là nơi thiết lập và điều khiển khung.
   railSetup: { to: "/rail-setup", labelKey: "nav.railSetup", icon: MoveHorizontal, adminOnly: true },
   users: { to: "/farm-users", labelKey: "nav.employeeManagement", icon: UsersRound, adminOnly: true },
@@ -47,7 +51,7 @@ const NAV = {
 const FARM_GROUPS = [
   { labelKey: "nav.farmGroupOverview", items: [NAV.dashboard] },
   { labelKey: "nav.farmGroupMonitoring", items: [NAV.monitoring, NAV.analytics, NAV.waterBench] },
-  { labelKey: "nav.farmGroupOperations", items: [NAV.farmManagement, NAV.railSetup, NAV.ras, NAV.users] },
+  { labelKey: "nav.farmGroupOperations", items: [NAV.farmManagement, NAV.farmMap, NAV.simulation, NAV.railSetup, NAV.ras, NAV.users] },
   { labelKey: "nav.farmGroupAlerts", items: [NAV.alerts, NAV.thresholds, NAV.reports] },
   { labelKey: "nav.farmGroupPreferences", items: [NAV.settings] },
 ];

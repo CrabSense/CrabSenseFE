@@ -3,7 +3,7 @@ import fetchAPI from "./api";
 
 function unwrap(response) {
   if (!response?.success) {
-    throw new Error(response?.message || "API request failed.");
+    throw new Error(response?.message || "Không thể thực hiện yêu cầu về hệ thống tuần hoàn.");
   }
 
   return response.data;
@@ -12,9 +12,28 @@ function unwrap(response) {
 const areaPath = (areaId) =>
   `/areas/${encodeURIComponent(areaId)}/ras-flow`;
 
+const equipmentPath = (areaId, nodeId, equipmentId) =>
+  `${areaPath(areaId)}/nodes/${encodeURIComponent(nodeId)}/equipment` +
+  (equipmentId ? `/${encodeURIComponent(equipmentId)}` : "");
+
 const rasService = {
-  async getDiagram(areaId) {
-    return unwrap(await fetchAPI(areaPath(areaId)));
+  async getDiagram(areaId, signal) {
+    return unwrap(await fetchAPI(areaPath(areaId), { signal, cache: "no-store" }));
+  },
+
+  async createFromTemplate(areaId) {
+    return unwrap(await fetchAPI(`${areaPath(areaId)}/template`, { method: "POST" }));
+  },
+
+  async saveEquipment(areaId, nodeId, itemId, payload) {
+    return unwrap(await fetchAPI(equipmentPath(areaId, nodeId, itemId), {
+      method: itemId ? "PUT" : "POST",
+      body: JSON.stringify(payload),
+    }));
+  },
+
+  async deleteEquipment(areaId, nodeId, itemId) {
+    return unwrap(await fetchAPI(equipmentPath(areaId, nodeId, itemId), { method: "DELETE" }));
   },
 
   async addNode(areaId, payload) {

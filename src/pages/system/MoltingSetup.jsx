@@ -132,6 +132,7 @@ export default function MoltingSetup() {
     }
   }
   const sourceText = {
+    local: "BE đang dùng AI trên máy này. Địa chỉ lưu cho cả hệ thống vẫn được giữ riêng.",
     database: "Đang dùng cấu hình lưu từ trang này.",
     config: "Đang dùng biến môi trường trên VPS (trang này không ghi đè được).",
     none: "Chưa có cấu hình nào.",
