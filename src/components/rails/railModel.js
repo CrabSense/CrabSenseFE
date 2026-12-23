@@ -81,7 +81,7 @@ export function railFaultHelp(rail) {
     || "Mạch đã dừng khẩn cấp nên gốc không còn tin được.";
   const homeInstruction = rail.limitsEnabled
     ? "Kiểm tra bốn công tắc và dây NC; khi các công tắc đã đóng, dùng Tự tìm gốc và đo khung."
-    : "Vào thẻ Hiệu chuẩn, kiểm tra ray không kẹt rồi đặt gốc lại.";
+    : "Kiểm tra dây NC và bật bảo vệ bốn công tắc ở thẻ Hiệu chuẩn trước khi chạy ray.";
   return {
     why,
     fix: homeInstruction,
@@ -149,7 +149,7 @@ export function railStatusNotes(rail) {
     notes.push({
       key: "unhomed", tone: "warn", title: "Chưa về gốc", tab: "calibration",
       why: "Khung chưa có gốc tin được, lệnh đi tới điểm và lịch chụp chưa chạy.",
-      fix: rail.limitsEnabled ? "Kiểm tra công tắc rồi bấm Tự tìm gốc và đo khung ở thẻ Hiệu chuẩn." : "Đưa cụm camera về vạch gốc rồi vào thẻ Hiệu chuẩn bấm Đặt gốc.",
+      fix: rail.limitsEnabled ? "Kiểm tra công tắc rồi bấm Tự tìm gốc và đo khung ở thẻ Hiệu chuẩn." : "Bật bảo vệ bốn công tắc NC ở thẻ Hiệu chuẩn, rồi tự tìm gốc.",
     });
   }
   return notes.map(note => ({ ...note, action: NOTE_TAB[note.tab] || "" }));
@@ -162,6 +162,9 @@ export const JOB_LABELS = {
   goto: "Đưa camera tới điểm",
   release: "Nhả động cơ",
   hold: "Khóa động cơ",
+  limits_on: "Bật bảo vệ công tắc",
+  limits_off: "Tắt bảo vệ công tắc",
+  limits_reset: "Xóa lỗi công tắc",
   immediate: "Chụp theo yêu cầu",
   scheduled: "Chụp theo lịch",
   makeup: "Chụp bù hộp lỗi",
@@ -512,6 +515,8 @@ export function jogPastFrame(rail, axis, distance) {
 /** Lý do không bấm được các nút điều khiển; chuỗi rỗng là bấm được. */
 export function jogBlockReason(rail) {
   if (!rail) return "Chưa có trạng thái khung.";
+  if (rail.limitsEnabled !== true) return "Bật bảo vệ bốn công tắc NC trước khi chạy ray.";
+  if (rail.limitOpen !== 0) return "Có công tắc biên đang hở hoặc chưa nhận được trạng thái. Kiểm tra trước khi chạy ray.";
   if (rail.currentKind) return "Khung đang chạy: " + jobLabel(rail.currentKind).toLowerCase() + ".";
   return rail.motorsReleased ? "Đang chỉnh tay. Bấm Khóa động cơ để điều khiển bằng nút." : "";
 }

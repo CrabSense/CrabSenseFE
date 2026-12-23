@@ -54,6 +54,7 @@ export default function LiveProgress({ rail, slots }) {
                 <Pill tone={out.tone}>{out.text}</Pill>
                 {seconds(run) && <span className="rail-note"> · {seconds(run)}</span>}
                 {run.attempts > 0 && <span className="rail-note"> · thử lại {run.attempts} lần</span>}
+                {run.reason && <span className="rail-alert"> · {run.reason}</span>}
                 {run.mediaAssetId && <> · <RunPhoto mediaId={run.mediaAssetId} label={(run.boxCode || "") + " " + formatWhen(run.startedAt)} /></>}
               </span>
             </li>

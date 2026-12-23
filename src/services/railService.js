@@ -163,6 +163,7 @@ const railService = {
   saveCaptureSettings: (railId, body) => request(rail(railId) + "/capture-settings", { method: "PUT", body }),
   // 2026-11-30 22:58 (+07): bật (true) hoặc tắt (false) chế độ chỉnh tay.
   setManualMode: (railId, enabled) => request(rail(railId) + "/manual-mode", { method: "POST", body: { enabled } }),
+  setLimitSwitches: (railId, action) => request(rail(railId) + "/limit-switches", { method: "POST", body: { action } }),
 
   // Lịch sử
   runs: (railId, filter, signal) => list(rail(railId) + "/runs", { params: filter, signal }),
