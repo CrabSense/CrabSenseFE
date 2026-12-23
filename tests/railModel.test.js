@@ -104,7 +104,7 @@ test("rail state puts faults before connection and work", () => {
   assert.equal(railFaultHelp(rail), null);
   assert.match(railFaultHelp({ error: true, homed: false }).why, /dừng khẩn/);
   assert.equal(railFaultHelp({ error: true, errorReason: "Kẹt", homed: false }).why, "Kẹt");
-  assert.match(railFaultHelp({ error: true, homed: false }).fix, /đặt gốc/);
+  assert.match(railFaultHelp({ error: true, homed: false }).fix, /bảo vệ bốn công tắc/);
   const ready = { error: false, online: true, homed: true, enabled: true, kioskId: "k", schedulePaused: false, gap: false, motorsReleased: false };
   assert.deepEqual(railStatusNotes(ready).map(n => n.key), []);
   assert.deepEqual(
@@ -156,7 +156,7 @@ test("speed percent shows the real travel speed of both axes", () => {
 });
 
 test("hand mode blocks the move buttons and is shown", () => {
-  const rail = { error: false, online: true, homed: false, currentKind: null, motorsReleased: true };
+  const rail = { error: false, online: true, homed: false, currentKind: null, motorsReleased: true, limitsEnabled: true, limitOpen: 0 };
   assert.equal(railState(rail).key, "manual");
   assert.match(jogBlockReason(rail), /chỉnh tay/);
   assert.equal(motorMode(rail).key, "released");
@@ -247,9 +247,9 @@ test("AI camera options include rail controllers without their own camera", () =
 
 // 2026-12-01 10:38 (+07): đưa camera tới điểm.
 test("moving to a point needs the origin and saved limits", () => {
-  const rail = { homed: true, error: false, currentKind: null, motorsReleased: false };
+  const rail = { homed: true, error: false, currentKind: null, motorsReleased: false, limitsEnabled: true, limitOpen: 0 };
   assert.equal(moveBlockReason(rail), "");
-  assert.match(moveBlockReason({ ...rail, homed: false }), /Đặt gốc/);
+  assert.match(moveBlockReason({ ...rail, homed: false }), /tìm gốc/);
   assert.match(moveBlockReason({ ...rail, currentKind: "goto" }), /đang chạy/);
   assert.match(checkTarget(20, 20, 0, 0), /Lưu giới hạn/);
   assert.equal(checkTarget(20, 20, 800, 600), "");
@@ -267,7 +267,7 @@ test("rail summary counts placed, switched off and scheduled boxes", () => {
 });
 
 // 2026-12-01 18:19 (+07): đưa camera tới hộp bằng lệnh nhích.
-const atOrigin = { online: true, homed: true, positionX: 0, positionZ: 0, maxX: 630, maxZ: 450 };
+const atOrigin = { online: true, homed: true, positionX: 0, positionZ: 0, maxX: 630, maxZ: 450, limitsEnabled: true, limitOpen: 0 };
 const boxAt = (stopX, stopZ) => ({ boxId: "b", stopX, stopZ });
 
 /** Mạch giả: vị trí máy đếm ngược, nhận đúng quãng được gửi. */
@@ -300,7 +300,7 @@ test("chặn đưa camera tới hộp khi chưa an toàn", () => {
   assert.match(boxMoveBlockReason(atOrigin, boxAt(null, null)), /chưa có điểm/);
   assert.match(boxMoveBlockReason({ ...atOrigin, online: false }, boxAt(1, 1)), /mất kết nối/);
   assert.match(boxMoveBlockReason({ ...atOrigin, enabled: false }, boxAt(1, 1)), /tạm khóa/);
-  assert.match(boxMoveBlockReason({ ...atOrigin, homed: false }, boxAt(1, 1)), /Đặt gốc/);
+  assert.match(boxMoveBlockReason({ ...atOrigin, homed: false }, boxAt(1, 1)), /tìm gốc/);
   assert.match(boxMoveBlockReason({ ...atOrigin, currentKind: "capture" }, boxAt(1, 1)), /đang chạy/);
   assert.match(boxMoveBlockReason({ ...atOrigin, motorsReleased: true }, boxAt(1, 1)), /chỉnh tay/);
   assert.match(boxMoveBlockReason(atOrigin, boxAt(700, 100)), /Vượt khổ khung/);
@@ -337,12 +337,12 @@ test("quãng dài ở tốc độ thấp được chờ lâu hơn 2 phút", () =
 
 // 2026-12-01 19:12 (+07): điều kiện bấm "Chạy lịch ngay".
 test("run now needs an idle homed rail, an active schedule and a box with a stop", () => {
-  const rail = { online: true, homed: true, schedulePaused: false };
+  const rail = { online: true, homed: true, schedulePaused: false, limitsEnabled: true, limitOpen: 0 };
   const slots = [{ enabled: true, paused: false, stopStatus: "valid" }];
   assert.equal(runNowBlockReason(rail, slots), "");
   assert.match(runNowBlockReason({ ...rail, schedulePaused: true }, slots), /Cho lịch chạy lại/);
   assert.match(runNowBlockReason({ ...rail, online: false }, slots), /mất kết nối/);
-  assert.match(runNowBlockReason({ ...rail, homed: false }, slots), /Đặt gốc/);
+  assert.match(runNowBlockReason({ ...rail, homed: false }, slots), /tìm gốc/);
   assert.match(runNowBlockReason({ ...rail, currentKind: "scheduled" }, slots), /đang chạy/);
   assert.match(runNowBlockReason(rail, [{ enabled: false, stopStatus: "valid" }]), /Chưa có hộp/);
   assert.match(runNowBlockReason(null, slots), /trạng thái/);

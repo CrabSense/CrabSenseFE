@@ -6,6 +6,7 @@ import { boxMoveBlockReason, gridLayout, moveBlockReason, rackHomeBlock, viewPos
 const rail = {
   farmingRowId: "a", enabled: true, online: true, homed: true, lastHomedAt: "2026-12-01T00:00:00Z",
   tiers: 3, columns: 5, maxX: 1800, maxZ: 900, positionX: 801, positionZ: 452,
+  limitsEnabled: true, limitOpen: 0,
 };
 const slots = Array.from({ length: 15 }, (_, i) => ({ boxId: i + 1, tier: Math.floor(i / 5), column: i % 5 }));
 const marks = { lowerLeft: { x: 100, z: 150 }, lowerRight: { x: 1500, z: 154 }, upperLeft: { x: 102, z: 750 } };

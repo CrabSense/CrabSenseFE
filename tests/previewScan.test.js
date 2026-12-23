@@ -5,6 +5,7 @@ import { nextPreviewRound, previewPairs, previewBlocked, previewKey, previewRout
 const rail = {
   id: "A", farmingRowId: "row", online: true, homed: true, enabled: true, lastHomedAt: "2026-12-18T05:00:00Z",
   maxX: 1900, maxZ: 900, positionX: 0, positionZ: 0, speedPercent: 50, schedulePaused: true,
+  limitsEnabled: true, limitOpen: 0,
 };
 const slots = Array.from({ length: 15 }, (_, i) => ({
   boxId: i + 1, boxCode: "H" + (i + 1), tier: Math.floor(i / 5), column: i % 5,
