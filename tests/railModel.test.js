@@ -417,6 +417,6 @@ test("runOutcome nói rõ đã lưu ảnh, thiếu ảnh, hụt và đang chạy
   assert.deepEqual(runOutcome(done), { tone: "ok", text: "Đã chụp và lưu ảnh", saved: true });
   assert.equal(runOutcome({ ...done, mediaAssetId: null }).saved, false);
   assert.equal(runOutcome({ kind: "home", phase: "done", finishedAt: "x" }).text, "Hoàn tất");
-  assert.match(runOutcome({ kind: "scheduled", phase: "gap", attempts: 3, reason: "camera lỗi", finishedAt: "x" }).text, /3 lần thử: camera lỗi/);
+  assert.equal(runOutcome({ kind: "scheduled", phase: "gap", attempts: 3, reason: "camera lỗi", finishedAt: "x" }).text, "Hụt ảnh sau 3 lần thử");
   assert.equal(runOutcome({ kind: "scheduled", phase: "stopped" }).tone, "busy");
 });
