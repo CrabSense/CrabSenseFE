@@ -188,9 +188,16 @@ export function trainScript({ repoDir = "", device = "0", normalJson = "", moltJ
 export function ngrokScript(port = DEFAULT_PORT) {
   return [
     "& {",
-    "if (-not (Get-Command ngrok -ErrorAction SilentlyContinue)) { winget install -e --id Ngrok.Ngrok --accept-package-agreements --accept-source-agreements }",
+    "# 2026-12-23: winget có thể cài ngrok nhưng PowerShell hiện tại chưa làm mới PATH.",
+    "$ngrok = Get-Command ngrok -ErrorAction SilentlyContinue",
+    "if (-not $ngrok) { winget install -e --id Ngrok.Ngrok --accept-package-agreements --accept-source-agreements }",
+    "if (-not $ngrok) { $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') }",
+    "if (-not $ngrok) { $ngrok = Get-Command ngrok -ErrorAction SilentlyContinue }",
+    "if (-not $ngrok) { $candidate = Join-Path $env:LOCALAPPDATA 'Microsoft\\WinGet\\Links\\ngrok.exe'; if (Test-Path $candidate) { $ngrok = Get-Item $candidate } }",
+    "if (-not $ngrok) { Write-Host '[LOI] Không tìm thấy ngrok sau khi cài. Mở PowerShell mới rồi chạy lại Bước 2.'; return }",
+    "$ngrokExe = if ($ngrok.Source) { $ngrok.Source } else { $ngrok.FullName }",
     "Write-Host 'Cập nhật ngrok (ERR_NGROK_121 nếu agent < 3.30.0)…'",
-    "ngrok update",
+    "& $ngrokExe update",
     "if ($LASTEXITCODE -ne 0) { winget upgrade -e --id Ngrok.Ngrok --accept-package-agreements --accept-source-agreements }",
     "$cfg = @((Join-Path $env:LOCALAPPDATA 'ngrok\\ngrok.yml'), (Join-Path $HOME '.ngrok2\\ngrok.yml')) | Where-Object { Test-Path $_ }",
     "$hasToken = $false",
@@ -200,11 +207,11 @@ export function ngrokScript(port = DEFAULT_PORT) {
     "  Start-Process 'https://dashboard.ngrok.com/get-started/your-authtoken'",
     "  $token = Read-Host 'authtoken ngrok'",
     "  if (-not $token) { Write-Host '[LOI] Thiếu authtoken.'; return }",
-    "  ngrok config add-authtoken $token",
+    "  & $ngrokExe config add-authtoken $token",
     "  if ($LASTEXITCODE -ne 0) { Write-Host '[LOI] ngrok config add-authtoken thất bại.'; return }",
     "}",
     "Write-Host 'Copy dòng Forwarding https://….ngrok-free.app, dán Bước 3, bấm Lưu lên hệ thống. Để cửa sổ này mở.'",
-    "ngrok http 127.0.0.1:" + Number(port),
+    "& $ngrokExe http 127.0.0.1:" + Number(port),
     "}",
   ].join("\n");
 }

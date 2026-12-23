@@ -62,10 +62,12 @@ test("tunnel script points at the local port", () => {
 
 test("ngrok script points at the local port and reminds to save https url", () => {
   const text = ngrokScript(8123);
-  assert.ok(text.includes("ngrok http 127.0.0.1:8123"));
-  assert.ok(text.includes("ngrok update"));
+  assert.ok(text.includes("& $ngrokExe http 127.0.0.1:8123"));
+  assert.ok(text.includes("& $ngrokExe update"));
+  assert.ok(text.includes("Get-Command ngrok"));
+  assert.ok(text.includes("Microsoft\\WinGet\\Links\\ngrok.exe"));
   assert.ok(text.includes("ERR_NGROK_121"));
-  assert.ok(text.includes("ngrok config add-authtoken $token"));
+  assert.ok(text.includes("& $ngrokExe config add-authtoken $token"));
   assert.ok(text.includes("Read-Host 'authtoken ngrok'"));
   assert.ok(text.includes("ERR_NGROK_4018"));
   assert.ok(text.includes("Lưu lên hệ thống"));
