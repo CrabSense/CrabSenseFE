@@ -6,8 +6,18 @@ import {
   daysText, minuteToTime, railErrorMessage, railState, speedMm, speedText, timeToMinute, jobLabel, padMoves, machineJog, viewMm, viewPose, zoneFromCorners, zoneFromPoints, planeExtent, planeDot,
   JOG_STEP_MIN, JOG_STEP_MAX, JOG_UNHOMED_MAX, jogStepCap, motionFailReason,
   jogBlockReason, jogPastFrame, motorMode, crabText, slotList, boxLegs, boxMoveBlockReason, driveToBox, jogWaitMs, aiCameraOptions, idleBoards, railFaultHelp, railStatusNotes,
-  moveBlockReason, checkTarget, railSummary, DEFAULT_ZONE_MARKS, defaultStop, jobSteps, runOutcome, runNowBlockReason, decodeCorners, encodeCorners,
+  moveBlockReason, checkTarget, railSummary, DEFAULT_ZONE_MARKS, defaultStop, jobSteps, runOutcome, runNowBlockReason, decodeCorners, encodeCorners, jogDirectionBlocked,
 } from "../src/components/rails/railModel.js";
+
+test("manual jog blocks only directions whose switches are open", () => {
+  const directions = ["left", "right", "down", "up"];
+  for (let mask = 0; mask < 16; mask++) {
+    const rail = { online: true, limitsEnabled: true, limitOpen: mask };
+    assert.equal(jogBlockReason(rail, true), "");
+    assert.deepEqual(directions.filter(direction => jogDirectionBlocked(rail, direction)),
+      directions.filter((_, index) => mask & (1 << index)));
+  }
+});
 
 test("schedule time and weekdays", () => {
   assert.equal(minuteToTime(0), "00:00");
@@ -171,7 +181,7 @@ test("manual rail controls remain available when NC protection is explicitly off
   const rail = { error: false, online: true, homed: false, currentKind: null, motorsReleased: false, limitsEnabled: false, limitOpen: 2 };
   assert.equal(jogBlockReason(rail), "");
   assert.equal(jogBlockReason({ ...rail, limitsEnabled: null }), "Chưa nhận trạng thái bảo vệ NC từ ESP.");
-  assert.match(jogBlockReason({ ...rail, limitsEnabled: true, limitOpen: 2 }), /công tắc biên đang hở/);
+  assert.match(jogBlockReason({ ...rail, limitsEnabled: true, limitOpen: 2 }), /biên phải đang báo hở/);
 });
 
 // 2026-11-30 23:04 (+07): cua trong hộp và thứ tự chụp.

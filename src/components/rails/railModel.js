@@ -413,6 +413,10 @@ export function viewPose(rail) {
 export function machineJog(distance) {
   return -Number(distance);
 }
+export function jogDirectionBlocked(rail, direction) {
+  const bit = { left: 1, right: 2, down: 4, up: 8 }[direction];
+  return rail.limitsEnabled === true && Boolean(rail.limitOpen & bit);
+}
 export function padMoves(step) {
   return {
     up: { axis: "z", distance: step },
@@ -511,11 +515,16 @@ export function jogPastFrame(rail, axis, distance) {
 }
 
 /** Lý do không bấm được các nút điều khiển; chuỗi rỗng là bấm được. */
-export function jogBlockReason(rail) {
+export function jogBlockReason(rail, allowOpenLimits = false) {
   if (!rail) return "Chưa có trạng thái khung.";
+  if (rail.online === false) return "Mất kết nối. Chưa đọc được trạng thái công tắc hiện tại.";
   if (rail.limitsEnabled !== false) {
     if (rail.limitsEnabled == null) return "Chưa nhận trạng thái bảo vệ NC từ ESP.";
-    if (rail.limitOpen !== 0) return "Có công tắc biên đang hở hoặc chưa nhận được trạng thái. Kiểm tra trước khi chạy ray.";
+    if (rail.limitOpen == null) return "Chưa nhận trạng thái bốn công tắc từ ESP.";
+    if (!allowOpenLimits && rail.limitOpen !== 0) {
+      const names = ["trái", "phải", "dưới", "trên"].filter((_, i) => rail.limitOpen & (1 << i));
+      return `Công tắc biên ${names.join(", ")} đang báo hở. Khi cả bốn biên đóng, có thể gửi lệnh tay mới.`;
+    }
   }
   if (rail.currentKind) return "Khung đang chạy: " + jobLabel(rail.currentKind).toLowerCase() + ".";
   return rail.motorsReleased ? "Đang chỉnh tay. Bấm Khóa động cơ để điều khiển bằng nút." : "";
@@ -562,6 +571,9 @@ export function checkTarget(x, z, maxX, maxZ) {
 export function motorMode(rail) {
   if (!rail.online) return { key: "unknown", label: "Chưa rõ chế độ (mất kết nối)", tone: "neutral" };
   if (rail.motorsReleased) return { key: "released", label: "Đang chỉnh tay · động cơ đã nhả", tone: "warn" };
+  if (!rail.currentKind && rail.limitsEnabled === true && rail.limitOpen > 0) {
+    return { key: "held", label: "Đã dừng · động cơ giữ lực", tone: "warn" };
+  }
   return { key: "held", label: "Động cơ đang giữ lực", tone: "ok" };
 }
 

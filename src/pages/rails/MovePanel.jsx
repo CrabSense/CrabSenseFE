@@ -19,8 +19,8 @@ import CameraPreview from "../../components/rails/CameraPreview";
 import LiveProgress from "./LiveProgress";
 import {
   formatMm, jobLabel, jogBlockReason, jogPastFrame, JOG_STEP_MIN, jogStepCap, machineJog, motorMode,
-  moveBlockReason, rackHomeBlock, viewPose,
-  padMoves, phaseInfo, jogWaitMs,
+  rackHomeBlock, viewPose,
+  padMoves, phaseInfo, jogWaitMs, jogDirectionBlocked,
 } from "../../components/rails/railModel";
 
 const ARROWS = [
@@ -53,7 +53,9 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
   const [confirmRelease, setConfirmRelease] = useState(false);
   const [confirmZero, setConfirmZero] = useState(false);
   const [confirmLimitOff, setConfirmLimitOff] = useState(false);
-  const blocked = linked ? moveBlockReason(rail) : jogBlockReason(rail);
+  const blocked = rail.controlDisabled || rail.enabled === false
+    ? "Khung đang bị khóa điều khiển."
+    : jogBlockReason(rail, true);
   const homeBlocked = linked ? rackHomeBlock(rail) : (!rail.online ? "Mất kết nối." : jogBlockReason(rail));
   const switchBlocked = rail.limitsEnabled === true && (rail.limitOpen ?? 0) !== 0;
   const limitNames = [[1, "Trái"], [2, "Phải"], [4, "Dưới"], [8, "Trên"]];
@@ -74,13 +76,8 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
   const move = (moveAxis, value) => {
     const over = jogPastFrame(seen, moveAxis, value);
     if (over) { run(() => Promise.reject(new Error(over))); return; }
-    if (linked) {
-      const target = { ...pose, [moveAxis]: Number((pose[moveAxis] + value).toFixed(2)) };
-      run(() => railService.moveTo(rail.id, target.x, target.z), "Camera đã tới X " + formatMm(target.x) + " · Z " + formatMm(target.z) + " mm.");
-    } else {
-      run(() => railService.jog(rail.id, moveAxis, machineJog(value), jogWaitMs(speed, moveAxis, value)),
-        "Khung đã dịch trục " + moveAxis.toUpperCase() + " " + formatMm(value) + " mm.");
-    }
+    run(() => railService.jog(rail.id, moveAxis, machineJog(value), jogWaitMs(speed, moveAxis, value)),
+      "Khung đã dịch trục " + moveAxis.toUpperCase() + " " + formatMm(value) + " mm.");
   };
   const saveSpeed = async value => {
     queued.current = value;
@@ -118,7 +115,7 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
               {name}: {rail.limitOpen == null ? "Chưa rõ" : rail.limitOpen & bit ? "Hở / chạm biên" : "Đóng"}
             </Pill>)}
           </div>
-          {switchBlocked && <p className="rail-alert">Bảo vệ NC đang bật và có biên hở/chạm. ESP khóa chạy; khi tắt bảo vệ, nút điều khiển sẽ dùng được nhưng ray không tự dừng tại biên.</p>}
+          {switchBlocked && rail.online && <p className="rail-warning">Biên đang hở: {limitNames.filter(([bit]) => rail.limitOpen & bit).map(([, name]) => name.toLowerCase()).join(", ")}. Hướng đi vào các biên này bị khóa.</p>}
           {(rail.limitOpen ?? 0) !== 0 && rail.limitsEnabled === false && <p className="rail-warning">Bảo vệ NC đang tắt. Trạng thái biên vẫn được hiển thị; có thể điều khiển thủ công nhưng phải tự dừng trước cuối ray.</p>}
           {rail.limitsEnabled == null && <p className="rail-warning">Kiosk chưa gửi trạng thái công tắc từ ESP. Kiểm tra phiên bản firmware và kết nối.</p>}
           <div className="rail-actions">
@@ -132,7 +129,6 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
           <ActionMessage error={limitAction.error} notice={limitAction.notice} />
         </section>
         <LiveProgress rail={rail} slots={slots} />
-        {switchBlocked && rail.limitsEnabled === true && <p className="rail-alert">ESP đã khóa chuyển động do công tắc biên. Nút Dừng vẫn dùng được.</p>}
         {rail.limitsEnabled && rail.homed && <p className="rail-note">Khổ ray đo từ công tắc: X {formatMm(rail.maxX)} mm × Z {formatMm(rail.maxZ)} mm. Mỗi đầu chừa vùng an toàn 5 mm.</p>}
         {rail.currentKind === "home" && rail.limitsEnabled && <p className="rail-note">Mạch đang tự tìm gốc và đo khổ ray. Giữ nút Dừng sẵn nếu hướng chạy không đúng.</p>}
         {!linked && !rail.homed && !rail.currentKind && !rail.motorsReleased && (
@@ -186,7 +182,7 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
             <div className="rail-pad" role="group" aria-label="Di chuyển khung bằng mũi tên">
               {ARROWS.map(([key, label, Icon]) => (
                 <button key={key} type="button" className={"rail-button rail-pad-button rail-pad-" + key} aria-label={label}
-                  disabled={busy || saving || motor.busy || Boolean(blocked) || switchBlocked} onClick={() => move(moves[key].axis, moves[key].distance)}>
+                  disabled={busy || saving || motor.busy || Boolean(blocked) || jogDirectionBlocked(rail, key)} onClick={() => move(moves[key].axis, moves[key].distance)}>
                   <Icon size={20} aria-hidden="true" />
                   <small>{moves[key].axis.toUpperCase()} {moves[key].distance > 0 ? "+" : "−"}{stepNow}</small>
                 </button>
