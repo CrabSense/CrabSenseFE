@@ -23,9 +23,9 @@ export default function StatusTab({ rail, slots, reload, loadedAt }) {
     ["Về gốc lần cuối", formatWhen(rail.lastHomedAt)],
     ["Công tắc hành trình", <Pill key="limits" tone={rail.limitsEnabled ? "ok" : "warn"}>{limitState}</Pill>],
     ...limitNames.map((name, index) => ["Biên " + name.toLowerCase(),
-      rail.limitsEnabled == null ? "Chưa có dữ liệu" : !rail.limitsEnabled ? "Chưa bật bảo vệ" :
-        <Pill key={name} tone={(rail.limitOpen ?? 0) & (1 << index) ? "bad" : "ok"}>
-          {(rail.limitOpen ?? 0) & (1 << index) ? "Đang tác động hoặc dây hở" : "Bình thường"}
+      rail.limitOpen == null ? "Chưa có dữ liệu" :
+        <Pill key={name} tone={rail.limitOpen & (1 << index) ? "bad" : "ok"}>
+          {rail.limitOpen & (1 << index) ? "Đang tác động hoặc dây hở" : "Đóng"}
         </Pill>]),
     ...(rail.farmingRowId ? [["Điểm dừng đã hiệu chuẩn", slots.filter(s => s.stopStatus === "valid").length + "/" + slots.length + " hộp"]] : []),
     ["Lỗi chuyển động", fault

@@ -109,7 +109,6 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
         <p className="rail-note" data-testid="current-job">
           {jobLabel(rail.currentKind)}{rail.currentKind ? " · " + phaseInfo(rail.currentPhase).label : ""} · {position}
         </p>
-        <LiveProgress rail={rail} slots={slots} />
         {!rail.online && <p className="rail-warning">Mất kết nối.</p>}
         <section className="rail-motor" aria-label="Bảo vệ công tắc hành trình">
           <strong>Bảo vệ công tắc hành trình</strong>
@@ -120,7 +119,7 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
             </Pill>)}
           </div>
           {switchBlocked && <p className="rail-alert">Có công tắc đang hở hoặc bị ấn. Kiểm tra dây và vị trí trước khi bật bảo vệ; Web sẽ không gửi lệnh bật khi còn chân hở.</p>}
-          {rail.limitsEnabled === null && <p className="rail-warning">Kiosk chưa gửi trạng thái công tắc từ ESP. Kiểm tra phiên bản firmware và kết nối.</p>}
+          {rail.limitsEnabled == null && <p className="rail-warning">Kiosk chưa gửi trạng thái công tắc từ ESP. Kiểm tra phiên bản firmware và kết nối.</p>}
           <div className="rail-actions">
             {rail.limitsEnabled !== true ? <button type="button" className="rail-button rail-button-primary"
               disabled={!rail.online || limitAction.busy || Boolean(rail.currentKind) || rail.limitOpen !== 0 || rail.limitsEnabled == null}
@@ -134,6 +133,7 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
           {limitPending && <p className="rail-note">Đang chờ Kiosk gửi lệnh và ESP xác nhận.</p>}
           <ActionMessage error={limitAction.error} notice={limitAction.notice} />
         </section>
+        <LiveProgress rail={rail} slots={slots} />
         {switchBlocked && rail.limitsEnabled === true && <p className="rail-alert">ESP đã khóa chuyển động do công tắc biên. Nút Dừng vẫn dùng được.</p>}
         {rail.limitsEnabled && rail.homed && <p className="rail-note">Khổ ray đo từ công tắc: X {formatMm(rail.maxX)} mm × Z {formatMm(rail.maxZ)} mm. Mỗi đầu chừa vùng an toàn 5 mm.</p>}
         {rail.currentKind === "home" && rail.limitsEnabled && <p className="rail-note">Mạch đang tự tìm gốc và đo khổ ray. Giữ nút Dừng sẵn nếu hướng chạy không đúng.</p>}
