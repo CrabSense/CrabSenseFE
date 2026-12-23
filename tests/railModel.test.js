@@ -166,6 +166,13 @@ test("hand mode blocks the move buttons and is shown", () => {
   assert.equal(jobLabel("hold"), "Khóa động cơ");
 });
 
+test("manual rail controls remain available when NC protection is explicitly off", () => {
+  const rail = { error: false, online: true, homed: false, currentKind: null, motorsReleased: false, limitsEnabled: false, limitOpen: 2 };
+  assert.equal(jogBlockReason(rail), "");
+  assert.equal(jogBlockReason({ ...rail, limitsEnabled: null }), "Chưa nhận trạng thái bảo vệ NC từ ESP.");
+  assert.match(jogBlockReason({ ...rail, limitsEnabled: true, limitOpen: 2 }), /công tắc biên đang hở/);
+});
+
 // 2026-11-30 23:04 (+07): cua trong hộp và thứ tự chụp.
 test("box list follows the capture order and names the crab", () => {
   const slot = (boxId, tier, column, extra = {}) =>

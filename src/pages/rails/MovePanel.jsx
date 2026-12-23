@@ -55,7 +55,7 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
   const [confirmLimitOff, setConfirmLimitOff] = useState(false);
   const blocked = linked ? moveBlockReason(rail) : jogBlockReason(rail);
   const homeBlocked = linked ? rackHomeBlock(rail) : (!rail.online ? "Mất kết nối." : jogBlockReason(rail));
-  const switchBlocked = (rail.limitOpen ?? 0) !== 0;
+  const switchBlocked = rail.limitsEnabled === true && (rail.limitOpen ?? 0) !== 0;
   const limitNames = [[1, "Trái"], [2, "Phải"], [4, "Dưới"], [8, "Trên"]];
   const limitPending = rail.currentKind?.startsWith("limits_");
   const sendLimit = action => limitAction.run(() => railService.setLimitSwitches(rail.id, action),
@@ -112,19 +112,20 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
         {!rail.online && <p className="rail-warning">Mất kết nối.</p>}
         <section className="rail-motor" aria-label="Bảo vệ công tắc hành trình">
           <strong>Bảo vệ công tắc hành trình</strong>
-          <p className="rail-note">Trạng thái ESP: {rail.limitsEnabled === true ? "Đang bật" : rail.limitsEnabled === false ? "Đang tắt" : "Chưa nhận được"}. Chỉ chạy ray khi bốn công tắc hoạt động đúng.</p>
+          <p className="rail-note">Trạng thái ESP: {rail.limitsEnabled === true ? "Đang bật" : rail.limitsEnabled === false ? "Đang tắt" : "Chưa nhận được"}. Khi bật, ESP tự dừng tại biên; khi tắt, vẫn điều khiển được nhưng không có bảo vệ biên.</p>
           <div className="rail-actions" aria-label="Bốn công tắc biên">
             {limitNames.map(([bit, name]) => <Pill key={bit} tone={rail.limitOpen == null ? "neutral" : rail.limitOpen & bit ? "warn" : "ok"}>
               {name}: {rail.limitOpen == null ? "Chưa rõ" : rail.limitOpen & bit ? "Hở / chạm biên" : "Đóng"}
             </Pill>)}
           </div>
-          {switchBlocked && <p className="rail-alert">Có công tắc đang hở hoặc bị ấn. Kiểm tra dây và vị trí trước khi bật bảo vệ; Web sẽ không gửi lệnh bật khi còn chân hở.</p>}
+          {switchBlocked && <p className="rail-alert">Bảo vệ NC đang bật và có biên hở/chạm. ESP khóa chạy; khi tắt bảo vệ, nút điều khiển sẽ dùng được nhưng ray không tự dừng tại biên.</p>}
+          {(rail.limitOpen ?? 0) !== 0 && rail.limitsEnabled === false && <p className="rail-warning">Bảo vệ NC đang tắt. Trạng thái biên vẫn được hiển thị; có thể điều khiển thủ công nhưng phải tự dừng trước cuối ray.</p>}
           {rail.limitsEnabled == null && <p className="rail-warning">Kiosk chưa gửi trạng thái công tắc từ ESP. Kiểm tra phiên bản firmware và kết nối.</p>}
           <div className="rail-actions">
             {rail.limitsEnabled !== true ? <button type="button" className="rail-button rail-button-primary"
               disabled={!rail.online || limitAction.busy || Boolean(rail.currentKind) || rail.limitOpen !== 0 || rail.limitsEnabled == null}
               onClick={() => sendLimit("on")}>Bật bảo vệ</button>
-              : <button type="button" className="rail-button" disabled={!rail.online || limitAction.busy || Boolean(rail.currentKind) || rail.limitOpen !== 0}
+              : <button type="button" className="rail-button" disabled={!rail.online || limitAction.busy || Boolean(rail.currentKind)}
                 onClick={() => setConfirmLimitOff(true)}>Tắt bảo vệ</button>}
             {rail.limitsEnabled === true && <button type="button" className="rail-button"
               disabled={!rail.online || limitAction.busy || Boolean(rail.currentKind) || rail.limitOpen !== 0}

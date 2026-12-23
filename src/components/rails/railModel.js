@@ -515,8 +515,10 @@ export function jogPastFrame(rail, axis, distance) {
 /** Lý do không bấm được các nút điều khiển; chuỗi rỗng là bấm được. */
 export function jogBlockReason(rail) {
   if (!rail) return "Chưa có trạng thái khung.";
-  if (rail.limitsEnabled !== true) return "Bật bảo vệ bốn công tắc NC trước khi chạy ray.";
-  if (rail.limitOpen !== 0) return "Có công tắc biên đang hở hoặc chưa nhận được trạng thái. Kiểm tra trước khi chạy ray.";
+  if (rail.limitsEnabled !== false) {
+    if (rail.limitsEnabled == null) return "Chưa nhận trạng thái bảo vệ NC từ ESP.";
+    if (rail.limitOpen !== 0) return "Có công tắc biên đang hở hoặc chưa nhận được trạng thái. Kiểm tra trước khi chạy ray.";
+  }
   if (rail.currentKind) return "Khung đang chạy: " + jobLabel(rail.currentKind).toLowerCase() + ".";
   return rail.motorsReleased ? "Đang chỉnh tay. Bấm Khóa động cơ để điều khiển bằng nút." : "";
 }
