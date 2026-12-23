@@ -83,6 +83,12 @@ const railService = {
   updateSimulationOffset: (railId, body) => request(rail(railId) + "/simulation-offset", { method: "PUT", body }),
   deleteSimulation: railId => request(rail(railId) + "/simulation", { method: "DELETE" }),
   status: (railId, signal) => request(rail(railId) + "/status", { signal }),
+  liveLimits: (railId, open, enabled, signal) => {
+    const query = new URLSearchParams();
+    if (open != null) query.set("open", open);
+    if (enabled != null) query.set("enabled", enabled);
+    return request(rail(railId) + "/limits/live?" + query, { signal });
+  },
   slots: (railId, signal) => list(rail(railId) + "/slots", { signal }),
   // 2026-11-30 23:04 (+07): hình camera đang thấy; null khi chưa có hình mới.
   preview: (railId, signal) => request(rail(railId) + "/preview", { signal }),

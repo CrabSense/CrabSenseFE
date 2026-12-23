@@ -360,6 +360,28 @@ function RailWorkspace({ rail, tab, onTab, areas, areaRails, reloadRails, reload
   // Khung đang chạy thì làm mới nhanh hơn.
   const { data, loading, error, loadedAt, reload } = useRailData(load, value => (value?.status?.currentKind ? 3000 : 10000));
   const status = data?.status;
+  const watchLimits = tab === "calibration" && status?.online === true;
+  const limitOpen = status?.limitOpen;
+  const limitsEnabled = status?.limitsEnabled;
+  useEffect(() => {
+    if (!watchLimits) return;
+    const controller = new AbortController();
+    async function watch() {
+      try {
+        while (!controller.signal.aborted) {
+          const next = await railService.liveLimits(rail.id, limitOpen, limitsEnabled, controller.signal);
+          if (!next?.online || next.limitOpen !== limitOpen || next.limitsEnabled !== limitsEnabled) {
+            if (!controller.signal.aborted) reload();
+            break;
+          }
+        }
+      } catch {
+        // The normal status refresh continues if live updates are unavailable.
+      }
+    }
+    watch();
+    return () => controller.abort();
+  }, [rail.id, watchLimits, limitOpen, limitsEnabled, reload]);
   const state = railState(status);
   const locked = status?.enabled === false;
   const Content = tab[0] === "calibration" && status?.farmingRowId ? RackCalibration : tab[3];

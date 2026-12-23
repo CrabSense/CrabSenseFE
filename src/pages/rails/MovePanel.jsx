@@ -19,8 +19,8 @@ import CameraPreview from "../../components/rails/CameraPreview";
 import LiveProgress from "./LiveProgress";
 import {
   formatMm, jobLabel, jogBlockReason, jogPastFrame, JOG_STEP_MIN, jogStepCap, machineJog, motorMode,
-  rackHomeBlock, viewPose,
-  padMoves, phaseInfo, jogWaitMs, jogDirectionBlocked,
+  viewPose,
+  padMoves, phaseInfo, jogWaitMs,
 } from "../../components/rails/railModel";
 
 const ARROWS = [
@@ -56,7 +56,7 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
   const blocked = rail.controlDisabled || rail.enabled === false
     ? "Khung đang bị khóa điều khiển."
     : jogBlockReason(rail, true);
-  const homeBlocked = linked ? rackHomeBlock(rail) : (!rail.online ? "Mất kết nối." : jogBlockReason(rail));
+  const homeBlocked = blocked;
   const switchBlocked = rail.limitsEnabled === true && (rail.limitOpen ?? 0) !== 0;
   const limitNames = [[1, "Trái"], [2, "Phải"], [4, "Dưới"], [8, "Trên"]];
   const limitPending = rail.currentKind?.startsWith("limits_");
@@ -110,12 +110,13 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
         <section className="rail-motor" aria-label="Bảo vệ công tắc hành trình">
           <strong>Bảo vệ công tắc hành trình</strong>
           <p className="rail-note">Trạng thái ESP: {rail.limitsEnabled === true ? "Đang bật" : rail.limitsEnabled === false ? "Đang tắt" : "Chưa nhận được"}. Khi bật, ESP tự dừng tại biên; khi tắt, vẫn điều khiển được nhưng không có bảo vệ biên.</p>
+          {!rail.online && rail.limitOpen != null && <p className="rail-note">Trạng thái lần cuối nhận từ ESP</p>}
           <div className="rail-actions" aria-label="Bốn công tắc biên">
-            {limitNames.map(([bit, name]) => <Pill key={bit} tone={rail.limitOpen == null ? "neutral" : rail.limitOpen & bit ? "warn" : "ok"}>
+            {limitNames.map(([bit, name]) => <Pill key={bit} tone={!rail.online || rail.limitOpen == null ? "neutral" : rail.limitOpen & bit ? "warn" : "ok"}>
               {name}: {rail.limitOpen == null ? "Chưa rõ" : rail.limitOpen & bit ? "Hở / chạm biên" : "Đóng"}
             </Pill>)}
           </div>
-          {switchBlocked && rail.online && <p className="rail-warning">Biên đang hở: {limitNames.filter(([bit]) => rail.limitOpen & bit).map(([, name]) => name.toLowerCase()).join(", ")}. Hướng đi vào các biên này bị khóa.</p>}
+          {switchBlocked && rail.online && <p className="rail-warning">Biên đang hở: {limitNames.filter(([bit]) => rail.limitOpen & bit).map(([, name]) => name.toLowerCase()).join(", ")}.</p>}
           {(rail.limitOpen ?? 0) !== 0 && rail.limitsEnabled === false && <p className="rail-warning">Bảo vệ NC đang tắt. Trạng thái biên vẫn được hiển thị; có thể điều khiển thủ công nhưng phải tự dừng trước cuối ray.</p>}
           {rail.limitsEnabled == null && <p className="rail-warning">Kiosk chưa gửi trạng thái công tắc từ ESP. Kiểm tra phiên bản firmware và kết nối.</p>}
           <div className="rail-actions">
@@ -182,7 +183,7 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
             <div className="rail-pad" role="group" aria-label="Di chuyển khung bằng mũi tên">
               {ARROWS.map(([key, label, Icon]) => (
                 <button key={key} type="button" className={"rail-button rail-pad-button rail-pad-" + key} aria-label={label}
-                  disabled={busy || saving || motor.busy || Boolean(blocked) || jogDirectionBlocked(rail, key)} onClick={() => move(moves[key].axis, moves[key].distance)}>
+                  disabled={busy || saving || motor.busy || Boolean(blocked)} onClick={() => move(moves[key].axis, moves[key].distance)}>
                   <Icon size={20} aria-hidden="true" />
                   <small>{moves[key].axis.toUpperCase()} {moves[key].distance > 0 ? "+" : "−"}{stepNow}</small>
                 </button>
@@ -192,7 +193,7 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
               {!linked && !rail.limitsEnabled && <button type="button" className="rail-button rail-button-primary" disabled={zero.busy || Boolean(rail.currentKind) || !rail.online || switchBlocked}
                 onClick={() => { zero.clear(); setConfirmZero(true); }}>Đặt gốc</button>}
               <button type="button" className={"rail-button" + (linked ? " rail-button-primary" : "")}
-                disabled={busy || saving || motor.busy || Boolean(homeBlocked) || switchBlocked}
+                disabled={busy || saving || motor.busy || Boolean(homeBlocked)}
                 onClick={() => linked ? setConfirmHome(true) : home()}>{rail.limitsEnabled ? "Tự tìm gốc và đo khung" : "Về gốc"}</button>
               <button type="button" className="rail-button rail-button-danger"
                 onClick={() => stop.run(() => railService.cancel(rail.id), "Đã gửi yêu cầu dừng. Chờ mạch xác nhận đứng yên.")}>Dừng</button>
@@ -206,7 +207,7 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
           error={error || speedSave.error || (confirmRelease ? "" : motor.error) || (confirmZero ? "" : (zero.error || stop.error))}
           notice={notice || speedSave.notice || motor.notice || zero.notice || stop.notice} />
       </div>
-      {confirmHome && !homeBlocked && !switchBlocked && (
+      {confirmHome && !homeBlocked && (
         <ConfirmModal title="Đưa ray về gốc?" confirmLabel="Bắt đầu về gốc" busy={busy}
           onClose={() => setConfirmHome(false)}
           onConfirm={() => { setConfirmHome(false); home(); }}>
