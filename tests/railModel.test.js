@@ -160,7 +160,8 @@ test("hand mode blocks the move buttons and is shown", () => {
   assert.equal(railState(rail).key, "manual");
   assert.match(jogBlockReason(rail), /chỉnh tay/);
   assert.equal(motorMode(rail).key, "released");
-  assert.match(motorMode({ ...rail, motorsReleased: false }).label, /Chưa xác nhận lực giữ/);
+  assert.equal(motorMode({ ...rail, motorsReleased: false }).label, "Động cơ đang giữ lực");
+  assert.equal(motorMode({ ...rail, motorsReleased: true }).label, "Đang chỉnh tay · động cơ đã nhả");
   assert.equal(motorMode({ ...rail, motorsReleased: false, online: false }).key, "unknown");
   assert.equal(jobLabel("release"), "Nhả động cơ");
   assert.equal(jobLabel("hold"), "Khóa động cơ");

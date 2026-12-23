@@ -560,11 +560,11 @@ export function checkTarget(x, z, maxX, maxZ) {
   return checkStop(x, z, maxX, maxZ);
 }
 
-/** BE lưu chế độ được yêu cầu, không đo được lực giữ thực tế tại driver. */
+/** ESP xác nhận chế độ chỉnh tay; trạng thái bình thường dùng cấu hình giữ lực của mạch. */
 export function motorMode(rail) {
-  if (rail.motorsReleased) return { key: "released", label: "Đã yêu cầu chỉnh tay; kiểm tra tại mạch", tone: "warn" };
   if (!rail.online) return { key: "unknown", label: "Chưa rõ chế độ (mất kết nối)", tone: "neutral" };
-  return { key: "held", label: "Chưa xác nhận lực giữ từ mạch", tone: "neutral" };
+  if (rail.motorsReleased) return { key: "released", label: "Đang chỉnh tay · động cơ đã nhả", tone: "warn" };
+  return { key: "held", label: "Động cơ đang giữ lực", tone: "ok" };
 }
 
 const ONLINE = new Set(["online", "connected", "active", "running"]);

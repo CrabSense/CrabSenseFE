@@ -152,7 +152,7 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
                   onClick={() => motor.run(() => railService.setManualMode(rail.id, false), "Đã gửi lệnh khóa động cơ. Chờ mạch báo xong.")}>Khóa động cơ</button>
               ) : (
                 <button type="button" className="rail-button" disabled={motor.busy || saving || busy || rail.controlDisabled || Boolean(rail.currentKind) || !rail.online}
-                  onClick={() => { motor.clear(); setConfirmRelease(true); }}>Chỉnh tay</button>
+                  onClick={() => { motor.clear(); setConfirmRelease(true); }}>Nhả động cơ · Chỉnh tay</button>
               )}
             </div>
             {rail.motorsReleased && (linked || !rail.limitsEnabled) && (
