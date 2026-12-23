@@ -38,7 +38,8 @@ export default function LiveProgress({ rail, slots }) {
           ))}
         </ol>
       )}
-      <h3 className="rail-live-title">Nhật ký gần đây</h3>
+      <h3 className="rail-live-title">Lịch sử lượt chạy</h3>
+      {!!rows.length && <p className="rail-log-help">Các sự cố bên dưới là lịch sử; trạng thái hiện tại nằm ở mục công tắc hành trình phía trên.</p>}
       {runs.error && !runs.data && <p className="rail-note">Chưa tải được nhật ký: {runs.error}</p>}
       {runs.data && !rows.length && <p className="rail-note">Chưa có lượt nào.</p>}
       <ul className="rail-log">
@@ -54,7 +55,7 @@ export default function LiveProgress({ rail, slots }) {
                 <Pill tone={out.tone}>{out.text}</Pill>
                 {seconds(run) && <span className="rail-note"> · {seconds(run)}</span>}
                 {run.attempts > 0 && <span className="rail-note"> · thử lại {run.attempts} lần</span>}
-                {run.reason && <span className="rail-alert"> · {run.reason}</span>}
+                {run.reason && <span className="rail-log-reason">{run.reason}</span>}
                 {run.mediaAssetId && <> · <RunPhoto mediaId={run.mediaAssetId} label={(run.boxCode || "") + " " + formatWhen(run.startedAt)} /></>}
               </span>
             </li>

@@ -127,9 +127,6 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
               onClick={() => sendLimit("on")}>Bật bảo vệ</button>
               : <button type="button" className="rail-button" disabled={!rail.online || limitAction.busy || Boolean(rail.currentKind)}
                 onClick={() => setConfirmLimitOff(true)}>Tắt bảo vệ</button>}
-            {rail.limitsEnabled === true && <button type="button" className="rail-button"
-              disabled={!rail.online || limitAction.busy || Boolean(rail.currentKind) || rail.limitOpen !== 0}
-              onClick={() => sendLimit("reset")}>Xóa lỗi công tắc</button>}
           </div>
           {limitPending && <p className="rail-note">Đang chờ Kiosk gửi lệnh và ESP xác nhận.</p>}
           <ActionMessage error={limitAction.error} notice={limitAction.notice} />

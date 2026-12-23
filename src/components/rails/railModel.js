@@ -164,7 +164,6 @@ export const JOB_LABELS = {
   hold: "Khóa động cơ",
   limits_on: "Bật bảo vệ công tắc",
   limits_off: "Tắt bảo vệ công tắc",
-  limits_reset: "Xóa lỗi công tắc",
   immediate: "Chụp theo yêu cầu",
   scheduled: "Chụp theo lịch",
   makeup: "Chụp bù hộp lỗi",
@@ -212,7 +211,6 @@ export function jobSteps(rail, slots = []) {
 
 /** Một lượt trong nhật ký: kết quả bằng chữ dễ hiểu, và đã lưu ảnh hay chưa. */
 export function runOutcome(run) {
-  const reason = String(run?.reason || "").trim();
   const capture = isCaptureKind(run?.kind);
   const phase = run?.phase;
   if (!run?.finishedAt && ["moving", "received", "stopped"].includes(phase)) {
@@ -225,10 +223,10 @@ export function runOutcome(run) {
       : { tone: "warn", text: "Hoàn tất nhưng chưa thấy ảnh được lưu", saved: false };
   }
   if (phase === "gap") {
-    return { tone: "warn", text: "Hụt ảnh sau " + (run.attempts || 0) + " lần thử" + (reason ? ": " + reason : ""), saved: false };
+    return { tone: "warn", text: "Hụt ảnh sau " + (run.attempts || 0) + " lần thử", saved: false };
   }
   const info = phaseInfo(phase);
-  return { tone: info.tone, text: info.label + (reason ? ": " + reason : ""), saved: capture ? Boolean(run?.mediaAssetId) : null };
+  return { tone: info.tone, text: info.label, saved: capture ? Boolean(run?.mediaAssetId) : null };
 }
 
 /** Lý do mạch từ chối, lấy từ lượt chạy vừa xong. */
