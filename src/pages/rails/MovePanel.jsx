@@ -139,7 +139,7 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
         {rail.limitsEnabled && rail.homed && <p className="rail-note">Khổ ray đo từ công tắc: X {formatMm(rail.maxX)} mm × Z {formatMm(rail.maxZ)} mm. Mỗi đầu chừa vùng an toàn 5 mm.</p>}
         {rail.currentKind === "home" && rail.limitsEnabled && <p className="rail-note">Mạch đang tự tìm gốc và đo khổ ray. Giữ nút Dừng sẵn nếu hướng chạy không đúng.</p>}
         {!linked && !rail.homed && !rail.currentKind && !rail.motorsReleased && (
-          <p className="rail-warning">{rail.limitsEnabled ? "Chưa tìm gốc. Kiểm tra bốn công tắc đóng, rồi bấm Tự tìm gốc và đo khung." : "Bảo vệ NC chưa bật. Kiểm tra bốn công tắc và bật bảo vệ trước khi chạy ray."}</p>
+          <p className="rail-warning">{rail.limitsEnabled ? "Chưa tìm gốc. Kiểm tra bốn công tắc đóng, rồi bấm Tự tìm gốc và đo khung." : "NC đang tắt. Có thể điều khiển thủ công; tự dừng trước cuối ray. Bật NC để dùng tự tìm gốc."}</p>
         )}
 
         <div className="rail-move-tools">
