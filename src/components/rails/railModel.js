@@ -66,6 +66,7 @@ export function formatWhen(value) {
 export function railState(rail) {
   if (!rail) return { key: "unknown", label: "Chưa rõ", tone: "neutral" };
   if (rail.error) return { key: "error", label: "Lỗi chuyển động", tone: "bad" };
+  if (["Delayed", "KioskDelayed"].includes(rail.connection?.state)) return { key: "delayed", label: "Tín hiệu chậm", tone: "warn" };
   if (!rail.online) return { key: "offline", label: "Mất kết nối", tone: "neutral" };
   if (rail.currentKind) return { key: "busy", label: "Đang chạy", tone: "busy" };
   // 2026-11-30 22:58 (+07): đang chỉnh tay thì báo riêng, vì nút điều khiển bị khóa.

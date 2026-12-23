@@ -106,7 +106,9 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
         <p className="rail-note" data-testid="current-job">
           {jobLabel(rail.currentKind)}{rail.currentKind ? " · " + phaseInfo(rail.currentPhase).label : ""} · {position}
         </p>
-        {!rail.online && <p className="rail-warning">Mất kết nối.</p>}
+        {["Delayed", "KioskDelayed"].includes(rail.connection?.state)
+          ? <p className="rail-warning">Tín hiệu đang đến chậm.</p>
+          : !rail.online && <p className="rail-warning">Mất kết nối.</p>}
         <section className="rail-motor" aria-label="Bảo vệ công tắc hành trình">
           <strong>Bảo vệ công tắc hành trình</strong>
           <p className="rail-note">Trạng thái ESP: {rail.limitsEnabled === true ? "Đang bật" : rail.limitsEnabled === false ? "Đang tắt" : "Chưa nhận được"}. Khi bật, ESP tự dừng tại biên; khi tắt, vẫn điều khiển được nhưng không có bảo vệ biên.</p>
