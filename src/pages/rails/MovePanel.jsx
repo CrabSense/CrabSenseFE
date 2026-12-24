@@ -36,9 +36,8 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
   const linked = Boolean(rail.farmingRowId);
   const [confirmHome, setConfirmHome] = useState(false);
   const home = () => run(() => railService.home(rail.id), rail.limitsEnabled
-    ? "Đã hoàn tất tự tìm gốc và đo khung." : linked
+    ? "Đã hoàn tất tự tìm gốc." : linked
       ? "Controller đã xác nhận gốc X 0, Z 0." : "Đã gửi lệnh về gốc. Chờ mạch báo xong.");
-  const zero = useRailAction(reload);
   const speedSave = useRailAction(reload);
   const motor = useRailAction(reload);
   const stop = useRailAction(reload);
@@ -51,12 +50,13 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
   const sending = useRef(false);
   const lastSaved = useRef(savedSpeed);
   const [confirmRelease, setConfirmRelease] = useState(false);
-  const [confirmZero, setConfirmZero] = useState(false);
   const [confirmLimitOff, setConfirmLimitOff] = useState(false);
   const blocked = rail.controlDisabled || rail.enabled === false
     ? "Khung đang bị khóa điều khiển."
     : jogBlockReason(rail, true);
-  const homeBlocked = blocked;
+  const homeBlocked = blocked || (rail.limitsEnabled === false && !rail.homed
+      ? "Bật bảo vệ công tắc trước khi tự tìm gốc."
+      : "");
   const switchBlocked = rail.limitsEnabled === true && (rail.limitOpen ?? 0) !== 0;
   const limitNames = [[1, "Trái"], [2, "Phải"], [4, "Dưới"], [8, "Trên"]];
   const limitPending = rail.currentKind?.startsWith("limits_");
@@ -132,10 +132,10 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
           <ActionMessage error={limitAction.error} notice={limitAction.notice} />
         </section>
         <LiveProgress rail={rail} slots={slots} />
-        {rail.limitsEnabled && rail.homed && <p className="rail-note">Khổ ray đo từ công tắc: X {formatMm(rail.maxX)} mm × Z {formatMm(rail.maxZ)} mm. Mỗi đầu chừa vùng an toàn 5 mm.</p>}
-        {rail.currentKind === "home" && rail.limitsEnabled && <p className="rail-note">Mạch đang tự tìm gốc và đo khổ ray. Giữ nút Dừng sẵn nếu hướng chạy không đúng.</p>}
+        {rail.limitsEnabled && rail.homed && <p className="rail-note">Kích thước khung khai báo: X {formatMm(rail.maxX)} mm × Z {formatMm(rail.maxZ)} mm.</p>}
+        {rail.currentKind === "home" && rail.limitsEnabled && <p className="rail-note">Mạch đang tìm gốc về bên trái rồi xuống dưới.</p>}
         {!linked && !rail.homed && !rail.currentKind && !rail.motorsReleased && (
-          <p className="rail-warning">{rail.limitsEnabled ? "Chưa tìm gốc. Kiểm tra bốn công tắc đóng, rồi bấm Tự tìm gốc và đo khung." : "NC đang tắt. Có thể điều khiển thủ công; tự dừng trước cuối ray. Bật NC để dùng tự tìm gốc."}</p>
+          <p className="rail-warning">{rail.limitsEnabled ? "Chưa tìm gốc. Kiểm tra công tắc, rồi bấm Tự tìm gốc." : "NC đang tắt. Có thể điều khiển thủ công; tự dừng trước cuối ray. Bật NC để dùng tự tìm gốc."}</p>
         )}
 
         <div className="rail-move-tools">
@@ -192,22 +192,20 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
               ))}
             </div>
             <div className="rail-actions">
-              {!linked && !rail.limitsEnabled && <button type="button" className="rail-button rail-button-primary" disabled={zero.busy || Boolean(rail.currentKind) || !rail.online || switchBlocked}
-                onClick={() => { zero.clear(); setConfirmZero(true); }}>Đặt gốc</button>}
               <button type="button" className={"rail-button" + (linked ? " rail-button-primary" : "")}
                 disabled={busy || saving || motor.busy || Boolean(homeBlocked)}
-                onClick={() => linked ? setConfirmHome(true) : home()}>{rail.limitsEnabled ? "Tự tìm gốc và đo khung" : "Về gốc"}</button>
+                onClick={() => linked ? setConfirmHome(true) : home()}>{rail.limitsEnabled ? "Tự tìm gốc" : "Về gốc"}</button>
               <button type="button" className="rail-button rail-button-danger"
                 onClick={() => stop.run(() => railService.cancel(rail.id), "Đã gửi yêu cầu dừng. Chờ mạch xác nhận đứng yên.")}>Dừng</button>
             </div>
           </div>
         </div>
-        {(busy || blocked) && (
-          <p className="rail-warning">{busy ? "Đang chờ mạch." : blocked}</p>
+        {(busy || homeBlocked) && (
+          <p className="rail-warning">{busy ? "Đang chờ mạch." : homeBlocked}</p>
         )}
         <ActionMessage
-          error={error || speedSave.error || (confirmRelease ? "" : motor.error) || (confirmZero ? "" : (zero.error || stop.error))}
-          notice={notice || speedSave.notice || motor.notice || zero.notice || stop.notice} />
+          error={error || speedSave.error || (confirmRelease ? "" : motor.error) || stop.error}
+          notice={notice || speedSave.notice || motor.notice || stop.notice} />
       </div>
       {confirmHome && !homeBlocked && (
         <ConfirmModal title="Đưa ray về gốc?" confirmLabel="Bắt đầu về gốc" busy={busy}
@@ -221,13 +219,6 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
           onClose={() => setConfirmRelease(false)}
           onConfirm={async () => { if (await motor.run(() => railService.setManualMode(rail.id, true), "Đã gửi lệnh nhả động cơ. Chờ mạch báo xong.")) setConfirmRelease(false); }}>
           Đỡ camera và trục đứng trước khi bấm: động cơ nhả lực thì trục đứng có thể tụt xuống. Gốc sẽ mất, phải đặt gốc lại mới chụp tiếp.
-        </ConfirmModal>
-      )}
-      {confirmZero && !linked && !rail.limitsEnabled && (
-        <ConfirmModal title="Đặt gốc tại vị trí này?" confirmLabel="Đặt gốc" busy={zero.busy} error={zero.error}
-          onClose={() => setConfirmZero(false)}
-          onConfirm={async () => { if (await zero.run(() => railService.setZero(rail.id), "Đã gửi lệnh đặt gốc. Chờ mạch báo xong.")) setConfirmZero(false); }}>
-          Kiểm tra camera đã nằm đúng vạch gốc và hai bên trục đứng ngang nhau. Vị trí hiện tại sẽ thành X 0, Z 0. Đặt sai chỗ thì mọi hộp bị chụp lệch.
         </ConfirmModal>
       )}
       {confirmLimitOff && (

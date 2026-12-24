@@ -81,7 +81,7 @@ export function railFaultHelp(rail) {
   const why = String(rail.errorReason || "").trim()
     || "Mạch đã dừng khẩn cấp nên gốc không còn tin được.";
   const homeInstruction = rail.limitsEnabled
-    ? "Kiểm tra bốn công tắc và dây NC; khi các công tắc đã đóng, dùng Tự tìm gốc và đo khung."
+    ? "Kiểm tra bốn công tắc và dây NC; khi các công tắc đã đóng, dùng Tự tìm gốc."
     : "Kiểm tra dây NC và bật bảo vệ bốn công tắc ở thẻ Hiệu chuẩn trước khi chạy ray.";
   return {
     why,
@@ -150,7 +150,7 @@ export function railStatusNotes(rail) {
     notes.push({
       key: "unhomed", tone: "warn", title: "Chưa về gốc", tab: "calibration",
       why: "Khung chưa có gốc tin được, lệnh đi tới điểm và lịch chụp chưa chạy.",
-      fix: rail.limitsEnabled ? "Kiểm tra công tắc rồi bấm Tự tìm gốc và đo khung ở thẻ Hiệu chuẩn." : "Bật bảo vệ bốn công tắc NC ở thẻ Hiệu chuẩn, rồi tự tìm gốc.",
+      fix: rail.limitsEnabled ? "Kiểm tra công tắc rồi bấm Tự tìm gốc ở thẻ Hiệu chuẩn." : "Bật bảo vệ bốn công tắc NC ở thẻ Hiệu chuẩn, rồi tự tìm gốc.",
     });
   }
   return notes.map(note => ({ ...note, action: NOTE_TAB[note.tab] || "" }));
@@ -548,7 +548,7 @@ export function moveBlockReason(rail) {
   }
   const blocked = jogBlockReason(rail);
   if (blocked) return blocked;
-  return !rail.homed || rail.error ? (rail.limitsEnabled ? "Tự tìm gốc và đo khung trước khi đưa camera tới điểm." : "Đặt gốc trước khi đưa camera tới điểm.") : "";
+  return !rail.homed || rail.error ? (rail.limitsEnabled ? "Tự tìm gốc trước khi đưa camera tới điểm." : "Đặt gốc trước khi đưa camera tới điểm.") : "";
 }
 
 // 2026-12-01 19:12 (+07): lý do chưa bấm được "Chạy lịch ngay"; rỗng là bấm được.

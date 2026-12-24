@@ -5,28 +5,14 @@ import { Panel } from "../../components/rails/RailPanels";
 import railService from "../../services/railService";
 import farmManagementService from "../../services/farmManagementService";
 import useRailData, { useRailAction } from "../../components/rails/useRailData";
-import { ActionMessage, ConfirmModal } from "../../components/rails/RailUi";
+import { ActionMessage } from "../../components/rails/RailUi";
 import RailPlane from "../../components/rails/RailPlane";
 // 2026-12-01 19:25 (+07): tên ô lấy theo chỗ hộp nằm thật.
-import { buildGrid, checkStop, crabText, DEFAULT_ZONE_MARKS, decodeCorners, defaultStop, encodeCorners, formatMm, TEACH_POINTS, viewPose, zoneFromPoints } from "../../components/rails/railModel";
+import { buildGrid, checkStop, crabText, formatMm, viewPose } from "../../components/rails/railModel";
 import MovePanel from "./MovePanel";
 import { tabProps } from "./railProps";
 
-const DEFAULT_NAMES = Object.fromEntries(TEACH_POINTS.map(key => [key, "Điểm " + key]));
-
 export default function CalibrationTab({ rail, slots = [], reload }) {
-  const [which, setWhich] = useState("zone");
-  const [names, setNames] = useState(DEFAULT_NAMES);
-  // 2026-12-01 22:06 (+07): 4 góc đọc từ controller. Góc vừa ghi hiện ngay cho tới khi controller báo số mới.
-  const [written, setWritten] = useState(null);
-  const [seen, setSeen] = useState(rail.corners);
-  if (rail.corners !== seen) {
-    setSeen(rail.corners);
-    setWritten(null);
-  }
-  const hasCorners = rail.corners != null;
-  const marks = decodeCorners(hasCorners ? written ?? rail.corners : "");
-  const [confirm, setConfirm] = useState("");
   const [boxId, setBoxId] = useState("");
   const [pick, setPick] = useState({});
   const save = useRailAction(reload);
@@ -35,29 +21,12 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
   const hasPosition = rail.homed && !rail.currentKind && pose;
   const canGo = Boolean(rail.homed && !rail.currentKind && rail.online);
   const goTo = (name, x, z) => save.run(() => railService.moveTo(rail.id, x, z), "Camera đã tới " + name + ".");
-  const zone = zoneFromPoints(marks);
-  const anyMark = TEACH_POINTS.some(key => marks[key]);
-  const label = key => (names[key] || "").trim() || ("Điểm " + key);
   const loadBoxes = useCallback(() => farmManagementService.getBoxes({ farmingAreaId: rail.farmingAreaId }), [rail.farmingAreaId]);
   const boxes = useRailData(loadBoxes);
   const used = new Set(slots.map(slot => slot.boxId));
   const free = (boxes.data || []).filter(box => !used.has(box.id));
   const cells = buildGrid(rail.tiers || 0, rail.columns || 0, slots).flat();
 
-  const writeCorners = async next => {
-    const text = encodeCorners(next);
-    await railService.saveCorners(rail.id, text);
-    setWritten(text);
-  };
-  const teachPoint = key => {
-    if (!hasPosition) return;
-    save.run(() => writeCorners({ ...marks, [key]: { x: pose.x, z: pose.z } }), "Đã ghi " + label(key) + ".");
-  };
-  const clearPoint = key => {
-    const next = { ...marks };
-    delete next[key];
-    save.run(() => writeCorners(next), "Đã xóa " + label(key) + ".");
-  };
   const teachBox = item => {
     if (!hasPosition) return;
     const problem = checkStop(pose.x, pose.z, rail.maxX, rail.maxZ);
@@ -83,33 +52,6 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
       await railService.saveStop(rail.id, id, pose.x, pose.z);
     }, "Đã xếp " + (box?.code || "hộp") + " và ghi điểm.");
   };
-  // 2026-12-02 (+07): "Điền mặc định" xếp luôn hộp trống (theo mã) vào ô còn trống rồi ghi điểm mặc định cho cả 6 ô.
-  const fillDefaults = () => {
-    save.run(async () => {
-      if (hasCorners) await writeCorners(DEFAULT_ZONE_MARKS);
-      const spare = [...free].sort((a, b) => String(a.code).localeCompare(String(b.code), "vi", { numeric: true }));
-      let placed = 0;
-      for (const cell of cells) {
-        const stop = defaultStop(cell.tier, cell.column);
-        if (!stop) continue;
-        const problem = checkStop(stop.x, stop.z, rail.maxX, rail.maxZ);
-        if (problem) throw new Error(problem);
-        let boxIdForCell = cell.slot?.boxId;
-        if (!boxIdForCell) {
-          const next = spare.shift();
-          if (!next) continue;
-          await railService.assignSlot(rail.id, next.id, cell.tier, cell.column);
-          boxIdForCell = next.id;
-          placed += 1;
-        }
-        await railService.saveStop(rail.id, boxIdForCell, stop.x, stop.z);
-      }
-      if (placed === 0 && cells.some(cell => !cell.slot)) {
-        throw new Error("Khu nuôi chưa đủ hộp trống. Tạo thêm hộp ở Quản lý khu nuôi rồi bấm lại.");
-      }
-    }, "Đã điền điểm mặc định và xếp hộp vào ô.");
-  };
-
   return (
     <div className="rail-teach">
       <div className="rail-teach-move">
@@ -117,70 +59,12 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
       </div>
       <div className="rail-teach-map">
         <Panel title="Sơ đồ">
-          <RailPlane rail={shown} marks={marks} names={names} slots={slots} selected={boxId} />
+          <RailPlane rail={shown} slots={slots} selected={boxId} />
         </Panel>
       </div>
       <div className="rail-teach-points">
-        <Panel title={which === "zone" ? "Bốn góc vùng chạy" : "Điểm hộp"}>
-          <div className="rail-actions">
-            <button type="button" className={"rail-button" + (which === "zone" ? " rail-button-primary" : "")}
-              onClick={() => setWhich("zone")}>Bốn góc</button>
-            <button type="button" className={"rail-button" + (which === "boxes" ? " rail-button-primary" : "")}
-              onClick={() => setWhich("boxes")}>Điểm hộp</button>
-            <button type="button" className="rail-button" disabled={save.busy} onClick={fillDefaults}>Điền mặc định</button>
-          </div>
-          {which === "zone" ? (
-            <>
-              <p className="rail-note">
-                {hasCorners
-                  ? "Bốn góc lưu trên controller. Controller khởi động lại hoặc mất Wi-Fi thì ghi lại."
-                  : rail.online
-                    ? "Controller chưa báo 4 góc. Nạp lại controller và chạy lại Kiosk."
-                    : "Controller đang mất kết nối nên chưa đọc được 4 góc."}
-              </p>
-              <div className="rail-grid-scroll">
-                <table className="rail-table">
-                  <thead>
-                    <tr><th scope="col">Tên</th><th scope="col">Tọa độ</th><th scope="col"> </th></tr>
-                  </thead>
-                  <tbody>
-                    {TEACH_POINTS.map(key => {
-                      const point = marks[key];
-                      return (
-                        <tr key={key}>
-                          <td>
-                            <input className="rail-input" value={names[key] ?? ""} maxLength={40}
-                              aria-label={"Tên điểm " + key}
-                              onChange={e => setNames(current => ({ ...current, [key]: e.target.value }))} />
-                          </td>
-                          <td>{point ? "X " + formatMm(point.x) + " · Z " + formatMm(point.z) : "Chưa ghi"}</td>
-                          <td>
-                            <span className="rail-actions">
-                              <button type="button" className={"rail-button" + (point ? " rail-button-primary" : "")}
-                                disabled={!hasPosition || !hasCorners || save.busy} onClick={() => teachPoint(key)}>Ghi</button>
-                              <button type="button" className="rail-button" disabled={!point || !canGo || save.busy}
-                                title={canGo ? "Đưa camera tới điểm này" : "Cần đặt gốc, khung đang rảnh và còn kết nối"}
-                                onClick={() => goTo(label(key), point.x, point.z)}>Đến</button>
-                              <button type="button" className="rail-button" disabled={!point || save.busy}
-                                onClick={() => clearPoint(key)}>Xóa</button>
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <div className="rail-actions">
-                <button type="button" className="rail-button rail-button-danger" disabled={!anyMark || save.busy}
-                  onClick={() => { save.clear(); setConfirm("reset"); }}>Reset điểm</button>
-                {zone && (
-                  <button type="button" className="rail-button rail-button-primary" disabled={save.busy}
-                    onClick={() => { save.clear(); setConfirm("limits"); }}>Áp dụng vùng</button>
-                )}
-              </div>
-            </>
-          ) : !cells.length ? (
+        <Panel title="Điểm hộp">
+          {!cells.length ? (
             <p className="rail-note">Chưa có ô. Vào Cấu trúc và hộp đặt số hàng, số cột.</p>
           ) : (
             <div className="rail-grid-scroll">
@@ -234,27 +118,9 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
               </table>
             </div>
           )}
-          <ActionMessage error={save.error || (which === "boxes" ? boxes.error : "")} notice={save.notice} />
+          <ActionMessage error={save.error || boxes.error} notice={save.notice} />
         </Panel>
       </div>
-      {confirm === "reset" && (
-        <ConfirmModal title="Reset mọi điểm?" confirmLabel="Reset điểm" danger busy={save.busy} error={save.error}
-          onClose={() => setConfirm("")}
-          onConfirm={async () => {
-            if (await save.run(() => writeCorners({}), "Đã reset mọi điểm.")) setConfirm("");
-          }}>
-          Xóa tọa độ 4 góc. Tên giữ nguyên.
-        </ConfirmModal>
-      )}
-      {confirm === "limits" && zone && (
-        <ConfirmModal title="Áp dụng vùng chạy?" confirmLabel="Áp dụng" busy={save.busy} error={save.error}
-          onClose={() => setConfirm("")}
-          onConfirm={async () => {
-            if (await save.run(() => railService.setLimits(rail.id, zone.x, zone.z), "Đã áp dụng vùng chạy.")) setConfirm("");
-          }}>
-          X {formatMm(zone.x)} mm, Z {formatMm(zone.z)} mm.
-        </ConfirmModal>
-      )}
     </div>
   );
 }

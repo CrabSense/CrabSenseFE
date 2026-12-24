@@ -31,5 +31,13 @@ export default defineConfig({
 
   server: {
     port: 5173,
+    ...(process.env.VITE_LOCAL_API_PROXY && {
+      proxy: {
+        "/api": {
+          target: process.env.VITE_LOCAL_API_PROXY,
+          changeOrigin: true,
+        },
+      },
+    }),
   },
 });

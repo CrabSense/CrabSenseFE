@@ -358,7 +358,7 @@ function RailWorkspace({ rail, tab, onTab, areas, areaRails, reloadRails, reload
     return { status, slots };
   }, [rail.id]);
   // Khung đang chạy thì làm mới nhanh hơn.
-  const { data, loading, error, loadedAt, reload } = useRailData(load, value => (value?.status?.currentKind ? 3000 : 10000));
+  const { data, loading, error, loadedAt, reload } = useRailData(load, value => (value?.status?.currentKind ? 1000 : 10000));
   const status = data?.status;
   const watchLimits = tab === "calibration" && status?.online === true;
   const limitOpen = status?.limitOpen;
