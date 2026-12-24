@@ -554,6 +554,14 @@ export function createRoomView(canvas, area, previewRenderer = null, layout = ro
   return {
     reset,
     watchRail,
+    setRailPosition(id, position, running = false) {
+      const head = railSystem?.cameras.get(id);
+      if (!head) return;
+      head.setPositionKnown(Boolean(position));
+      if (position) head.pose(position, running);
+      renderer.shadowMap.needsUpdate = true;
+      scheduleDraw();
+    },
     inspectCrab(location) {
       if (!location) {
         if (!inspecting) return;

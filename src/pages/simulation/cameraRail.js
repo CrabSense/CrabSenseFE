@@ -2,7 +2,7 @@
 // The original slide and camera accessories use 2 scene units per metre.
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { gantryFor } from "./railDimensions.js";
+import { gantryFor, railModelPosition } from "./railDimensions.js";
 
 let model;
 export async function loadRailModel(signal) {
@@ -272,12 +272,13 @@ function mount(root,g,vertices){
   }
 
   function pose({ x, z }, running) {
-    bridge.position.y = g.bottom + z * g.dy;
+    const position = railModelPosition(g, { x, z });
+    bridge.position.y = position.y;
     drives.forEach(turn => turn(bridge.position.y));
-    camera.update(g.left + x * g.dx, running);
+    camera.update(position.x, running);
   }
   pose({ x: 0, z: 0 }, false);
-  return { pose, eye: camera.eye };
+  return { pose, eye: camera.eye, setPositionKnown(known) { bridge.visible = known; } };
 }
 
 export function buildRails(scene, places, vertices, perMeter) {
@@ -294,7 +295,8 @@ export function buildRails(scene, places, vertices, perMeter) {
     root.name = place.rail.code;
     const mountPoint = group(root, g.x, 0, g.z);
     const camera = mount(mountPoint, g, vertices);
-    if (place.rail.operationMode === "Simulation") cameras.set(place.rail.id, camera);
+    if (place.rail.operationMode !== "Simulation") camera.setPositionKnown(false);
+    cameras.set(place.rail.id, camera);
   }
   return { group: rails, cameras };
 }

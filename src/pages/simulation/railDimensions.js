@@ -21,3 +21,8 @@ export function gantryFor({ frame, rail, rotated, opposite }) {
     left: -(frame.columns - 1) * (rack.boxWidth + rack.gap) * mm / 2 - x,
   };
 }
+
+// Transform controller millimetres in the rack frame into the model coordinates.
+export function railModelPosition(g, { x, z }) {
+  return { x: g.left + x * g.dx, y: g.bottom + z * g.dy };
+}

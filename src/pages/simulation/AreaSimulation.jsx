@@ -7,6 +7,7 @@ import { useRasDiagrams } from "./ras/useRasDiagrams";
 import railService from "../../services/railService";
 import { loadRailModel } from "./cameraRail.js";
 import { createRailScan } from "./railScan.js";
+import { mergeRailStatus } from "./liveRailPosition.js";
 import RailScanner from "./RailScanner.jsx";
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Layers, House, Maximize, Minimize, Minus, PanelTopClose, PanelTopOpen, Plus, Scan, ScanEye } from "lucide-react";
 import useSelectedArea from "../../hooks/useSelectedArea";
@@ -235,6 +236,8 @@ function Rooms({ area, areas }) {
   const [inspectedId, setInspectedId] = useState(null);
   const [showCovers, setShowCovers] = useState(true);
   const [showRails, setShowRails] = useState(true);
+  const livePositions = useRef(new Map());
+  const [liveStatus, setLiveStatus] = useState(new Map());
   const [params] = useSearchParams();
   const targetRail = params.get("rail");
   const [attempt, setAttempt] = useState(0);
@@ -381,6 +384,53 @@ function Rooms({ area, areas }) {
   }, [area, areas, rows, layout, layouts, inventory, targetRail, previewDiagrams]);
 
   useEffect(() => {
+    const ids = [...new Set((layout?.racks.places ?? [])
+      .filter(place => place.rail && place.rail.operationMode !== "Simulation")
+      .map(place => place.rail.id))];
+    if (!area || !ids.length) {
+      livePositions.current = new Map();
+      setLiveStatus(new Map());
+      return;
+    }
+    const controller = new AbortController();
+    let busy = false;
+    livePositions.current = new Map(ids.filter(id => livePositions.current.has(id))
+      .map(id => [id, livePositions.current.get(id)]));
+    for (const [id, value] of livePositions.current) {
+      view.current?.setRailPosition(id, value.position, value.running);
+    }
+    async function refreshPositions() {
+      if (busy || document.hidden || controller.signal.aborted) return;
+      busy = true;
+      try {
+        const results = await Promise.allSettled(ids.map(id => railService.status(id, AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]))));
+        if (controller.signal.aborted) return;
+        const next = new Map(livePositions.current);
+        ids.forEach((id, index) => {
+          const result = results[index];
+          const value = mergeRailStatus(next.get(id), result.status === "fulfilled" ? result.value : null);
+          next.set(id, value);
+          view.current?.setRailPosition(id, value.position, value.running);
+        });
+        livePositions.current = next;
+        setLiveStatus(next);
+      } finally {
+        busy = false;
+      }
+    }
+    refreshPositions();
+    const timer = window.setInterval(refreshPositions, 1000);
+    document.addEventListener("visibilitychange", refreshPositions);
+    window.addEventListener("focus", refreshPositions);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshPositions);
+      window.removeEventListener("focus", refreshPositions);
+    };
+  }, [area, layout]);
+
+  useEffect(() => {
     const room = view.current;
     if (!room) return;
     setRasScaled(room.syncRas(diagram));
@@ -490,6 +540,10 @@ function Rooms({ area, areas }) {
               {area.name}
             </h2>
             <p className="mt-1 text-xs text-[#526f79] tabular-nums sm:text-sm">{sizeLabel(area, t, language)}</p>
+            {showRails && [...liveStatus.values()].some(value => !value.position || value.stale || !value.homed) &&
+              <p role="status" className="mt-2 w-fit max-w-full rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900">
+                {en ? "Rail positions may be unavailable, last reported, or not homed." : "Vị trí ray có thể chưa có, là vị trí cuối hoặc chưa xác định gốc."}
+              </p>}
             {!scanning && !picked && Boolean(diagram?.nodes.length) && <button type="button" data-open-ras
               className="pointer-events-auto mr-2 mt-2 inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-white/95 px-3 py-2 text-xs font-semibold text-teal-800 shadow-sm hover:bg-teal-50"
               onClick={() => selectRas({})}>
