@@ -14,7 +14,9 @@ name: Deploy FE to VPS
 # 3. In environment vps-fe-production, configure VPS_FE_USER,
 #    VPS_FE_SSH_KEY (private deployment key), VPS_FE_KNOWN_HOSTS (verified
 #    OpenSSH host-key line for 180.93.125.153, obtained independently).
-# 4. Set repository variable VPS_FE_ENABLED=true to enable deployment.
+# 4. Set the repository Actions secret VITE_GOONG_MAPTILES_KEY to the
+#    browser Maptiles key. Vite embeds it in the public frontend bundle.
+# 5. Set repository variable VPS_FE_ENABLED=true to enable deployment.
 #    Run this workflow manually on main for first deployment. After origin
 #    verification, cut over DNS if needed. Existing Pages stays untouched.
 #    Staging only validates static files; API CORS is not changed.
@@ -112,7 +114,14 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - name: Build frontend for VPS
+        env:
+          VITE_GOONG_MAPTILES_KEY: ${{ github.event_name != 'pull_request' && secrets.VITE_GOONG_MAPTILES_KEY || '' }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" && -z "${VITE_GOONG_MAPTILES_KEY//[[:space:]]/}" ]]; then
+            echo "::warning::Missing VITE_GOONG_MAPTILES_KEY repository secret. Goong maps will be unavailable."
+          fi
+          npm run build
       - name: Verify and package root-path production build
         shell: bash
         run: |
