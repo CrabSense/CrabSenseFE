@@ -59,6 +59,9 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
       </div>
       <div className="rail-teach-map">
         <Panel title="Sơ đồ">
+          {(!rail.homed || rail.motorsReleased || ["release", "hold", "home"].includes(rail.currentKind)) && (
+            <p className="rail-warning">Chưa xác nhận gốc. Sơ đồ sẽ hiện vị trí camera sau khi mạch xác nhận lại gốc.</p>
+          )}
           <RailPlane rail={shown} slots={slots} selected={boxId} />
         </Panel>
       </div>

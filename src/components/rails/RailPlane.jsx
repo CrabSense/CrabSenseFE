@@ -6,8 +6,10 @@ const VIEW = { w: 440, h: 300 };
 const PLOT = { left: 44, top: 18, width: 370, height: 250 };
 
 export default function RailPlane({ rail, marks = {}, names = {}, slots = [], selected }) {
-  const extent = planeExtent(rail, marks, slots);
-  const at = rail.positionX != null && rail.positionZ != null
+  const positionKnown = rail.homed === true && !rail.motorsReleased
+    && !["release", "hold", "home"].includes(rail.currentKind);
+  const extent = planeExtent(positionKnown ? rail : { ...rail, positionX: null, positionZ: null }, marks, slots);
+  const at = positionKnown && rail.positionX != null && rail.positionZ != null
     ? planeDot(rail.positionX, rail.positionZ, extent, PLOT)
     : null;
   const origin = planeDot(0, 0, extent, PLOT);
