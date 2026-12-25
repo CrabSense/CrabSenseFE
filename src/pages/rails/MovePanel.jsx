@@ -16,9 +16,9 @@ import { useRailAction } from "../../components/rails/useRailData";
 import { ActionMessage, ConfirmModal, Pill } from "../../components/rails/RailUi";
 import SpeedSlider from "../../components/rails/SpeedSlider";
 import CameraPreview from "../../components/rails/CameraPreview";
-import LiveProgress from "./LiveProgress";
+import LiveProgress, { RunHistory } from "./LiveProgress";
 import {
-  formatMm, jobLabel, jogBlockReason, jogPastFrame, JOG_STEP_MIN, jogStepCap, machineJog, motorMode,
+  formatMm, jogBlockReason, jogPastFrame, JOG_STEP_MIN, jogStepCap, machineJog, motorMode,
   viewPose,
   padMoves, phaseInfo, jogWaitMs,
 } from "../../components/rails/railModel";
@@ -30,7 +30,7 @@ const ARROWS = [
   ["down", "Đi xuống", ArrowDown],
 ];
 
-export default function MovePanel({ rail, reload, slots = [], motion, saving = false }) {
+export default function MovePanel({ rail, reload, slots = [], motion, saving = false, showHistory = true, showPosition = true }) {
   const ownMotion = useRailAction(reload);
   const { busy, run, clear, error, notice } = motion || ownMotion;
   const linked = Boolean(rail.farmingRowId);
@@ -54,11 +54,10 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
   const blocked = rail.controlDisabled || rail.enabled === false
     ? "Khung đang bị khóa điều khiển."
     : jogBlockReason(rail, true);
-  const homeBlocked = blocked || (rail.limitsEnabled === false && !rail.homed
-      ? "Bật bảo vệ công tắc trước khi tự tìm gốc."
-      : "");
-  const switchBlocked = rail.limitsEnabled === true && (rail.limitOpen ?? 0) !== 0;
   const limitNames = [[1, "Trái"], [2, "Phải"], [4, "Dưới"], [8, "Trên"]];
+  const homeBlocked = blocked || (rail.limitsEnabled === false && !rail.homed
+    ? "Bật bảo vệ công tắc trước khi tự tìm gốc."
+    : "");
   const limitPending = rail.currentKind?.startsWith("limits_");
   const sendLimit = action => limitAction.run(() => railService.setLimitSwitches(rail.id, action),
     "Đã gửi yêu cầu. Chờ ESP xác nhận rồi xem trạng thái bảo vệ bên dưới.");
@@ -74,10 +73,10 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
   const pose = viewPose(rail);
   const seen = { ...rail, positionX: pose?.x, positionZ: pose?.z };
   const move = (moveAxis, value) => {
-    const over = jogPastFrame(seen, moveAxis, value);
+    const over = rail.limitsEnabled === true ? "" : jogPastFrame(seen, moveAxis, value);
     if (over) { run(() => Promise.reject(new Error(over))); return; }
     run(() => railService.jog(rail.id, moveAxis, machineJog(value), jogWaitMs(speed, moveAxis, value)),
-      "Khung đã dịch trục " + moveAxis.toUpperCase() + " " + formatMm(value) + " mm.");
+      "ESP báo đã hoàn tất lệnh dịch trục " + moveAxis.toUpperCase() + ".");
   };
   const saveSpeed = async value => {
     queued.current = value;
@@ -98,27 +97,26 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
     }
     sending.current = false;
   };
-  const position = !pose
-    ? "chưa rõ" : "X " + formatMm(pose.x) + " mm, Z " + formatMm(pose.z) + " mm";
+  const position = showPosition && rail.homed && !rail.motorsReleased && pose
+    ? "X " + formatMm(pose.x) + " mm, Z " + formatMm(pose.z) + " mm" : null;
   return (
     <Panel title="Điều khiển khung">
       <div className="rail-stack rail-move-compact">
-        <p className="rail-note" data-testid="current-job">
-          {jobLabel(rail.currentKind)}{rail.currentKind ? " · " + phaseInfo(rail.currentPhase).label : ""} · {position}
-        </p>
+        {(rail.currentKind || position) && <p className="rail-note" data-testid="current-job">
+          {[rail.currentKind && phaseInfo(rail.currentPhase).label, position].filter(Boolean).join(" · ")}
+        </p>}
         {["Delayed", "KioskDelayed"].includes(rail.connection?.state)
           ? <p className="rail-warning">Tín hiệu đang đến chậm.</p>
           : !rail.online && <p className="rail-warning">Mất kết nối.</p>}
         <section className="rail-motor" aria-label="Bảo vệ công tắc hành trình">
           <strong>Bảo vệ công tắc hành trình</strong>
-          <p className="rail-note">Trạng thái ESP: {rail.limitsEnabled === true ? "Đang bật" : rail.limitsEnabled === false ? "Đang tắt" : "Chưa nhận được"}. Khi bật, ESP tự dừng tại biên; khi tắt, vẫn điều khiển được nhưng không có bảo vệ biên.</p>
+          <p className="rail-note">Trạng thái ESP: {rail.limitsEnabled === true ? "Đang bật" : rail.limitsEnabled === false ? "Đang tắt" : "Chưa nhận được"}.</p>
           {!rail.online && rail.limitOpen != null && <p className="rail-note">Trạng thái lần cuối nhận từ ESP</p>}
           <div className="rail-actions" aria-label="Bốn công tắc biên">
             {limitNames.map(([bit, name]) => <Pill key={bit} tone={!rail.online || rail.limitOpen == null ? "neutral" : rail.limitOpen & bit ? "warn" : "ok"}>
               {name}: {rail.limitOpen == null ? "Chưa rõ" : rail.limitOpen & bit ? "Hở / chạm biên" : "Đóng"}
             </Pill>)}
           </div>
-          {switchBlocked && rail.online && <p className="rail-warning">Biên đang hở: {limitNames.filter(([bit]) => rail.limitOpen & bit).map(([, name]) => name.toLowerCase()).join(", ")}.</p>}
           {(rail.limitOpen ?? 0) !== 0 && rail.limitsEnabled === false && <p className="rail-warning">Bảo vệ NC đang tắt. Trạng thái biên vẫn được hiển thị; có thể điều khiển thủ công nhưng phải tự dừng trước cuối ray.</p>}
           {rail.limitsEnabled == null && <p className="rail-warning">Kiosk chưa gửi trạng thái công tắc từ ESP. Kiểm tra phiên bản firmware và kết nối.</p>}
           <div className="rail-actions">
@@ -132,8 +130,9 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
           <ActionMessage error={limitAction.error} notice={limitAction.notice} />
         </section>
         <LiveProgress rail={rail} slots={slots} />
-        {rail.limitsEnabled && rail.homed && <p className="rail-note">Kích thước khung khai báo: X {formatMm(rail.maxX)} mm × Z {formatMm(rail.maxZ)} mm.</p>}
-        {rail.currentKind === "home" && rail.limitsEnabled && <p className="rail-note">Mạch đang tìm gốc về bên trái rồi xuống dưới.</p>}
+        {showHistory && <RunHistory rail={rail} />}
+        {showHistory && rail.limitsEnabled && rail.homed && <p className="rail-note">Kích thước khung khai báo: X {formatMm(rail.maxX)} mm × Z {formatMm(rail.maxZ)} mm.</p>}
+
         {!linked && !rail.homed && !rail.currentKind && !rail.motorsReleased && (
           <p className="rail-warning">{rail.limitsEnabled ? "Chưa tìm gốc. Kiểm tra công tắc, rồi bấm Tự tìm gốc." : "NC đang tắt. Có thể điều khiển thủ công; tự dừng trước cuối ray. Bật NC để dùng tự tìm gốc."}</p>
         )}
@@ -232,6 +231,7 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
   );
 }
 MovePanel.propTypes = {
+  showHistory: PropTypes.bool, showPosition: PropTypes.bool,
   rail: PropTypes.object.isRequired, reload: PropTypes.func.isRequired, slots: PropTypes.array,
   motion: PropTypes.object, saving: PropTypes.bool,
 };

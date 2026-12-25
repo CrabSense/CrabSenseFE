@@ -199,7 +199,9 @@ test("Kiosk setup reports skipped updates and existing processes without overwri
   assert.match(script, /Find-FreeKioskPort \$kioskPort/);
   assert.match(script, /Confirm-RunningKiosk \$kioskPort -Probe/);
   assert.match(script, /CrabSense\\Kiosks/);
-  assert.doesNotMatch(script, /Stop-Process/);
+  assert.match(script, /3: tự dừng Kiosk rồi thiết lập lại/);
+  assert.match(script, /\$canAutoStop = \$verified -and \$process.ProcessName -eq 'CrabSenseKiosk'/);
+  assert.match(script, /Stop-Process -InputObject \$process/);
   assert.match(script, /dùng khóa Kiosk hiện tại, 2: đăng ký lại bằng mã mới/);
   assert.ok(script.indexOf("dùng Kiosk đang chạy") < script.indexOf("git fetch origin"));
   assert.ok(script.indexOf("$shouldReplaceKey -and (Read-Host") < script.indexOf("-ExpectedKioskId $expectedKioskId"));

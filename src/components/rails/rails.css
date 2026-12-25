@@ -47,7 +47,7 @@
 .rail-notice { font-size:13px; color:var(--rail-ok); background:var(--rail-ok-bg); border-radius:var(--rail-radius); padding:10px 12px; margin:0; }
 .rail-stack { display:flex; flex-direction:column; gap:16px; min-width:0; }
 .rail-split { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:16px; align-items:start; }
-.rail-teach { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(300px,0.8fr); grid-template-areas:"map move" "points points"; gap:10px; align-items:stretch; }
+.rail-teach { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(300px,0.8fr); grid-template-areas:"map move" "points points" "history history"; gap:10px; align-items:start; }
 .rail-teach-move, .rail-teach-map { min-width:0; display:flex; flex-direction:column; }
 .rail-teach-move { grid-area:move; }
 .rail-teach-map { grid-area:map; }
@@ -55,7 +55,8 @@
 .rail-teach-move .rail-panel, .rail-teach-map .rail-panel { flex:1; display:flex; flex-direction:column; min-height:0; padding:12px; }
 .rail-teach .rail-panel > h2 { margin-bottom:8px; font-size:14px; }
 .rail-teach .rail-stack { gap:8px; flex:1; }
-.rail-teach-map .rail-plane { flex:1; max-height:none; min-height:280px; height:100%; }
+.rail-teach-history { grid-area:history; min-width:0; }
+.rail-teach-map .rail-plane { flex:none; height:auto; max-height:360px; }
 .rail-teach .rail-camera img { max-height:120px; }
 .rail-teach .rail-pad { grid-template-columns:repeat(3,56px); gap:4px; }
 .rail-teach .rail-pad-button { min-height:44px; }
@@ -126,7 +127,7 @@
 .rail-corners .rail-input { flex:1 1 120px; min-height:36px; }
 @media (max-width:1100px) {
   .rail-split { grid-template-columns:minmax(0,1fr); }
-  .rail-teach { grid-template-columns:minmax(0,1fr); grid-template-areas:"map" "move" "points"; }
+  .rail-teach { grid-template-columns:minmax(0,1fr); grid-template-areas:"map" "move" "points" "history"; }
 }
 .rail-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); gap:10px; margin:0; }
 .rail-facts div { background:var(--rail-soft); border-radius:var(--rail-radius); padding:10px 12px; min-width:0; }

@@ -89,6 +89,25 @@ const railService = {
     if (enabled != null) query.set("enabled", enabled);
     return request(rail(railId) + "/limits/live?" + query, { signal });
   },
+  freePoints: async (areaId, railId, controllerId, signal) => {
+    const prefix = "rail-point-" + railId + "-";
+    const entries = await list("/settings", { signal, params: { farmingAreaId: areaId, category: "rail-points" } });
+    return entries.filter(entry => entry.key.startsWith(prefix)).flatMap(entry => {
+      try {
+        const point = JSON.parse(entry.value);
+        return point?.controllerId === controllerId && typeof point.name === "string"
+          && Number.isFinite(point.x) && Number.isFinite(point.z) ? [{ ...point, key: entry.key }] : [];
+      } catch {
+        return [];
+      }
+    });
+  },
+  saveFreePoint: (areaId, railId, point) => request("/settings/rail-point-" + id(railId) + "-" + crypto.randomUUID(), {
+    method: "PUT", body: { farmingAreaId: areaId, category: "rail-points", value: JSON.stringify(point) },
+  }),
+  deleteFreePoint: (areaId, key) => request("/settings/" + id(key), {
+    method: "DELETE", params: { farmingAreaId: areaId },
+  }),
   slots: (railId, signal) => list(rail(railId) + "/slots", { signal }),
   // 2026-11-30 23:04 (+07): hình camera đang thấy; null khi chưa có hình mới.
   preview: (railId, signal) => request(rail(railId) + "/preview", { signal }),
@@ -132,7 +151,21 @@ const railService = {
   // 2026-11-30 17:11 (+07): đặt gốc tại vị trí hiện tại.
   setZero: railId => command(railId, "/set-zero"),
   home: railId => command(railId, "/home"),
-  jog: (railId, axis, distanceMm, waitMs) => command(railId, "/jog", { axis, distanceMm }, waitMs),
+  jog: async (railId, axis, distanceMm, waitMs = 120000) => {
+    const accepted = await request(rail(railId) + "/jog", { method: "POST", body: { axis, distanceMm } });
+    if (!accepted?.runId) throw new Error("Máy chủ chưa trả mã lượt dịch khung.");
+    const deadline = Date.now() + waitMs;
+    while (Date.now() < deadline) {
+      const rows = await list(rail(railId) + "/runs", { params: { take: 12 } });
+      const run = rows.find(item => item.id === accepted.runId);
+      if (run?.phase === "done") return;
+      const why = motionFailReason(run);
+      if (why) throw new Error(why);
+      if (run?.finishedAt) throw new Error("Lượt dịch khung đã kết thúc trước khi hoàn tất.");
+      await pause(500);
+    }
+    throw new Error("Chưa nhận được kết quả của lượt dịch khung.");
+  },
   cancel: railId => request(rail(railId) + "/cancel", { method: "POST", context: "cancel" }),
   // 2026-12-01 10:38 (+07): đưa camera thẳng tới điểm X, Z.
   moveTo: async (railId, xMm, zMm) => {

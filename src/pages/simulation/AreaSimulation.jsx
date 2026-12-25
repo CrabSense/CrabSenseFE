@@ -397,7 +397,7 @@ function Rooms({ area, areas }) {
     livePositions.current = new Map(ids.filter(id => livePositions.current.has(id))
       .map(id => [id, livePositions.current.get(id)]));
     for (const [id, value] of livePositions.current) {
-      view.current?.setRailPosition(id, value.position, value.running);
+      view.current?.setRailPosition(id, value.homed ? value.position : null, value.running);
     }
     async function refreshPositions() {
       if (busy || document.hidden || controller.signal.aborted) return;
@@ -410,7 +410,7 @@ function Rooms({ area, areas }) {
           const result = results[index];
           const value = mergeRailStatus(next.get(id), result.status === "fulfilled" ? result.value : null);
           next.set(id, value);
-          view.current?.setRailPosition(id, value.position, value.running);
+          view.current?.setRailPosition(id, value.homed ? value.position : null, value.running);
         });
         livePositions.current = next;
         setLiveStatus(next);
@@ -540,10 +540,22 @@ function Rooms({ area, areas }) {
               {area.name}
             </h2>
             <p className="mt-1 text-xs text-[#526f79] tabular-nums sm:text-sm">{sizeLabel(area, t, language)}</p>
-            {showRails && [...liveStatus.values()].some(value => !value.position || value.stale || !value.homed) &&
-              <p role="status" className="mt-2 w-fit max-w-full rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900">
-                {en ? "Rail positions may be unavailable, last reported, or not homed." : "Vị trí ray có thể chưa có, là vị trí cuối hoặc chưa xác định gốc."}
-              </p>}
+            {showRails && <div className="mt-2 flex max-w-full flex-wrap gap-1 text-xs">
+              {(inventory.rails ?? []).filter(rail => rail.farmingAreaId === area.id).map(rail => {
+                const placed = layout.racks.places.some(place => place.rail?.id === rail.id);
+                const status = liveStatus.get(rail.id);
+                const message = !rail.farmingRowId ? (en ? "No row assigned" : "Chưa gán dãy")
+                  : !placed ? (en ? "Row is not on the floor plan" : "Dãy chưa có trên sơ đồ")
+                  : rail.operationMode === "Simulation" ? ""
+                  : status?.homed === false ? (en ? "Origin not confirmed" : "Chưa xác nhận gốc")
+                  : !status?.position ? (en ? "No position received" : "Chưa nhận tọa độ")
+                  : status.stale ? (en ? "Last reported position" : "Vị trí báo lần cuối")
+                  : "";
+                return message ? <span key={rail.id} className="rounded-lg bg-amber-50 px-2 py-1 text-amber-900">
+                  {rail.code} · {message}
+                </span> : null;
+              })}
+            </div>}
             {!scanning && !picked && Boolean(diagram?.nodes.length) && <button type="button" data-open-ras
               className="pointer-events-auto mr-2 mt-2 inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-white/95 px-3 py-2 text-xs font-semibold text-teal-800 shadow-sm hover:bg-teal-50"
               onClick={() => selectRas({})}>

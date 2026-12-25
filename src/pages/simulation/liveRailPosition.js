@@ -11,7 +11,7 @@ export function mergeRailStatus(previous, status) {
   return {
     position: position ?? previous?.position ?? null,
     stale: !position || status?.online !== true,
-    homed: position ? status.homed === true : previous?.homed === true,
+    homed: typeof status?.homed === "boolean" ? status.homed : previous?.homed ?? null,
     running: Boolean(position && status?.online && status?.currentKind),
   };
 }

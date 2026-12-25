@@ -17,29 +17,35 @@ function seconds(run) {
 }
 
 export default function LiveProgress({ rail, slots }) {
+  const live = jobSteps(rail, slots);
+  if (!live) return null;
+  return (
+    <div className="rail-live" data-testid="live-progress">
+      <h3 className="rail-live-title">{"Đang làm: " + live.title}</h3>
+      <ol className="rail-steps" aria-label="Các bước đang chạy">
+        {live.steps.map(step => (
+          <li key={step.label} className={"rail-step rail-step-" + step.state}>
+            {step.state === "done" ? <Check size={14} aria-hidden="true" />
+              : step.state === "active" ? <Loader2 size={14} className="rail-spin" aria-hidden="true" />
+                : <Circle size={12} aria-hidden="true" />}
+            <span>{step.label}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+export function RunHistory({ rail }) {
   const busy = Boolean(rail.currentKind);
   const load = useCallback(signal => railService.runs(rail.id, { take: TAKE }, signal), [rail.id]);
   // Đang chạy thì làm mới nhanh để thấy bước chuyển.
   const runs = useRailData(load, busy ? 4000 : 15000);
-  const live = jobSteps(rail, slots);
   const rows = runs.data || [];
   return (
-    <div className="rail-live" data-testid="live-progress">
-      <h3 className="rail-live-title">{live ? "Đang làm: " + live.title : "Khung đang rảnh"}</h3>
-      {live && (
-        <ol className="rail-steps" aria-label="Các bước đang chạy">
-          {live.steps.map(step => (
-            <li key={step.label} className={"rail-step rail-step-" + step.state}>
-              {step.state === "done" ? <Check size={14} aria-hidden="true" />
-                : step.state === "active" ? <Loader2 size={14} className="rail-spin" aria-hidden="true" />
-                  : <Circle size={12} aria-hidden="true" />}
-              <span>{step.label}</span>
-            </li>
-          ))}
-        </ol>
-      )}
+    <div className="rail-live" data-testid="rail-run-history">
       <h3 className="rail-live-title">Lịch sử lượt chạy</h3>
-      {!!rows.length && <p className="rail-log-help">Các sự cố bên dưới là lịch sử; trạng thái hiện tại nằm ở mục công tắc hành trình phía trên.</p>}
+      {!!rows.length && <p className="rail-log-help">Các lượt gần nhất, gồm cả lỗi đã xảy ra.</p>}
       {runs.error && !runs.data && <p className="rail-note">Chưa tải được nhật ký: {runs.error}</p>}
       {runs.data && !rows.length && <p className="rail-note">Chưa có lượt nào.</p>}
       <ul className="rail-log">
@@ -67,3 +73,5 @@ export default function LiveProgress({ rail, slots }) {
 }
 LiveProgress.propTypes = { rail: PropTypes.object.isRequired, slots: PropTypes.array };
 LiveProgress.defaultProps = { slots: [] };
+
+RunHistory.propTypes = { rail: PropTypes.object.isRequired };

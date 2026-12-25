@@ -62,11 +62,11 @@
 .rack-cal { container: rack / inline-size; }
 @container rack (max-width: 870px) {
   .rack-cal.rail-teach .rail-teach-map, .rack-cal.rail-teach .rail-teach-move,
-  .rack-cal.rail-teach .rail-teach-points { grid-column: 1 / -1; grid-row: auto; }
+  .rack-cal.rail-teach .rail-teach-points, .rack-cal.rail-teach .rail-teach-history { grid-column: 1 / -1; grid-row: auto; }
   .rack-cal.rail-teach .rail-teach-map { order: -1; }
 }
 @media (max-width: 1040px) {
-  .rack-cal.rail-teach { grid-template-columns: minmax(0,1fr); grid-template-areas: "map" "move" "points"; }
+  .rack-cal.rail-teach { grid-template-columns: minmax(0,1fr); grid-template-areas: "map" "move" "points" "history"; }
 }
 @container rack (max-width: 480px) {
   .rack-cal.rail-teach .rail-panel { padding: 12px; }
@@ -76,3 +76,14 @@
   .rack-cal-limits .rail-button { grid-column: 1 / -1; }
   .rack-cal-ref + .rack-cal-ref { padding-top: 8px; border-top: 1px solid var(--rail-border); }
 }
+
+.rack-cal-preview {
+  position: relative;
+  height: clamp(240px, 42vh, 360px);
+  overflow: hidden;
+  border: 1px solid var(--rail-border);
+  border-radius: var(--rail-radius);
+  background: var(--rail-soft);
+}
+.rack-cal-preview canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.rack-cal-preview > p { position: absolute; inset: 12px auto auto 12px; }

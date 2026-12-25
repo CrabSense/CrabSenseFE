@@ -10,6 +10,7 @@ import RailPlane from "../../components/rails/RailPlane";
 // 2026-12-01 19:25 (+07): tên ô lấy theo chỗ hộp nằm thật.
 import { buildGrid, checkStop, crabText, formatMm, viewPose } from "../../components/rails/railModel";
 import MovePanel from "./MovePanel";
+import { RunHistory } from "./LiveProgress";
 import { tabProps } from "./railProps";
 
 export default function CalibrationTab({ rail, slots = [], reload }) {
@@ -55,7 +56,7 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
   return (
     <div className="rail-teach">
       <div className="rail-teach-move">
-        <MovePanel rail={rail} reload={reload} slots={slots} />
+        <MovePanel showHistory={false} rail={rail} reload={reload} slots={slots} />
       </div>
       <div className="rail-teach-map">
         <Panel title="Sơ đồ">
@@ -123,6 +124,9 @@ export default function CalibrationTab({ rail, slots = [], reload }) {
           )}
           <ActionMessage error={save.error || boxes.error} notice={save.notice} />
         </Panel>
+      </div>
+      <div className="rail-teach-history">
+        <RunHistory rail={rail} />
       </div>
     </div>
   );

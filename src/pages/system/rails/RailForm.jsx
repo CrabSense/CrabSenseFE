@@ -1,6 +1,5 @@
 // 2026-12-03 15:15 (+07): thêm ô kích thước vật lý X và Z (mm) khi đăng ký và sửa khung; trước đây chỉ trại đặt được.
 // 2026-11-30 00:23 (+07): biểu mẫu đăng ký và sửa khung ray (M01, M02).
-// 2026-11-30 23:52 (+07): bỏ ô chọn dãy, dãy do quản trị viên trại chọn.
 // 2026-12-01 10:27 (+07): một bộ mạch gồm cả camera và TMC2209: chỉ gõ mã mạch, không phải tạo thiết bị hay gắn camera riêng.
 // 2026-12-01 10:24 (+07): bỏ ô Kiosk — controller đã nối Kiosk; job ray theo mã thiết bị.
 // 2026-12-02 23:45 (+07): Mã bộ mạch là danh sách các RailCam đang nối vào Kiosk của khu (làm mới 10 giây), vẫn nhập tay được mã khác.
@@ -19,6 +18,7 @@ import { travelBody } from "../../../components/rails/railModel";
 export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
   const [form, setForm] = useState({
     areaId: rail?.farmingAreaId || "",
+    rowId: rail?.farmingRowId ?? "",
     controllerCode: rail?.controllerCode || "",
     code: rail?.code,
     aiServiceId: null,
@@ -32,7 +32,7 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
   const changeArea = areaId => {
     setManual(false);
     const originalArea = areaId === rail?.farmingAreaId;
-    setForm(current => ({ ...current, areaId, controllerCode: originalArea ? rail.controllerCode || "" : "",
+    setForm(current => ({ ...current, areaId, rowId: originalArea ? rail.farmingRowId ?? "" : "", controllerCode: originalArea ? rail.controllerCode || "" : "",
       kioskId: originalArea ? rail.kioskId ?? undefined : undefined }));
   };
 
@@ -42,6 +42,15 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
     items: form.areaId ? await railService.kiosks(form.areaId, signal) : [],
   }), [form.areaId]);
   const kioskData = useRailData(loadKiosks);
+  const loadRows = useCallback(async signal => ({
+    areaId: form.areaId,
+    items: form.areaId ? await railService.rows(form.areaId, signal) : [],
+  }), [form.areaId]);
+  const rowData = useRailData(loadRows);
+  const rows = rowData.data?.areaId === form.areaId ? rowData.data.items : [];
+  const occupiedRows = new Set(rails.filter(item => item.id !== rail?.id).map(item => item.farmingRowId));
+  const availableRows = rows.filter(row => !occupiedRows.has(row.id));
+
   const kioskItems = kioskData.data?.areaId === form.areaId ? kioskData.data.items : null;
   const kiosks = usableKiosks(kioskItems);
   // Bộ mạch RailCam đang nối vào Kiosk của khu, tự làm mới để thấy mạch vừa lên.
@@ -90,6 +99,17 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
   const travel = travelBody(form.maxX, form.maxZ);
   const boardChanged = rail && boardCode.toLowerCase() !== String(rail.controllerCode || "").toLowerCase();
 
+  const saveRow = async (id, previousRowId) => {
+    const rowId = form.rowId || null;
+    if (rowId === (previousRowId || null)) return "";
+    try {
+      await railService.setRow(id, rowId);
+      return "";
+    } catch (failure) {
+      return "Đã lưu khung " + railCode + ", nhưng chưa cập nhật được dãy: " + failure.message;
+    }
+  };
+
   const submit = event => {
     event.preventDefault();
     if (!ready || travel.error || areaMoveBlocked) return;
@@ -107,15 +127,17 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
           const movedId = await railService.movePlatformArea(rail.id, { ...links, farmingAreaId: form.areaId });
           const targetName = areas.find(area => area.farmingAreaId === form.areaId)?.areaName || "khu đã chọn";
           const historyNotice = movedId === rail.id ? "" : " Lịch sử chụp vẫn ở khu cũ.";
-          onSaved("", "Đã chuyển khung " + links.code + " sang " + targetName + "." + historyNotice + " Chọn Đang khóa để xem khung ở khu mới.");
+          const warning = await saveRow(movedId, null);
+          onSaved(warning, "Đã chuyển khung " + links.code + " sang " + targetName + "." + historyNotice + " Chọn Đang khóa để xem khung ở khu mới.");
         } else {
           await railService.update(rail.id, links);
-          onSaved("", "Đã lưu khung " + links.code + ".");
+          const warning = await saveRow(rail.id, rail.farmingRowId);
+          onSaved(warning, "Đã lưu khung " + links.code + ".");
         }
         return;
       }
       const railId = await railService.register({ farmingAreaId: form.areaId, ...links });
-      let warning = "";
+      let warning = await saveRow(railId, null);
       if (aiServiceId) {
         // Khung đã đăng ký xong; nối AI lỗi thì chỉ báo lại, không đăng ký lần nữa.
         try {
@@ -123,7 +145,7 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
           if (!created) throw new Error("Không thấy khung vừa đăng ký.");
           await systemAdminService.assignAiCamera(aiServiceId, created.controllerDeviceId);
         } catch (failure) {
-          warning = "Đã đăng ký khung, nhưng chưa nối được dịch vụ AI: " + (failure?.message || "lỗi không rõ") +
+          warning += (warning ? " " : "") + "Đã đăng ký khung, nhưng chưa nối được dịch vụ AI: " + (failure?.message || "lỗi không rõ") +
             " Nối lại ở Quản lý dịch vụ AI, thẻ Phân bổ camera.";
         }
       }
@@ -150,6 +172,17 @@ export default function RailForm({ rail, rails, areas, onClose, onSaved }) {
             <select value={form.areaId} onChange={e => changeArea(e.target.value)} disabled={busy} required>
               <option value="">Chọn khu</option>
               {areas.map(area => <option key={area.farmingAreaId} value={area.farmingAreaId}>{area.areaName}</option>)}
+            </select>
+          </Field>
+          <Field label="Dãy nuôi" hint={rowData.error ? "Chưa tải được danh sách dãy." : "Chỉ chọn dãy thuộc khu này và chưa gán khung khác."}>
+            <select value={form.rowId} onChange={e => set("rowId", e.target.value)}
+              disabled={busy || !form.areaId || rowData.loading || Boolean(rowData.error)}>
+              <option value="">Chưa gán dãy</option>
+              {form.rowId && !availableRows.some(row => row.id === form.rowId) &&
+                <option value={form.rowId}>Dãy hiện tại</option>}
+              {availableRows.map(row => <option key={row.id} value={row.id}>
+                {[row.code, row.name].filter(Boolean).join(" · ")}
+              </option>)}
             </select>
           </Field>
           <Field label="Mã khung ray" hint="Tối đa 40 ký tự.">
