@@ -14,7 +14,7 @@ const views=[
 ];
 
 function Diagram({frame,samples,tank,selected,pick,t}){
-  const manual=frame.state==="manual",activeVial=frame.vial;
+  const manual=frame.state==="manual";
   const enabled=id=>frame.channels?.includes(id)??frame.active===id;
   const flowing=id=>frame.flows?.includes(id)??frame.active===id;
   const box=(id,x,y,w=58)=>{
@@ -32,14 +32,15 @@ function Diagram({frame,samples,tank,selected,pick,t}){
     {flowing(id) && show && <path d={d} className="wt-stream"/>}
   </g>;
   return <svg className="wt-diagram" viewBox="0 0 430 435" aria-label={t("Sơ đồ bơm và van","Pump and valve schematic")}>
-    <text x="65" y="20">{t("Nguồn","Source")}</text>
-    {pipe("OUT1","M65 28V51 H215")}
-    {pipe("OUT2","M215 51 V85")}
-    {box("OUT1",65,51)}{box("OUT2",215,51)}
+    <text x="115" y="20">{t("Mẫu","Sample")}</text>
+    <text x="315" y="20">{t("Nước cất","Distilled")}</text>
+    {pipe("OUT2","M115 28V76")}{pipe("OUT6","M315 28V90")}
+    {box("OUT2",115,51)}{box("OUT6",315,51)}
     {names.map((name,i)=>{
       const x=74+i*141,chs=dosing[i],out="OUT"+(i+3);
       return <g key={name}>
-        {pipe("OUT2",`M215 85 H${x} V218`,activeVial===ALL_VIALS?samples[i].sampling:activeVial===i+1)}
+        {pipe("OUT2",`M115 76 H${x-4} V218`,samples[i].level==null||samples[i].sampling)}
+        {pipe("OUT6",`M315 90 H${x+4} V218`,samples[i].level==null||samples[i].sampling)}
         {chs.map((c,j)=>{
           const y=117+j*36,lane=x+35-j*11;
           return <g key={c}>
@@ -88,7 +89,7 @@ export default function TwinViewport({frame,samples,tank,selected,pick,chooseVia
   pickRef.current=id=>id==="tank"?setView("tank"):typeof id==="number"?inspect(id):pick(id);
   const focus=manual?frame.valveFocus||frame.channels.at(-1):
     frame.active||(frame.channels?.includes(selected)?selected:null);
-  const lens=diagram||inspecting||view==="board"||status!=="ready"?null:focus;
+  const lens=!devices[focus]||diagram||inspecting||view==="board"||status!=="ready"?null:focus;
   const isValve=devices[lens]?.kind==="drain";
   const open=isValve && (frame.channels?.includes(lens)??frame.active===lens);
   const valveLabel=open?t("Mở","Open"):t("Đóng","Closed");

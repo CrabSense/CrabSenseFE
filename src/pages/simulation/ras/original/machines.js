@@ -62,7 +62,7 @@ function pump({make,animate},transfer=false) {
     for(let i=0;i<4;i++) cyl(g,ink,-.17,.86+i*.017,0,.107,.009)
   }else sourceOutlet(assembly)
   animate(s=>{
-    rotor.rotation.x=-(transfer?s.liftMotion:s.motion)*14
+    rotor.rotation.x=-(transfer?(s.liftMotorMotion??s.liftMotion):s.motion)*14
   })
 }
 

@@ -67,7 +67,6 @@ const end=feedStub27.length
 const stub=lathe([[0,bore],[end,bore],[end,throat],[0,throat],[0,bore]])
 const bluePVC=shadedBore(stub,paint(rackSlots[0].color,.04,.32),throat,end,feedValve27.depth,.32)
 
-// Rotate the stem around the pipe without rotating the socket geometry.
 function fitValve(run,tier,animate,kind,parts,scale,installed){
   const {spec,body,shell,collar,k,seat,ball}=parts
   const valve=group(run,spec.centerX??0)
@@ -89,15 +88,15 @@ function fitValve(run,tier,animate,kind,parts,scale,installed){
       box(union,rim,0,21*Math.cos(a),21*Math.sin(a),10,2.6,3.3,.7).rotation.x=a
     }
   }
-  const stem=group(valve)
-  stem.rotation.x=spec.tilt??0
-  cyl(stem,pvc,0,23*k,0,12.2*k,14*k)
-  cyl(stem,rim,0,30*k,0,13*k,3*k)
-  cyl(stem,graphite,0,32*k,0,8.5*k,2.2*k)
-  const spindle=group(stem)
+  // Mirroring a branch changes its X direction. The spindle always points up (+Y).
+  cyl(valve,pvc,0,23*k,0,12.2*k,14*k)
+  cyl(valve,rim,0,30*k,0,13*k,3*k)
+  cyl(valve,graphite,0,32*k,0,8.5*k,2.2*k)
+  const spindle=group(valve)
   spindle.name=kind+'-spindle'
   mesh(spindle,ball,metal).name='valve-ball'
   cyl(spindle,graphite,0,26*k,0,5.5*k,17*k)
+  // The open grip and ball bore share the pipe's local X axis.
   const handle=group(spindle,0,spec.handleY,0)
   handle.name=kind+'-handle'
   handle.userData={kind,tier}

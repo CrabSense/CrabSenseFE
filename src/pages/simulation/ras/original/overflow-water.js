@@ -52,8 +52,7 @@ function inletSheet(parent){
   return material.uniforms
 }
 
-export function overflowWater(parent,tier,column,animate,columns=rackSpec.columns){
-  const index=tier*columns+column
+export function overflowWater(parent,tier,column,animate,columns=rackSpec.columns,index=tier*columns+column){
   const water=group(parent)
   water.name='standpipe-water'
   // Continue exactly to the start of the rack-return branch at the sleeve mouth.

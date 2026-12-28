@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Camera, CameraOff, Waves } from "lucide-react";
 import RasPanel from "./ras/RasPanel";
 import { useRasDiagrams } from "./ras/useRasDiagrams";
+import { useEquipmentStatus } from "./ras/useEquipmentStatus";
 import railService from "../../services/railService";
 import { loadRailModel } from "./cameraRail.js";
 import { createRailScan } from "./railScan.js";
@@ -243,9 +244,22 @@ function Rooms({ area, areas }) {
   const [attempt, setAttempt] = useState(0);
   const {byArea, failed: rasErrors} = useRasDiagrams(areas, areaId, attempt);
   const diagram = byArea.get(areaId);
+  const { readings, refreshOutputs } = useEquipmentStatus(diagram);
+  // A user-selected preview speed belongs to these pumps in this circuit.
+  // It is never part of the commands sent to the controller.
+  const [preview, setPreview] = useState(null);
+  const speedKey = JSON.stringify([areaId, diagram?.waterSystemId, ...(
+    diagram?.nodes.flatMap(n => n.equipment.filter(e => e.type === "PUMP").map(e => e.id)) ?? []
+  )]);
+  const pumpSteps = preview?.key === speedKey ? preview.steps : undefined;
+  function chooseSpeed(group, value) {
+    setPreview(current => ({ key: speedKey,
+      steps: { ...(current?.key === speedKey ? current.steps : {}), [group]: value } }));
+  }
   const previewDiagrams = area ? null : byArea;
   const [selection, setSelection] = useState(null);
   const [rasScaled, setRasScaled] = useState(false);
+  const [flowSnapshot, setFlowSnapshot] = useState(null);
   const layout = useMemo(() => area && rows && roomLayout(area, rows, layouts.get(area.id), inventory), [area, rows, layouts, inventory]);
   const stocked = layout?.racks.stocked ?? [];
   const contents = layout?.racks.boxes.filter(p => hasLiveCrab(p.box) || p.box.harvestPreview) ?? [];
@@ -442,6 +456,15 @@ function Rooms({ area, areas }) {
   }, [area, areas, layout, targetRail, diagram, selection, viewingRas]);
 
   useEffect(() => {
+    view.current?.applyRasReadings(readings, pumpSteps);
+  }, [diagram, readings, layout, areas, targetRail, pumpSteps]);
+
+  useEffect(() => {
+    if (!viewingRas) return;
+    return view.current?.watchRasFlows(states => setFlowSnapshot({ diagram, states }));
+  }, [viewingRas, diagram, layout, areas, targetRail]);
+
+  useEffect(() => {
     view.current?.setRailsVisible(showRails);
   }, [layout, showRails, areas]);
 
@@ -608,7 +631,10 @@ function Rooms({ area, areas }) {
           showRails={showRails} toggleRails={!inspected && layout.racks.railCount ? () => setShowRails(v => !v) : undefined}
           toggleCovers={!inspected && layout.racks.boxes.length ? () => setShowCovers(v => !v) : undefined} />
       </div>
-      {viewingRas && <RasPanel diagram={diagram} scaled={rasScaled} selection={selection} en={en} select={selectRas} close={closeRas} />}
+      {viewingRas && <RasPanel key={diagram.areaId + "/" + diagram.waterSystemId} refreshOutputs={refreshOutputs}
+        pumpSteps={pumpSteps} chooseSpeed={chooseSpeed}
+        flowStates={flowSnapshot?.diagram === diagram ? flowSnapshot.states : undefined}
+        diagram={diagram} readings={readings} scaled={rasScaled} selection={selection} en={en} select={selectRas} close={closeRas} />}
       {scanning && <RailScanner key={scanner.place.rail.id} view={view} scan={scanner} places={simulated}
         open={openScanner} close={() => setScanner(null)} inspect={id => { setScanner(null); setInspectedId(id); }}/>}
     </section>

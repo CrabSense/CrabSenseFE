@@ -9,9 +9,11 @@ export function valve(g,diameter=34) {
     cyl(g,ink,side*25,0,0,r*1.76,12,'x',1,12)
   }
   cyl(g,metal,0,25,0,9,31)
-  box(g,red,0,39,0,101,12,21,4)
-  cyl(g,red,0,36,0,15,19)
-  cyl(g,metal,0,47,0,6,4,'y',1,6)
+  const handle=group(g,0,39)
+  handle.name='valve-handle'
+  box(handle,red,0,0,0,101,12,21,4)
+  cyl(handle,red,0,-3,0,15,19)
+  cyl(handle,metal,0,8,0,6,4,'y',1,6)
 }
 
 // A device can also be added to a non-standard vessel or as a second unit.

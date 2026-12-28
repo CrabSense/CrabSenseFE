@@ -6,9 +6,9 @@ import {mkdir,writeFile} from "node:fs/promises";
 const browser=await chromium.launch({headless:true});
 const guid=n=>"00000000-0000-0000-0000-"+String(n).padStart(12,"0");
 const area=guid(1),station=guid(2),connection=guid(3),boot="0123456789abcdef",batch="abcdef0123456789";
-const base="http://127.0.0.1:5173";
+const base=process.env.WB_TEST_BASE||"http://127.0.0.1:5173";
 const state={stationId:station,configurationVersion:4,receivedAt:new Date().toISOString(),observedAt:new Date().toISOString(),stale:false,hardwareControlDisabled:false,
- status:{enabled:true,controlEnabled:true,remoteControlEnabled:true,identified:true,connection,gatewayBootId:boot,activeBatch:null,pendingCommandId:null,startPending:false,recoveryRequired:false,spoolCapacity:true,scheduleReadiness:"ready",batch:{state:0},clean:{step:"idle",storage_ok:true},channelSteps:{},savedCaptures:[]},
+ status:{master:{revision:3},pumpProfiles:{assay:{1:[0,200,300,400,600,700],2:[0,200,300,400,500,600,700],3:[0,200,300,400,600,700]},clean:{1:[0,900,60000,300,400,2],2:[0,900,60000,400,400,2],3:[0,900,60000,500,400,2]}},enabled:true,controlEnabled:true,remoteControlEnabled:true,identified:true,connection,gatewayBootId:boot,activeBatch:null,pendingCommandId:null,startPending:false,recoveryRequired:false,spoolCapacity:true,scheduleReadiness:"ready",batch:{state:0},clean:{step:"idle",storage_ok:true},channelSteps:{},savedCaptures:[]},
  schedule:{enabled:true,backendOwned:true,backendFresh:true,backendVersion:4,approvalRequired:true,lastSlot:null},commands:[]};
 const calls=[],errors=[];
 let loseResponse=false,page,receiptReads=0,contentReads=0,receiptMode="missing",corruptCapture=false;
@@ -31,6 +31,7 @@ try{
   if(path.endsWith("/farming-areas"))data=[{id:area,name:"WF04 demo area"}];
   else if(path.endsWith("/auth/me"))data={id:area,role:"FarmAdministrator",fullName:"Demo operator"};
   else if(path.endsWith("/station"))data={stationId:station,configurationVersion:4,profilesReady:true,enabled:true,times:["08:00"],timezone:"UTC+7"};
+  else if(path.endsWith("/pump-profiles"))data={stationId:station,configurationVersion:4,profiles:[{action:"cleanProfile",id:1,values:[0,900,60000,300,400,2],createdAt:new Date().toISOString()}]};
   else if(path.endsWith("/control")){
    const observedAt=new Date().toISOString();data={...state,receivedAt:observedAt,observedAt};
   }else if(path.endsWith("/receipts")){
@@ -147,14 +148,21 @@ try{
  }
  await mkdir("tests/browser/artifacts",{recursive:true});
  await calculator.screenshot({path:"tests/browser/artifacts/water-bench-pump-calculator.png"});
- await panel.getByLabel("assayProfile channel",{exact:true}).selectOption("2");
- for(const key of ["sourceMs","sampleMs","reagent1Ul","reagent2Ul","reagent3Ul","drainMs","totalDrainMs"])assert.equal(await panel.getByLabel("assayProfile "+key,{exact:true}).inputValue(),"");
- await button("Load assay profile").click();
+ await calculator.getByLabel("Shared feed").selectOption("Y6");
+ for(const [field,value] of Object.entries({ms:1000,v1:5,v2:5,v3:5}))await calculator.getByLabel("Y6 "+field,{exact:true}).fill(String(value));
+ assert.match(await calculator.getByTestId("shared-pulse").innerText(),/2000 ms.*[\s\S]*8000 ms/);
+ await button("Find previously accepted settings").click();
+ await panel.getByRole("button",{name:/Use saved draft/}).click();
+ assert.equal(await panel.getByLabel("cleanProfile fillMs",{exact:true}).inputValue(),"900");
  assert.equal(calls.length,0);
- for(const [key,value] of Object.entries({sourceMs:100,sampleMs:200,reagent1Ul:300,reagent2Ul:400,reagent3Ul:500,drainMs:600,totalDrainMs:700}))await panel.getByLabel("assayProfile "+key,{exact:true}).fill(String(value));
- await button("Load assay profile").click();await confirm("Measured NO3 profile fixture");
- assert.equal(calls[0].action,"assayProfile");assert.deepEqual(calls[0].values,[100,200,300,400,500,600,700]);
- state.commands[0].status="accepted";await refresh();
+ await panel.getByLabel("assayProfile channel",{exact:true}).selectOption("2");
+ for(const key of ["sampleMs","reagent1Ul","reagent2Ul","reagent3Ul","drainMs","totalDrainMs"])assert.equal(await panel.getByLabel("assayProfile "+key,{exact:true}).inputValue(),"");
+ await button("Load assay profile · NO3").click();
+ assert.equal(calls.length,0);
+ for(const [key,value] of Object.entries({sampleMs:200,reagent1Ul:300,reagent2Ul:400,reagent3Ul:500,drainMs:600,totalDrainMs:700}))await panel.getByLabel("assayProfile "+key,{exact:true}).fill(String(value));
+ await button("Load assay profile · NO3").click();await confirm("Measured NO3 profile fixture");
+ assert.equal(calls[0].action,"assayProfile");assert.deepEqual(calls[0].values,[0,200,300,400,500,600,700]);
+ state.commands[0].status="acknowledged";await refresh();
  await panel.getByText("Cleaning, profiles and maintenance",{exact:true}).click();
  // A selected mask, explicit note and binding are sent once; pending disables start.
  await panel.getByLabel("Assay NO3",{exact:true}).uncheck();
@@ -166,7 +174,7 @@ try{
  assert.equal(await button("Start selected assays").isDisabled(),true);
  assert.equal(await button("STOP DEVICE").isDisabled(),false);
  assert.equal(await panel.getByTestId("command-"+calls[1].requestId).getByText("Queued for Kiosk",{exact:true}).isVisible(),true);
- state.commands[0].status="accepted";state.status.activeBatch=batch;state.status.batch={state:1};state.status.scheduleReadiness="batch_already_held_or_start_pending";
+ state.commands[0].status="acknowledged";state.status.activeBatch=batch;state.status.batch={state:1};state.status.scheduleReadiness="batch_already_held_or_start_pending";
  state.status.channelSteps={NO2:"mix1",NO3:"confirm_sample",NH3:"optical"};
  state.status.operatorPrompt={promptId:guid(5),action:"confirm",channel:1,analyte:"NO2",batchId:batch,captureId:null,step:"mix1",message:"Mix the NO2 vial, then confirm the completed step.",observedAt:new Date().toISOString(),notBefore:null};
  await refresh();
@@ -245,6 +253,25 @@ try{
  await wait(()=>calls.length===count+1,"explicit request lookup not sent");assert.deepEqual(calls.at(-1),uncertain);
  await panel.getByTestId("command-"+uncertain.requestId).getByText("Queued for Kiosk",{exact:true}).waitFor();
  state.commands[0].status="accepted";await refresh();
+ await panel.getByText("Cleaning, profiles and maintenance",{exact:true}).click();
+ state.status.pumpProfiles.clean[2][1]++;
+ await refresh();
+ assert.equal(await button("Rinse all 3 vials").isDisabled(),true);
+ state.status.pumpProfiles.clean[2][1]--;
+ await refresh();
+ await button("Rinse all 3 vials").click();
+ await confirm("Simulated rinse after inspection");
+ assert.equal(calls.at(-1).action,"cleanStart");
+ assert.equal(calls.at(-1).mask,7);
+ state.commands[0].status="acknowledged";
+ state.status.clean={step:"fill",cycle:2,vial:1,verified_mask:0,dirty_mask:7,storage_ok:true};
+ await refresh();
+ assert.match(await panel.getByTestId("rinse-progress").innerText(),/Y3–Y5 open with Y6/);
+ assert.equal(await button("Start selected assays").isDisabled(),true);
+ state.status.clean.step="drain";
+ await refresh();
+ assert.match(await panel.getByTestId("rinse-progress").innerText(),/Y6 off, timed valve drains/);
+ console.log("PASS matching profiles, full rinse mask and drain progress");
  state.stale=true;await refresh();
  await panel.getByRole("status").filter({hasText:"Observation is stale. Wait for Kiosk synchronization."}).waitFor();
  assert.equal(await button("Start selected assays").isDisabled(),true);assert.equal(await button("STOP DEVICE").isDisabled(),true);

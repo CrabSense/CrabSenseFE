@@ -102,7 +102,7 @@ export function circulationError(error, operation) {
   if (duplicate) return `Mã thành phần “${duplicate[1]}” đã được dùng trong hệ RAS này.`;
   if (errors.has(message)) return errors.get(message);
   if ([400, 409].includes(error?.status) &&
-    /^(Mã thiết bị |Loại thiết bị |Số cấp tốc độ |Chỉ có thể tạo theo mẫu |Kiểm tra mã, tên|Cấu hình RAS vừa|Không thể lưu thiết bị)/.test(message)) return message;
+    /^(Mã thiết bị |Loại thiết bị |Số cấp tốc độ |Chỉ có thể tạo theo mẫu |Kiểm tra mã, tên|Cấu hình RAS vừa|Không thể lưu thiết bị|Bộ điều khiển không khả dụng|Danh sách thiết bị ghép|Cổng theo dõi |Drum dùng chung )/.test(message)) return message;
   if (error?.status === 401) return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
   if (error?.status === 403) {
     if (operation === "relay") return "Chỉ quản trị viên hệ thống được thay đổi cấu hình rơ-le.";

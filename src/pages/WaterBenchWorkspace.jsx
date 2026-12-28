@@ -91,7 +91,7 @@ function ScopeWorkspace({areaId,language}) {
         {overview.station?<dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
           <div>{tr("Phiên bản","Version")}: {display(overview.station.configurationVersion)}</div>
           <div>{tr("Lịch","Schedule")}: {overview.station.enabled===true?tr("Có hiệu lực","Enabled"):tr("Chưa có hiệu lực","Not enabled")}</div>
-          <div>{tr("Hiệu chuẩn","Calibration")}: {overview.station.profilesReady===true?tr("Sẵn sàng","Ready"):tr("Chưa sẵn sàng","Not ready")}</div>
+          <div>{tr("Hiệu chuẩn màu","Color calibration")}: {overview.station.profilesReady===true?tr("Sẵn sàng","Ready"):tr("Chưa sẵn sàng","Not ready")}</div>
           <div>{tr("Giờ chạy","Schedule times")}: {overview.station.times?.join(", ")||"—"} ({display(overview.station.timezone)})</div>
         </dl>:<p className="mt-2 text-sm">{tr("Chưa đăng ký trạm.","No station registered.")}</p>}
       </section>

@@ -223,7 +223,9 @@ export function createScene(host, onReady, onFailure, onPick) {
         const original=part.userData.name||part.name;
         if(original==="Concept | waste collector")collector=part;
         if(/^(NO2|NO3|NH3-NH4) \| sample vial$/.test(original))retainVialPlate(part);
-        const channel=original.match(/^(CH[1-7]|OUT[1-57])\b/)?.[1];
+        // V20's former source pump occupies the new distilled-water position.
+        const mounted=original.match(/^(CH[1-7]|OUT[1-7])\b/)?.[1];
+        const channel=mounted==="OUT1"?"OUT6":mounted;
         part.traverse(m=>{
           if(!m.isMesh)return;
           if(channel){

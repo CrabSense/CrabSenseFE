@@ -1,10 +1,13 @@
 import {useState} from "react";
 import PropTypes from "prop-types";
-import {doseEstimate,sampleEstimate,tubeEstimate} from "./pumpTimingModel";
+import {doseEstimate,sampleEstimate,sharedFeedEstimate,tubeEstimate} from "./pumpTimingModel";
 
 const inputClass="mt-1 w-full rounded-lg border border-[#c9dfd9] bg-white px-3 py-2 text-sm";
 const cardClass="space-y-3 rounded-lg border border-[#dcebe8] bg-white p-3";
 const errors={
+ invalid_measurement:["Nhập xung thử từ 250 đến 10.000 ms, thể tích dương ở cả 3 ly và dung sai dương tối đa 100%.","Enter a 250–10,000 ms test pulse, positive volumes for all three vials and a positive tolerance up to 100%."],
+ pulse_range:["Xung nằm ngoài giới hạn thử hoặc không còn thời gian xả. Kiểm tra lại lưu lượng.","Pulse outside the test range or no time left for drainage. Check flow."],
+ unbalanced:["Không có thời gian chung đạt dung sai. Cân lại ba nhánh và đo lại.","No common pulse meets this tolerance. Balance the branches and repeat the measurement."],
  invalid_drop_volume:["Nhập thể tích mỗi giọt từ 1 đến 1.000 µL, số nguyên.","Enter a whole-number drop volume from 1 to 1,000 µL."],
  invalid_drops:["Số giọt phải là số nguyên từ 1 đến 1.000.","Drop count must be a whole number from 1 to 1,000."],
  invalid_flow:["Nhập lưu lượng nguyên từ 1 đến 10.000 mL/phút.","Enter a whole-number flow from 1 to 10,000 mL/min."],
@@ -19,6 +22,39 @@ const constraints={flowMlMin:{min:1,max:10000,step:1},dropUl:{min:1,max:1000,ste
  innerDiameterMm:{min:0.001,max:10,step:0.001},lengthCm:{min:0.1,max:10000,step:0.1}};
 
 function calculate(fn){try{return {value:fn(),error:""};}catch(error){return {value:null,error:error.message};}}
+
+function SharedFeedCalculator({language}){
+ const t=(vi,en)=>language==="en"?en:vi;
+ const [pump,setPump]=useState("Y2");
+ const [runs,setRuns]=useState({});
+ const run=runs[pump]??{ms:"",v1:"",v2:"",v3:"",tolerance:"5"};
+ const {ms,v1,v2,v3,tolerance}=run;
+ const result=[ms,v1,v2,v3,tolerance].includes("")?{}:calculate(()=>sharedFeedEstimate({pump,ms,volumes:[v1,v2,v3],tolerance}));
+ const input=(key,label,step="any")=><label className="text-sm">{label}
+  <input aria-label={pump+" "+key} type="number" step={step} min="0" className={inputClass} value={run[key]}
+   onChange={e=>setRuns({...runs,[pump]:{...run,[key]:e.target.value}})}/></label>;
+ return <div className={cardClass}>
+  <h6 className="font-medium">{t("Đo cùng lúc ba nhánh","Measure all three outlets together")}</h6>
+  <p className="text-sm">{t("Nhập lượng nước hứng được ở từng ly trong cùng một xung thử. Đo lại để xác nhận trước khi nạp.","Enter volumes collected in one pulse. Repeat to verify before loading.")}</p>
+  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+   <label className="text-sm">{t("Bơm · mL/ly","Pump · mL/vial")}
+    <select className={inputClass} aria-label="Shared feed" value={pump} onChange={e=>setPump(e.target.value)}>
+     <option value="Y2">{t("Y2 · Mẫu · 5","Y2 · Sample · 5")}</option>
+     <option value="Y6">{t("Y6 · Nước cất · 10","Y6 · Distilled · 10")}</option>
+    </select>
+   </label>
+   {input("ms",t("Xung thử (ms)","Test pulse (ms)"),1)}
+   {input("v1","NO₂ (mL)")}{input("v2","NO₃ (mL)")}{input("v3","NH₃/NH₄ (mL)")}
+   {input("tolerance",t("Dung sai (±%)","Tolerance (±%)"))}
+  </div>
+  {result.error&&<p role="alert" className="text-sm text-red-700">{t(...errors[result.error])}</p>}
+  {result.value&&<output data-testid="shared-pulse" className="block rounded bg-[#edf6f5] p-3 text-sm">
+   <strong>{pump} · {result.value.durationMs} ms</strong> · {result.value.predicted.map(v=>v.toFixed(2)+" mL").join(" / ")}
+   {pump==="Y6"&&<span className="block">{t("Thời gian xả thêm tối đa của từng van Y3–Y5 là ","Maximum additional drain time per valve Y3–Y5 is ")}{result.value.maxTailMs} ms</span>}
+  </output>}
+ </div>;
+}
+SharedFeedCalculator.propTypes={language:PropTypes.string};
 
 export default function PumpTimingCalculator({language}){
  const en=language==="en",t=(vi,eng)=>en?eng:vi;
@@ -36,6 +72,7 @@ export default function PumpTimingCalculator({language}){
  return <section data-testid="pump-timing-calculator" className="space-y-3 rounded-lg border border-[#c9dfd9] bg-[#f4f9f7] p-3">
   <div className="flex flex-wrap items-center gap-2"><h5 className="font-semibold">{t("Ước tính thời gian bơm","Pump timing estimates")}</h5><span className="rounded bg-amber-100 px-2 py-1 text-xs text-amber-900">{t("Giả định chưa đo","Unmeasured assumptions")}</span></div>
   <p className="text-sm text-[#526f79]">{t("Điều chỉnh số liệu để tính tham khảo, rồi đo xác nhận tại trạm. Bộ tính không đếm giọt thực tế, không xác nhận hiệu chuẩn và không nạp thông số hay chạy bơm.","Adjust the inputs to estimate timing, then verify by measurement at the station. This helper does not count physical drops, certify calibration, load profiles or run a pump.")}</p>
+  <SharedFeedCalculator language={language}/>
   <div className="grid gap-3 xl:grid-cols-3">
    <div className={cardClass}>
     <h6 className="font-medium">{t("Liều thuốc thử","Reagent dose")}</h6>
@@ -48,7 +85,7 @@ export default function PumpTimingCalculator({language}){
     {doses.value?.some(result=>result.durationMs>10000)&&<p role="status" className="text-sm text-amber-900">{t("Ước tính vượt giới hạn xung thuốc thử 10 giây. Cần kiểm tra lưu lượng và hiệu chuẩn; bộ tính không cắt hoặc chia liều.","The estimate exceeds the 10-second reagent pulse limit. Check flow and calibration; the calculator does not cap or split the dose.")}</p>}
    </div>
    <div className={cardClass}>
-    <h6 className="font-medium">{t("Lấy mẫu / chuyển nước","Sampling / water transfer")}</h6>
+    <h6 className="font-medium">{t("Chuyển nước lý thuyết","Ideal water transfer")}</h6>
     {field(sample,setSample,"volumeMl",t("Thể tích nước","Water volume"),"Calculator sample volume","mL")}
     <div className="grid grid-cols-2 gap-2">
      {field(sample,setSample,"minFlowLMin",t("Lưu lượng thấp","Low flow"),"Calculator minimum sample flow","L/min")}
@@ -58,7 +95,7 @@ export default function PumpTimingCalculator({language}){
     {water.value&&<p data-testid="sample-time-estimate" className="rounded bg-[#edf6f5] p-3 text-sm"><span className="block">{t("Thời gian chuyển thể tích lý tưởng","Ideal volume transfer time")}</span><output className="text-lg font-semibold">≈ {number(water.value.minDurationMs,0)}–{number(water.value.maxDurationMs,0)} ms</output></p>}
     {shortPulse(water.value)}
     {water.value?.abovePulseMax&&<p role="status" className="text-xs text-amber-900">{t("Ước tính vượt giới hạn xung 10 giây; không tự cắt hoặc chia xung.","The estimate exceeds the 10-second pulse limit; it is not automatically capped or split.")}</p>}
-    <p className="text-xs text-[#526f79]">{t("Ước tính chưa gồm khởi động bơm, cột áp và đường ống. Bơm nguồn phụ thuộc thể tích đường cấp; không tự coi thời gian cho 5 mL là thông số bơm nguồn.","The estimate excludes pump startup, pressure head and tubing effects. Source-pump timing depends on the supply path volume; the 5 mL estimate is not automatically a source-pump setting.")}</p>
+    <p className="text-xs text-[#526f79]">{t("Để tính xung Y2 hoặc Y6, dùng số đo ba nhánh ở trên.","Use the three measured outlets above for Y2 and Y6 timing.")}</p>
    </div>
    <div className={cardClass}>
     <h6 className="font-medium">{t("Thể tích ống và mồi riêng","Tube volume and separate priming")}</h6>

@@ -29,7 +29,9 @@ const formatTime=s=>Math.floor(s/60).toString().padStart(2,"0")+":"+Math.floor(s
 const clock=ms=>new Date(ms).toLocaleTimeString("en-GB",{hour12:false});
 const label=(item,t)=>t(item.vi,item.en);
 
-function readout(active,t){
+function readout(active,t,channels){
+  if(channels?.includes("OUT8"))return t("Đèn chiếu sáng Y8","Y8 light");
+  if(channels?.length>1)return channels.includes("OUT6")?t("Rửa xả","Flushing"):t("Đang xả","Draining");
   if(!active)return t("Đang chờ","Idle");
   return label(active,t)+(active.kind==="drain"?t(" đang mở"," open"):t(" đang chạy"," running"));
 }
@@ -52,7 +54,7 @@ function Rack({frame,selected,pick,t}){
         return <div key={e.id}>
           <time>{frame.state==="demo"?formatTime(e.at):clock(e.at)}</time>
           <i data-kind={d?.kind}/>
-          <span>{e.vi?label(e,t):readout(d,t)} {d&&<b>{d.id}</b>}</span>
+          <span>{e.vi?label(e,t):readout(d,t,e.channels)} {d&&<b>{e.channels?.join(" + ")||d.id}</b>}</span>
         </div>;
       })}
     </div>:<>
@@ -162,7 +164,7 @@ export function Twin({demoOnly=false,area,local,manualAtStart=false}){
   const samples=useMemo(()=>vialSamples(frame),[frame]);
   const tank=useMemo(()=>collectorSample(frame),[frame]);
   const ready=frame.state==="live",active=devices[frame.active];
-  const headline=isManual?manualTitle(frame,t):isDemo?label(frame.step,t):ready?readout(active,t):local?.headline || t(...statuses[frame.state]);
+  const headline=isManual?manualTitle(frame,t):isDemo?label(frame.step,t):ready?readout(active,t,frame.channels):local?.headline || t(...statuses[frame.state]);
   const pick=isManual?manual.change:id=>setSelected(old=>old===id?null:id);
   const toggle=d=>{
     if(d===isDemo)return;
@@ -201,11 +203,10 @@ export function Twin({demoOnly=false,area,local,manualAtStart=false}){
     </header>
     {help&&<section className="wt-info">
       <strong>WaterBench V20</strong>
-      {isDemo&&<p>{t("Chọn Lọ mẫu → Tất cả để xem cả ba lọ cùng chạy. Ở chế độ Thủ công, OUT2 chia nước cho ba lọ. Thuốc thử 1 và 2 bật từng nhóm ba bơm, thuốc thử 3 chỉ cấp cho NO₃. Xả cả 3 lọ mở OUT3, OUT4 và OUT5. Van xả tổng OUT7 hoạt động riêng.","Choose Vials → All to watch the three vials together. In Manual mode OUT2 splits the sample across the vials. Reagents 1 and 2 each run three pumps, while reagent 3 goes only to NO₃. Drain all 3 opens OUT3, OUT4 and OUT5. OUT7 drains the tank separately.")}</p>}
+      {isDemo&&<p>{t("Y1 để trống. Y2 cấp mẫu một lần. Y6 cấp nước cất hai lượt, mỗi lượt 10 mL/ly, cách nhau 60 giây. Lượt hai mở Y3–Y5 cùng Y6. Sau khi Y6 tắt, từng van xả tiếp theo thời gian đã hiệu chỉnh. Y7 chạy riêng sau cùng.","Y1 is unused. Y2 samples once. Y6 delivers 10 mL per vial twice with a 60 s soak. Y3–Y5 open with Y6 on pass two and stay open for their calibrated drain times. Y7 runs separately at the end.")}</p>}
       <p>{t("Chọn Bể xả hoặc chạm vào bể trên mô hình. Trong chế độ Thủ công, bật OUT3, OUT4 hoặc OUT5 để xả từng lọ, rồi mở OUT7 để xả bể. Chọn Đường xả để xem cả ba lọ và các van. Mực nước thay đổi theo lượng vào và ra.","Choose Tank or tap the collector. In Manual mode, open OUT3, OUT4 or OUT5 to drain each vial, then OUT7 to empty the tank. Drain path shows all three vials and the valves. The level reflects both inflow and outflow.")}</p>
-      <p>{t("Chọn Lọ mẫu hoặc chạm trực tiếp vào lọ trên mô hình. Trong Mô phỏng thủ công, chọn lọ nhận OUT2 rồi bật Bơm mẫu, Thuốc thử hoặc Xả lọ ngay bên cạnh. Màu minh họa lượng thuốc đã pha, không phải kết quả đo.","Choose Vials or tap a vial on the model. In Manual simulation, select the OUT2 destination and use Fill vial, Reagent or Drain vial. The colors illustrate mixing and do not represent measurements.")}</p>
+      <p>{t("Chọn ly để xem cận cảnh hoặc mô phỏng định lượng và xả riêng. Y2 và Y6 luôn cấp cả ba ly. Màu chỉ minh họa quá trình trộn.","Select a vial to inspect it or simulate its dosing and drain. Y2 and Y6 always feed all three vials. Colors illustrate mixing only.")}</p>
       <p>{t("Bấm ô cận cảnh để phóng to con lăn của bơm hoặc mặt cắt van. Trong chế độ Thủ công, bấm nút bên dưới van để mở và đóng ngay trong ô. Lỗ thông dọc theo ống khi van mở và xoay ngang khi van đóng. Van bi xoay 90°, tốc độ quay và kích thước ống dùng để minh họa.","Click the preview to magnify the rollers or valve cutaway. In Manual mode the button below the valve opens and closes it. The bore aligns with the tube when open and turns sideways when closed. The quarter-turn mechanism, rotation speeds and tube dimensions are illustrative.")}</p>
-      {isDemo&&<p>{t("Trong chế độ Thủ công, bấm mã trên mô hình, nút trên sơ đồ hoặc công tắc để bật tắt từng kênh. OUT1 cấp nước vào đường ống đã mồi. OUT2 bơm vào lọ bạn chọn. OUT3–5 xả từng lọ vào bể, OUT7 xả bể. Van mở khi hết nước và bơm vào lọ đầy đều có thể không có dòng chảy. Đặt lại sẽ khôi phục lượng nước ban đầu.","In Manual mode use a model label, diagram node or switch. OUT1 feeds a primed line. OUT2 fills the selected vial. OUT3–5 drain vials into the collector and OUT7 empties it. Empty drains and full containers can stop flow. Reset restores the initial levels.")}</p>}
       <p>{t("Kéo để xoay, cuộn để phóng to. Chọn kênh trong danh sách để định vị thiết bị. Nhãn CH là bơm định lượng, OUT là bơm nước hoặc van xả. Tầng 2 và 3 dùng chung vách.","Drag to orbit and scroll to zoom. Select a channel to locate the device. CH indicates a dosing pump. OUT is a water pump or drain. Trays 2 and 3 share a wall.")}</p>
       <p>{t("Khung và bo mạch lấy từ thiết kế V20 và KiCad. Ống, bơm, van và vị trí lắp là phương án minh họa. Tín hiệu ngõ ra không xác nhận lưu lượng hay vị trí cơ khí. Mô phỏng tua nhanh từng phép đo, gồm cả các thao tác tay.","The frame and boards come from V20 and KiCad. Tubing, pumps, valves and mountings are illustrative. Output signals cannot verify fluid flow or physical valve position. Simulation compresses time and illustrates manual steps.")}</p>
     </section>}
@@ -215,7 +216,7 @@ export function Twin({demoOnly=false,area,local,manualAtStart=false}){
           <span className="wt-pulse"><Activity size={18}/></span>
           <div className="wt-report">
             <span>{isManual?t("Mô phỏng thủ công","Manual simulation"):isDemo?t("Chu trình mô phỏng","Simulated cycle"):ready?t("Tín hiệu ngõ ra","Output signal"):t("Chưa có dữ liệu","No live data")}{vial===ALL_VIALS?t(" · Cả 3 lọ"," · All 3 vials"):!isManual&&vial>0?" · "+names[vial-1]:""}</span>
-            <h2>{headline} {active&&<code>{active.id}</code>}{isManual&&frame.channels.length===1&&<code>{frame.channels[0]}</code>}</h2>
+            <h2>{headline} {active&&<code>{frame.channels?.join(" + ")||active.id}</code>}{isManual&&frame.channels.length===1&&<code>{frame.channels[0]}</code>}</h2>
           </div>
           <div className="wt-read-side">
             {isDemo?<div className="wt-segment wt-mode">

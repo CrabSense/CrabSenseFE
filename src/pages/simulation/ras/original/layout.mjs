@@ -181,7 +181,7 @@ export const drainElbow34={
 const drainValveLength=110, faceGap=15
 export const drainValve34={
   bore:drain34.outside, throat:drain34.inside, depth:drain34.insertion,
-  length:drainValveLength, handleLength:86, handleY:49, tilt:-Math.PI/2,
+  length:drainValveLength, handleLength:86, handleY:49,
   centerX:drainTee34.height+faceGap+drainValveLength/2,
   linkLength:drain34.insertion+faceGap+drainTee34.branchDepth
 }

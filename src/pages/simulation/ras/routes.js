@@ -1,5 +1,5 @@
 import { mm, linkX, tub, coralTank, fitting, returnRoute } from "./original/layout.mjs";
-import { at } from "./plan.js";
+import { at, collectorReach } from "./plan.js";
 import { rack } from "../../../lib/rowFrame.js";
 import { bin } from "../../../lib/boxPositions.js";
 
@@ -47,9 +47,43 @@ export function elbows(start, end, stations, room, radius, lane) {
   return [...best,end];
 }
 
+const feedSocket=p=>p.feedPoint??[(p.valveSide??1)*(p.width/2+72),p.height-rack.aboveLast+bin.height-22.7,247-bin.depth/2];
+const nearEnd=p=>p.z-p.width/2;
+
+// One header across the two near ends. Both branches enter their top
+// fittings along +Z, even with different shelf heights or row lengths.
+function parallelSupply(add, [left,right], source, row) {
+  const pump=at(source,...source.pump);
+  const a=at(left,...feedSocket(left)), b=at(right,...feedSocket(right));
+  const y=Math.max(a[1],b[1]);
+  const z=Math.min(a[2],b[2])-120;
+  const tee=[Math.max(pump[0],a[0]),y,z];
+  const mouth=row===left ? a : b;
+  const branch=[tee];
+  if(mouth[0]!==tee[0]) branch.push([mouth[0],y,z]);
+  if(mouth[1]!==y) branch.push([mouth[0],mouth[1],z]);
+  add([...branch,mouth],34);
+  if(row===left) {
+    add([pump,[pump[0],y,pump[2]],[pump[0],y,z],tee],34).shared=true;
+  }
+}
+
+function parallelReturn(add, [left,right], row, start, drum) {
+  const inlet=at(drum,-390,67,0);
+  const y=inlet[1], x=inlet[0]-125*drum.scale;
+  const z=Math.min(nearEnd(left),nearEnd(right))-collectorReach;
+  const tee=[Math.min(x,right.x+76),y,z];
+  // Both Y collectors meet the same transverse header at the RAS end.
+  if(start[2]!==z || start[0]!==tee[0] || start[1]!==y)
+    add([start,[start[0],y,start[2]],[start[0],y,z],tee],60);
+  if(row===right) {
+    add([tee,[x,y,z],[x,y,inlet[2]],inlet],60).shared=true;
+  }
+}
+
 // Ports are in each component's original coordinates. Return multiple runs
 // for physical branches of a single logical connection (e.g. the Drum Y).
-export function waterRuns({start:p, end:q, diameter}, stations, room, index=0) {
+export function waterRuns({start:p, end:q, diameter, pair}, stations, room, index=0) {
   const from=p.node.type, to=q.node.type;
   const waste=to==="WASTE_PIT" || to==="DRAIN_TANK";
   const discharge=from==="FILTER" && waste;
@@ -57,11 +91,19 @@ export function waterRuns({start:p, end:q, diameter}, stations, room, index=0) {
   const kind=waste?"waste":returning?"return":"clean";
   const runs=[];
   const scale=Math.min(p.scale,q.scale);
-  const add=(points,d,localScale=scale)=>runs.push({points,diameter:d,scale:localScale,kind});
+  function add(points,d,localScale=scale) {
+    const run={points,diameter:d,scale:localScale,kind};
+    runs.push(run);
+    return run;
+  }
   const via=(a,b,d)=>elbows(a,b,stations,room,d*scale/2,index%3);
   const start=[], end=[];
-  const feed=q.feedPoint??[q.width/2+72,q.height-rack.aboveLast+bin.height-22.7,247-bin.depth/2];
+  const feed=feedSocket(q);
   const sameLine=!!p.rotated===!!q.rotated && Math.abs((p.rotated?p.x-q.x:p.z-q.z))<.01;
+  if(pair && p.pump && from==="SOURCE_TANK" && q.frame) {
+    parallelSupply(add,pair,p,q);
+    return runs;
+  }
   if(p.pump && q.frame && sameLine && !!p.opposite===!!q.opposite) {
     const [x,,z]=p.pump;
     const y=q.height-rack.aboveLast+bin.height-22.7;
@@ -70,24 +112,25 @@ export function waterRuns({start:p, end:q, diameter}, stations, room, index=0) {
     add([at(p,...p.pump),elbow,mouth],diameter);
     return runs;
   }
-  if(p.frame && !p.returnPoints && to==="FILTER" && sameLine && !!p.opposite!==q.opposite) {
-    add([at(p,-p.width/2-146,67,-76),at(q,-390,67,0)],diameter);
-    return runs;
-  }
   if(p.frame) {
+    const drainSide=p.valveSide??-1;
     if(p.returnPoints) {
       const y=to==="FILTER"?67*q.scale:67;
-      const junction=at(p,-p.width/2-321,y,-76);
-      for(const point of p.returnPoints){
+      const junction=at(p,drainSide*(p.width/2+collectorReach),y,-76);
+      for(const [i,point] of p.returnPoints.entries()){
         const [x,,z]=point;
-        add([at(p,...point),at(p,x,y,z),junction],34,1);
+        add([at(p,...point),at(p,x,y,z),junction],34,1).branch=i===0?"overflow":"drain";
       }
       start.push(junction);
-      if(to==="FILTER" && sameLine && !!p.opposite!==q.opposite) {
-        add([junction,at(q,-390,67,0)],60);
-        return runs;
-      }
-    } else start.push(at(p,-p.width/2-146,67,-76));
+    } else start.push(at(p,drainSide*(p.width/2+146),67,-76));
+    if(pair && to==="FILTER") {
+      parallelReturn(add,pair,p,start[0],q);
+      return runs;
+    }
+    if(to==="FILTER" && sameLine && !!p.opposite!==q.opposite && drainSide===-1) {
+      add([start[0],at(q,-390,67,0)],diameter);
+      return runs;
+    }
   } else if(discharge) {
     start.push(at(p,-420,270,45),at(p,-510,270,45));
   } else if(from==="FILTER") {
@@ -109,7 +152,7 @@ export function waterRuns({start:p, end:q, diameter}, stations, room, index=0) {
     start.push(at(p,from==="BIOFILTER"?455:p.width/2,h,0),at(p,p.width/2+78,h,0));
   }
   if(q.frame) {
-    end.push(at(q,feed[0]+80,feed[1],feed[2]),at(q,...feed));
+    end.push(at(q,feed[0]+80*(q.valveSide??1),feed[1],feed[2]),at(q,...feed));
   } else if(to==="FILTER") {
     end.push(at(q,-515,67,0),at(q,-390,67,0));
   } else if(to==="WASTE_PIT") {

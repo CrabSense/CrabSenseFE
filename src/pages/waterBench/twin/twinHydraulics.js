@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { ALL_VIALS, colors, devices } from "./twinModel.js";
+import { colors, devices } from "./twinModel.js";
 import { collectorLayer, flasks, hoseSections, pumpMounts, valveMounts, vialDrains } from "./routing.js";
 
 // Parts below are built in millimetres, then mounted in the metre-scale V20 scene.
@@ -314,35 +314,35 @@ export function createHydraulics(scene,trays,explode,focusables){
       focusables.push(mesh);
     });
   }
-  function rebuild(line,split,vial){
+  function rebuild(line,split){
     for(const mesh of line.sections.children){
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
     line.sections.clear();
     const radius=line.kind==="dose"?3.6:line.kind==="water"?5.2:line.id==="OUT7"?6.5:5;
-    line.cores=hoseSections(line.id,vial).map(section=>{
+    line.cores=hoseSections(line.id).map(section=>{
       const pts=section.map(([x,y,z,i=1])=>point(x,y,z+(split?explode[i]*1000:0)));
       return hose(line.sections,rounded(pts),radius,line);
     });
   }
 
-  let split,vial,playing=false;
+  let split,playing=false;
   function update(props){
     const separated=props.view==="split";
     assembly.visible=props.view!=="board" && props.view!=="diagram";
     playing=assembly.visible && props.playing;
     for(const line of lines){
-      if(separated!==split || (line.id==="OUT2" && props.vial!==vial))rebuild(line,separated,props.vial);
+      if(separated!==split)rebuild(line,separated);
       const enabled=props.channels?props.channels.includes(line.id):props.active===line.id;
       const flowing=props.flows?props.flows.includes(line.id):enabled;
       const changed=line.enabled!==enabled;
       line.flowing=flowing;
       line.enabled=enabled;
       line.uniforms.lit.value=enabled ? 1 : props.selected===line.id ? .7 : 0;
-      const branching=line.id==="OUT2"&&props.vial===ALL_VIALS;
+      const branching=line.id==="OUT2"||line.id==="OUT6";
       line.cores.forEach((core,i)=>{
-        core.visible=flowing&&(!branching||i===0||props.samples[i-1].sampling);
+        core.visible=flowing&&(!branching||i<2||props.samples?.[i-2]?.level==null||props.samples[i-2].sampling);
       });
       const head=heads.get(line.id);
       if(head){
@@ -356,7 +356,7 @@ export function createHydraulics(scene,trays,explode,focusables){
         gate.pose(seek?Number(enabled):gate.progress);
       }
     }
-    split=separated;vial=props.vial;
+    split=separated;
   }
   function animate(seconds){
     if(!playing)return false;

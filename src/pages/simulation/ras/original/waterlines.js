@@ -76,9 +76,11 @@ function collar(g,point,axis,r){
 function lineFlow(s,dc9,points){
   const {dc9:discharge,bottomLink,bioLink,transfer,recovery}=treatmentFlow(s)
   if(dc9)return [discharge,s.dischargeMotion]
-  if(s.loop&&points===bottomLinks[0])return [bioLink,s.storage.bioTravel]
-  if(s.loop&&points===bottomLinks[1])return [bottomLink,s.bypassMotion]
-  if(s.loop&&points===returnRoute)return [recovery,s.storage.recoveryTravel]
+  if(s.loop||s.independentPumps){
+    if(points===bottomLinks[0])return [bioLink,s.storage.bioTravel]
+    if(points===bottomLinks[1])return [bottomLink,s.bypassMotion]
+    if(points===returnRoute)return [recovery,s.storage.recoveryTravel]
+  }
   return [transfer,s.liftMotion]
 }
 export function clearLine(g,points,r,animate,dc9=false,flowRoute=points){
@@ -117,9 +119,10 @@ export function clearLine(g,points,r,animate,dc9=false,flowRoute=points){
   }
   animate(s=>{
     const [rate,motion]=lineFlow(s,dc9,flowRoute)
-    loopStream(s.loop?rate:0,motion,MAX_FLOW)
+    const useStream=s.loop||s.independentPumps
+    loopStream(useStream?rate:0,motion,MAX_FLOW)
     const power=rate/MAX_FLOW
-    core.visible=!s.loop&&(power>.001 || (!dc9&&points!==liftRoute))
+    core.visible=!useStream&&(power>.001 || (!dc9&&points!==liftRoute))
     liquid.opacity=power>.001?.85:.22
     map.offset.x=-(motion*2.3%1)
   })
@@ -184,7 +187,7 @@ export function pour(spout,drop,radius,animate,dc9=false){
     const fall=drop+(surfaceOf(receiver)-tankSurface(s,receiver))/mm
     landing.position.y=-fall
     const q=Math.min(1,rate/MAX_FLOW)
-    const time=s.loop?motion:s.elapsed
+    const time=s.loop||s.independentPumps?motion:s.elapsed
     spout.userData.litersPerHour=rate
     spout.visible=q>.001
     if(!spout.visible)return
@@ -272,7 +275,6 @@ function drumToBio(parent,animate,points=cleanRoute,inlet=bioInlet){
   const streaks=particles(outlet,70,transparent(0x0eb6e2,.56),2*mm)
   for(const effect of outlet.children)effect.renderOrder=4
   animate(s=>{
-    if(!parent.visible||!parent.parent.visible)return
     const {perOutlet,treatment,travel}=cleanFlow(s)
     for(const update of branches)update(perOutlet,travel,MAX_FLOW/branches.length)
     merged(treatment,travel,MAX_FLOW)

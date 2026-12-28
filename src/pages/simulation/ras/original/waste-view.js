@@ -3,7 +3,7 @@ import { V, group, mesh, box, cyl, metal, steel, graphite, paint, transparent, p
 import { clearPVC, stream } from './pipe-flow.js'
 import { drumSpec, drumPos, cm } from './layout.mjs'
 import { pipeSpeed, pit, pitFloor, pitLevel, pipePoint, pipeLength, bends, pipeTime, firstWater,
-  lastWater, arrivalTime, fallingDistance } from './waste.mjs'
+  pulseEnd, arrivalTime, fallingDistance } from './waste.mjs'
 
 const radius=drumSpec.pipeDiameter/2
 const bore=radius-drumSpec.inletWall
@@ -146,6 +146,7 @@ function movingWater(parent){
     layer.visible=!!pulse
     if(!pulse)return false
     const t=s.elapsed-pulse.start
+    const lastWater=pulseEnd(pulse)
     const portion=age=>Math.round(T.MathUtils.clamp(age/pipeTime,0,1)*segments)
     const head=portion(t-firstWater),tail=portion(t-lastWater)
     move(head>tail?1:0,t*pipeSpeed/23.5/2.8,1)

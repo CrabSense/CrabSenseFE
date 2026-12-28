@@ -1,7 +1,6 @@
 import { ALL_VIALS, devices, dosing, names, reagentRounds, sumpCapacity, vialDrains } from "./twinModel.js";
 
-// Illustrative volumes in vial units. The supply line starts primed. OUT1
-// circulates source water, OUT2 routes a sample, and the sump holds three vials.
+// Both fixed water manifolds feed all vials regardless of the camera view.
 // This model is local to the simulator and has no transport or hardware output.
 const limit = x => Math.min(1,Math.max(0,x));
 const sum = items => items.reduce((a,b)=>a+b,0);
@@ -18,13 +17,11 @@ export function initialManual(vial=1){
 }
 
 function calculate(frame, seconds){
-  const {channels,vial,levels}=frame;
+  const {channels,levels}=frame;
   const enabled=id=>channels.includes(id);
-  const all=vial===ALL_VIALS;
-  const supply=enabled("OUT2") ? .105/(all?names.length:1):0;
+  const supply=(Number(enabled("OUT2"))+Number(enabled("OUT6")))*.105/names.length;
   const doseRate=.032;
-  const incoming=doseLines.map((lines,i)=>seconds*(
-    (all||vial===i+1?supply:0) + doseRate*lines.filter(enabled).length));
+  const incoming=doseLines.map(lines=>seconds*(supply+doseRate*lines.filter(enabled).length));
   const drains=vialDrains.map((id,i)=>enabled(id)?Math.min(.10*seconds,levels[i]+incoming[i]):0);
   const volume=levels[3]*sumpCapacity;
   const total=sum(drains);
@@ -52,8 +49,7 @@ function calculate(frame, seconds){
     });
   });
   const flows=channels.filter(id=>{
-    if(id==="OUT1")return true;
-    if(id==="OUT2")return all?intake.some(q=>q>1e-9):intake[vial-1]>1e-9;
+    if(id==="OUT2"||id==="OUT6")return intake.some(q=>q>1e-9);
     if(id==="OUT7")return discharge>1e-9;
     if(devices[id].kind==="drain")return drained[vialDrains.indexOf(id)]>1e-9;
     return intake[doseLines.findIndex(lines=>lines.includes(id))]>1e-9;
@@ -80,8 +76,8 @@ export function changeManual(frame,action,at){
     event={vi:"Tắt tất cả bơm và đóng các van",en:"Stopped all pumps and closed valves"};
   }else if([1,2,3,ALL_VIALS].includes(action)){
     vial=action;
-    event=vial===ALL_VIALS?{channel:"OUT2",vi:"Chọn cả 3 lọ",en:"Selected all 3 vials"}:
-      {channel:"OUT2",vi:"Chọn lọ "+names[vial-1],en:"Selected "+names[vial-1]};
+    event=vial===ALL_VIALS?{vi:"Chọn cả 3 lọ",en:"Selected all 3 vials"}:
+      {vi:"Chọn lọ "+names[vial-1],en:"Selected "+names[vial-1]};
   }else if(Object.hasOwn(manualGroups,action)){
     const group=manualGroups[action],valves=action==="drain-all";
     const turnOn=group.some(id=>!channels.includes(id));
@@ -92,6 +88,7 @@ export function changeManual(frame,action,at){
     event={vi:(valves?turnOn?"Mở ":"Đóng ":turnOn?"Bật ":"Tắt ")+ids,
       en:ids+(valves?turnOn?" opened":" closed":turnOn?" on":" off")};
   }else if(Object.hasOwn(devices,action)){
+    if(action==="OUT2"||action==="OUT6")channels=channels.filter(id=>id!==(action==="OUT2"?"OUT6":"OUT2"));
     const d=devices[action], turningOn=!channels.includes(action), valve=d.kind==="drain";
     // Keep the closing valve in view even after it leaves the active list.
     valveFocus=valve?action:undefined;

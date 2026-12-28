@@ -313,13 +313,15 @@ function gutter(g,animate) {
   animate(s=>{
     // Keep draining briefly after the spray stops. Simulation time also freezes
     // the falling droplets and the water in the gutter when the user pauses.
-    const t=s.elapsed-(s.effluent.pulses.at(-1)?.start??-Infinity)
+    const pulse=s.effluent.pulses.at(-1)
+    const t=s.elapsed-(pulse?.start??-Infinity)
+    const duration=pulse?.duration??WASH_SECONDS
     const {fall,speed}=drain,transit=lastWater-WASH_SECONDS
-    waste.visible=t<lastWater
+    waste.visible=t<duration+transit
     if(!waste.visible)return
     const height=d.centerY+Math.cos(spray.tilt)*(radius-.38)
     const depth=T.MathUtils.clamp((t-fall)*5,0,1)
-    const tail=Math.max(0,t-WASH_SECONDS-fall)
+    const tail=Math.max(0,t-duration-fall)
     flush.scale.y=.65*depth*Math.max(0,1-tail*speed/run)
     flush.visible=flush.scale.y>0
     tubeWater.scale.x=T.MathUtils.clamp((t-firstWater)*speed+end-drain.exit,0,end-drain.exit)
@@ -330,7 +332,7 @@ function gutter(g,animate) {
       const age=(t+rand(i)*transit)%transit
       const origin=spray.x[i%d.nozzles]+(rand(i+47)-.5)*5.35
       const x=origin-speed*Math.max(0,age-fall)
-      if(age>t||t-age>WASH_SECONDS||x<drain.exit)return o.scale.setScalar(0)
+      if(age>t||t-age>duration||x<drain.exit)return o.scale.setScalar(0)
       const y=floor+Math.max(0,x-end)*slope+.84+.09*Math.sin(17*t+i)
       const spread=T.MathUtils.clamp(x-end,2.03,5.59)
       o.position.set(x,height-(height-y)*Math.min(1,(age/fall)**2),drain.z+(rand(i+89)-.5)*spread)

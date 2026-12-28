@@ -29,8 +29,12 @@ export function actionIssue(control,selection,{now=Date.now(),profilesReady=true
  if(common)return common;
  const status=control.status,action=selection?.action;
  if(!actions.includes(action))return "unsupported";
- if(["manual","scheduled","cleanStart"].includes(action)&&(!Number.isInteger(selection.mask)||selection.mask<1||selection.mask>7||action==="scheduled"&&selection.mask!==7))return "selection_required";
+ if(["manual","scheduled","cleanStart"].includes(action)&&(!Number.isInteger(selection.mask)||selection.mask<1||selection.mask>7||action!=="manual"&&selection.mask!==7))return "selection_required";
  if(action==="stop")return "";
+ const needsPumps=["assayProfile","cleanProfile","cleanStart","scheduled","manual","scheduleApprove"].includes(action);
+ if(needsPumps&&status.master?.revision!==3)return "old_wiring";
+ if(action==="cleanProfile"&&status.clean?.step!=="idle")return "clean_not_idle";
+ if(needsPumps&&status.clean?.step&&!["idle","complete"].includes(status.clean.step))return "clean_not_idle";
  if(status.identified!==true)return "unidentified";
  if((control.commands??[]).some(c=>unsettledStatuses.includes(c.status))||status.pendingCommandId||status.startPending)return "command_pending";
  if(action==="batchStatus"||action==="cleanStatus")return "";
@@ -39,6 +43,11 @@ export function actionIssue(control,selection,{now=Date.now(),profilesReady=true
  if(status.recoveryRequired!==false)return "recovery_required";
  if(!hex16(status.gatewayBootId))return "gateway_unavailable";
  if(status.spoolCapacity!==true)return "spool_full";
+ if(status.master?.revision===3){
+   if(action==="cleanStart"&&!matchingProfiles(status.pumpProfiles?.clean,7,true))return "rinse_profiles_required";
+   if(["manual","scheduled","scheduleApprove"].includes(action)&&
+      !matchingProfiles(status.pumpProfiles?.assay,action==="manual"?selection.mask:7,false))return "assay_profiles_required";
+ }
  if(["manual","scheduled","scheduleApprove"].includes(action)){
    if(!profilesReady)return "calibration_required";
    if(status.scheduleReadiness!=="ready"||status.activeBatch)return "start_unavailable";
@@ -68,20 +77,38 @@ const pulse=(key,vi,en)=>({key,vi,en,unit:"ms",min:1,max:10000});
 const reagent=(n)=>({key:"reagent"+n+"Ul",vi:"Thuốc thử "+n,en:"Reagent "+n,unit:"µL",min:1,max:65535});
 export function profileFields(action,id){
  if(![1,2,3].includes(Number(id)))throw new Error("Select an assay channel");
- if(action==="assayProfile")return [pulse("sourceMs","Bơm nguồn","Source pump"),pulse("sampleMs","Bơm mẫu","Sample pump"),reagent(1),reagent(2),...(Number(id)===2?[reagent(3)]:[]),pulse("drainMs","Xả lọ","Vial drain"),pulse("totalDrainMs","Xả tổng","Total drain")];
- if(action==="cleanProfile")return [pulse("sourceMs","Bơm nguồn","Source pump"),pulse("fillMs","Nạp nước rửa","Rinse fill"),{key:"settleMs",vi:"Chờ lắng",en:"Settle",unit:"ms",min:0,max:60000},pulse("drainMs","Xả lọ","Vial drain"),pulse("totalMs","Xả tổng","Total drain"),{key:"cycles",vi:"Số chu kỳ",en:"Cycles",unit:"",min:1,max:5}];
+ if(action==="assayProfile")return [pulse("sampleMs","Y2 · Mẫu chung (5 mL/ly)","Y2 · Sample (5 mL/vial)"),reagent(1),reagent(2),...(Number(id)===2?[reagent(3)]:[]),pulse("drainMs","Xả ly","Vial drain"),pulse("totalDrainMs","Y7 · Xả tổng","Y7 · Common drain")];
+ if(action==="cleanProfile")return [pulse("fillMs","Y6 · Nước cất (10 mL/ly)","Y6 · Distilled water (10 mL/vial)"),pulse("drainMs","Xả thêm sau khi Y6 tắt","Drain after Y6 stops"),pulse("totalMs","Y7 · Xả tổng","Y7 · Common drain")];
  throw new Error("Unsupported profile");
 }
 export function profileValues(action,id,fields){
- return profileFields(action,id).map(f=>{
+ const input=profileFields(action,id).map(f=>{
    const raw=fields?.[f.key],number=Number(raw);
    if(raw==null||String(raw).trim()===""||!Number.isInteger(number)||number<f.min||number>f.max)throw new Error(f.en+" must be an integer from "+f.min+" to "+f.max+" "+f.unit);
    return number;
  });
+ if(fields.sourceMs!=null&&Number(fields.sourceMs)!==0)throw new Error("Y1 is unassigned");
+ if(action==="assayProfile")return [0,...input];
+ if(input[0]+input[1]>10000)throw new Error("Y6 + Y"+(Number(id)+2)+" ≤ 10.000 ms");
+ if((fields.settleMs!=null&&Number(fields.settleMs)!==60000)||(fields.cycles!=null&&Number(fields.cycles)!==2))
+   throw new Error("60 s · 2");
+ return [0,input[0],60000,input[1],input[2],2];
+}
+export function profileDraft(action,id,values){
+ if(!Array.isArray(values)||values[0]!==0)return null;
+ const inputs=action==="cleanProfile"?[values[1],values[3],values[4]]:values.slice(1);
+ const fields=Object.fromEntries(profileFields(action,id).map((f,i)=>[f.key,String(inputs[i])]));
+ try{return JSON.stringify(profileValues(action,id,fields))===JSON.stringify(values)?fields:null;}catch{return null;}
+}
+export function matchingProfiles(profiles,mask,rinse){
+ const indices=[1,2,3].filter(id=>mask&(1<<(id-1)));
+ const first=profiles?.[indices[0]];
+ return !!first&&indices.every(id=>{
+   const row=profiles?.[id];
+   return !!profileDraft(rinse?"cleanProfile":"assayProfile",id,row)&&row[1]===first[1]&&row.at(rinse?4:-1)===first.at(rinse?4:-1);
+ });
 }
 
-// The scope is captured when the operator selects an action, then compared again
-// at confirmation. Polls can never silently move a confirmation to a new batch.
 export function controlRequest(control,selection,form,requestId,options={}){
  const issue=actionIssue(control,selection,options);
  if(issue)throw new Error(issue);
@@ -94,7 +121,7 @@ export function controlRequest(control,selection,form,requestId,options={}){
    expectedConnectionId:control.status.connection,expectedBootId:control.status.gatewayBootId??null,expectedBatchId:control.status.activeBatch??null,
    action,id:0,mask:0,captureId:0,inspectionConfirmed:false,reason};
  if(["manual","scheduled","cleanStart"].includes(action)){
-   if(!Number.isInteger(selection.mask)||selection.mask<1||selection.mask>7||action==="scheduled"&&selection.mask!==7)throw new Error("selection_required");
+   if(!Number.isInteger(selection.mask)||selection.mask<1||selection.mask>7||action!=="manual"&&selection.mask!==7)throw new Error("selection_required");
    request.mask=selection.mask;
  }
  if(promptActions.includes(action)){

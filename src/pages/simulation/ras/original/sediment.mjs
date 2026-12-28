@@ -10,16 +10,19 @@ export const grainCount=perBox*rows*columns
 export const screenHead=s=>s.sediment?.head??0
 const noise=i=>{const n=Math.sin(i*83.456+56)*6518;return n-Math.floor(n)}
 
-export function sedimentBatch(){
-  const grains=Array.from({length:grainCount},(_,id)=>{
-    const box=Math.floor(id/perBox)
-    return {id,box,tier:Math.floor(box/columns),col:box%columns,stage:'bed',u:0,
+export function sedimentBatch(storage){
+  const width=storage?.columns??columns
+  const installed=Array.from({length:rows*width},(_,i)=>i)
+    .filter(i=>!storage?.taps||storage.taps.active[i])
+  const grains=Array.from({length:installed.length*perBox},(_,id)=>{
+    const box=installed[Math.floor(id/perBox)]
+    return {id,box,tier:Math.floor(box/width),col:box%width,stage:'bed',u:0,
       lift:.52+3.85*noise(id+72),pace:.86+.24*noise(id+140),
       // Scatter across the five nozzle footprints, away from the rims.
       x:spray.x[id%drumSpec.nozzles]+(noise(id+43)-.5)*5.1,
       angle:2.35+noise(id+67)*2.55}
   })
-  return {grains,bed:grainCount,pipe:0,screen:0,waste:0,line:0,out:0,atY:0,head:0}
+  return {grains,bed:grains.length,pipe:0,screen:0,waste:0,line:0,out:0,atY:0,head:0}
 }
 
 // Each branch has its own clock. Only after a particle crosses its tier
@@ -90,7 +93,7 @@ function advance(g,s,dt,stack,total){
 export function advanceSediment(s,dt){
   const stock=s.sediment
   if(!stock)return
-  if(stock.out===grainCount&&stock.head===0)return
+  if(stock.out===stock.grains.length&&stock.head===0)return
   const stack=[]
   let sum=0
   for(let i=rows-1;i>=0;i--)stack[i]=sum+=s.storage.bottomDrain[i]

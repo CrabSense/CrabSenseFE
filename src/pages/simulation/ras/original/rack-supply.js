@@ -71,13 +71,17 @@ export function rackSupply(scene,{shelves,riser,extension,sourceElbow,positions=
     rows.forEach(({vertical,spans},i)=>{
       if(vertical)vertical(rate,travel,MAX_FLOW)
       const phase=s.feedValves[i].motion
-      rate+=tiers[i]
-      travel+=phase/rows.length
-      spans.forEach(({run,jet,populated},j)=>{
-        const remaining=(spans.length-j)/spans.length
-        run(tiers[i]*remaining,phase*remaining,capacity)
-        jet(populated?tiers[i]/spans.length:0,phase,capacity/spans.length)
-      })
+      const outlets=Math.max(1,s.storage.taps?.counts[i]??spans.length)
+      const perBox=tiers[i]/outlets
+      let remaining=0
+      for(let j=spans.length-1;j>=0;j--){
+        const {run,jet,populated}=spans[j]
+        if(populated)remaining++
+        run(perBox*remaining,phase*remaining/outlets,capacity)
+        jet(populated?perBox:0,phase,capacity/outlets)
+      }
+      rate+=perBox*remaining
+      travel+=phase*remaining/outlets/rows.length
     })
     main(rate,travel,MAX_FLOW)
   }

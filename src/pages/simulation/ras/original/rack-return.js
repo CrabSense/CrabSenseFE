@@ -88,18 +88,22 @@ export function rackReturn(scene,{shelves,wasteRisers,wasteDrops,offset=0},inlet
       const motion=parts===drain?state.drainValves[i].motion:
         state.drainValves[i].overflowMotion
       const columns=branches.length
-      const perBox=flows[i]/columns
-      for(let j=0;j<branches.length;j++){
+      const outlets=Math.max(1,state.storage.taps?.counts[i]??columns)
+      const taps=parts===drain?state.storage.drainByBox:state.storage.spillByBox
+      let collected=0, contributors=0
+      for(let j=columns-1;j>=0;j--){
         const {inlet,span,populated}=branches[j]
-        const contributors=columns-j
-        inlet(populated?perBox:0,motion,capacity/columns)
-        span(perBox*contributors,motion*contributors/columns,capacity)
+        const q=!populated?0:state.storage.taps?taps[shelves[i].indices[j]]:flows[i]/columns
+        if(populated)contributors++
+        collected+=q
+        inlet(q,motion,capacity/outlets)
+        span(collected,motion*contributors/outlets,capacity)
       }
-      sum+=flows[i]
-      travel+=motion
+      sum+=collected
+      travel+=motion*contributors/outlets
       down(sum,travel/rackSpec.rows,MAX_FLOW)
     }
-    return travel
+    return {travel,sum}
   }
   function show(enabled){
     root.visible=enabled
@@ -116,7 +120,7 @@ export function rackReturn(scene,{shelves,wasteRisers,wasteDrops,offset=0},inlet
     const w=rackWater(s)
     const a=updateLine(overflow,w.overflow,s)
     const b=updateLine(drain,w.bottomDrain,s)
-    merged(w.returning,(a+b)/rackSpec.rows,MAX_FLOW)
+    merged(a.sum+b.sum,(a.travel+b.travel)/rackSpec.rows,MAX_FLOW)
   }
   return {show,update,root}
 }

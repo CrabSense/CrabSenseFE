@@ -60,6 +60,13 @@ const snap = async name => {
 const signal = () => page.evaluate(id => import("/src/lib/rackEvents.js").then(m => m.notifyRasChange(id)),area.id);
 const stable = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))));
 let reads = 0;
+let outputReads = 0;
+let noSignal = false;
+const outputStates = { BOM_NGUON:"on", BOM_LANG:"off", MOTOR:"on", BOM_RUA:"on", SUI_OXY:"on", BOM_DC9:"off" };
+const groups = { BOM_NGUON:"SOURCE_PUMP", BOM_LANG:"SETTLING_PUMP", MOTOR:"DRUM", BOM_RUA:"DRUM", SUI_OXY:"AERATION", BOM_DC9:"SKIMMER" };
+const channels = { SOURCE_PUMP:1, DRUM:2, AERATION:3, SKIMMER:4, SETTLING_PUMP:5 };
+const controlRequests = [];
+const lastCommands = {};
 const other = {...area,id:"area-2",name:"Khu thử 02"};
 const allAreas = [area, other, ...Array.from({length:5}, (_,i) => ({...area, id:"area-"+(i+3), name:"Khu thử 0"+(i+3)}))];
 let overview=false;
@@ -101,10 +108,30 @@ try {
     } else if (path.endsWith("/ras-flow")) {
       scopedReads.push({path, id:path.split("/")[3]});
     }
+    if (req.method() === "POST" && path.startsWith("/api/areas/"+area.id+"/ras-flow/equipment/") && path.endsWith("/command")) {
+      const code = path.split("/").at(-2).slice("device-".length);
+      const body = req.postDataJSON();
+      const key = groups[code];
+      controlRequests.push({code,body});
+      const last = lastCommands[key] = { id:body.requestId, target:body.command, status:"pending", createdAt:new Date().toISOString() };
+      return route.fulfill({json: {success:true, data:{...last, command:body.command, channel:String(channels[key])}}});
+    }
     if (req.method() !== "GET") errors.push(req.method() + " " + path);
     let data = [];
     if (path.endsWith("/ras-flow")) data={areaId:path.split("/")[3],nodes:[],flows:[]};
     if (path === "/api/areas/"+area.id+"/ras-flow") { data=diagram; reads++; }
+    if (path.endsWith("/equipment-status")) {
+      outputReads++;
+      assert.equal(path, "/api/areas/"+area.id+"/ras-flow/equipment-status");
+      assert.equal(searchParams.get("waterSystemId"), "system-1");
+      if (noSignal) return route.fulfill({status:503, json:{success:false}});
+      data = { areaId: area.id, waterSystemId: "system-1", equipment: Object.entries(outputStates).map(([code, state]) => ({
+        equipmentId:"device-"+code, controllerDeviceId:"ctrl-1", portId:"port-"+groups[code],
+        configVersion:4, state, validForMs:30000, reportedAt:new Date().toISOString(),
+        channel: channels[groups[code]], lastCommand:lastCommands[groups[code]],
+        control: lastCommands[groups[code]]?.status === "pending" ? "busy" : "ready",
+      })) };
+    }
     if (path === "/api/auth/me") data = user;
     if (path === "/api/farming-areas") data = { items: overview ? allAreas : [area] };
     if (path === "/api/areas/area-2/ras-flow") data = { areaId:other.id, nodes:[
@@ -185,6 +212,12 @@ try {
       const visible={}, devices=[];
       model.root.traverseVisible(obj=>{
         if(obj.name) visible[obj.name]=(visible[obj.name]??0)+1;
+        if(obj.name==="feed-handle" || obj.name==="drain-handle"){
+          if(obj.matrixWorld.elements[13]<=obj.parent.matrixWorld.elements[13]+1e-8)
+            throw Error("Handle must sit above the pipe: "+obj.name);
+        }
+        if(obj.name==="water-jet" && !(Math.abs(obj.userData.litersPerHour-240)<1e-8))
+          throw Error("Default step 3 must deliver 240 L/h to each fitted box");
         if(obj.userData.equipmentId) devices.push(obj.userData.equipmentId);
         if(!obj.matrixWorld.elements.every(Number.isFinite)) throw Error("transform "+obj.name);
         const pos=obj.geometry?.attributes.position;
@@ -245,6 +278,303 @@ try {
   },{diagram,rows:[row,{...row,id:"row2"}]});
   assert.deepEqual(graph,{devices:diagram.nodes.flatMap(n=>n.equipment.map(e=>e.id)).sort(),
     flows:8,components:8,moving:true,racks:2});
+  assert.equal(outputReads,0, "unlinked simulations do not poll controllers");
+  diagram.waterSystemId = "system-1";
+  diagram.hardwareControlDisabled = true;
+  for (const machine of diagram.nodes.flatMap(n=>n.equipment)) {
+    if (groups[machine.code]) machine.controllerGroup = groups[machine.code];
+  }
+  await signal();
+  await page.locator('[data-ras-tab="controls"]').click();
+  const preview = page.locator('[data-ras-control="SOURCE_PUMP"] [data-preview-step="2"]');
+  await preview.click();
+  assert.equal(await preview.getAttribute("aria-pressed"),"true");
+  assert.equal(await page.locator("[data-preview-step]").count(),10);
+  assert.equal(outputReads,0);
+  assert.equal(controlRequests.length,0);
+  await page.locator('[data-ras-tab="nodes"]').click();
+  for (const machine of diagram.nodes.flatMap(n=>n.equipment)) {
+    const group = groups[machine.code];
+    if (group) Object.assign(machine, { controllerDeviceId:"ctrl-1",
+      observationConfigVersion:4, observationPortId:"port-"+group, controller:{deviceCode:"RAS-01"} });
+  }
+  await signal();
+  const indicator = (code,state) => page.locator('[data-ras-device="device-'+code+'"] [data-output="'+state+'"]');
+  await indicator("BOM_NGUON","on").waitFor();
+  await indicator("BOM_LANG","off").waitFor();
+  // Inspect the meshes as well as the React controls. Reuse the same scene
+  // through reports, preview speed changes and complete signal loss.
+  const animated = await page.evaluate(async ({diagram,area,row,boxes})=>{
+    const {buildRas}=await import("/src/pages/simulation/ras/scene.js");
+    const {readDiagram}=await import("/src/pages/simulation/ras/diagram.js");
+    const {roomLayout}=await import("/src/pages/simulation/room.js");
+    const {loadBoxModel}=await import("/src/pages/simulation/crabBoxes.js");
+    const vertices=await loadBoxModel();
+    const circuit=readDiagram(diagram,area.id);
+    const equipment=circuit.nodes.flatMap(n=>n.equipment).filter(e=>e.controllerGroup);
+    const reports=(...on)=>new Map(equipment.map(e=>[e.id,{state:on.includes(e.controllerGroup)?"on":"off"}]));
+    const layout=roomLayout(area,[row],null,{vertices,boxes});
+    const ras=buildRas({add(){}},circuit,layout,1.05/400);
+    const first=name=>ras.root.getObjectByName(name);
+    const flow=name=>first(name).userData.litersPerHour;
+    const meshes=()=>{
+      const result=[];
+      ras.root.traverseVisible(o=>{if(o.name==="water-jet")result.push(o.userData.litersPerHour);});
+      return result;
+    };
+    const physical=first("feed-pipe-27");
+    const waiting=[meshes().length,flow("dc9-flow"),flow("clean-to-bio")];
+    const active=reports("SOURCE_PUMP","SETTLING_PUMP","DRUM","AERATION","SKIMMER");
+    ras.applyReadings(active,{SOURCE_PUMP:1,SETTLING_PUMP:5});
+    const low=[meshes().length,meshes()[0],flow("pump-to-rack"),flow("clean-to-bio"),
+      first("riser").getObjectByName("link-flow").userData.litersPerHour];
+    const phase=first("clean-to-bio").material.uniforms.phase;
+    const before=phase.value;
+    for(let i=1;i<=12;i++) ras.update(i*.125);
+    const changed=before!==phase.value;
+    const spray=first("drum-rinse-flow").visible;
+    ras.applyReadings(active,{SOURCE_PUMP:5,SETTLING_PUMP:2});
+    const high=[meshes()[0],flow("pump-to-rack"),first("riser").getObjectByName("link-flow").userData.litersPerHour];
+    ras.applyReadings(reports("SOURCE_PUMP"));
+    const bypass=[flow("dc9-flow"),flow("clean-to-bio")>0,first("skimmer-link").getObjectByName("link-flow").visible];
+    ras.applyReadings(new Map());
+    const lost=[meshes().length,flow("dc9-flow"),flow("clean-to-bio"),flow("y-to-drum")];
+    return {waiting,low,high,changed,spray,bypass,lost,original:first("feed-pipe-27")===physical};
+  },{diagram,area,row,boxes});
+  assert.deepEqual(animated,{waiting:[0,0,0],low:[15,80,1200,1200,6000],high:[400,6000,2400],
+    changed:true,spray:true,bypass:[0,true,true],lost:[0,0,0,0],original:true});
+
+  // Eight boxes on one side, one on the other. Both branch flows must
+  // reach the common pump and Drum exactly once, including after a stop.
+  const opposing = await page.evaluate(async ({diagram,area,row,boxes})=>{
+    const {buildRas}=await import("/src/pages/simulation/ras/scene.js");
+    const {readDiagram}=await import("/src/pages/simulation/ras/diagram.js");
+    const {roomLayout}=await import("/src/pages/simulation/room.js");
+    const {loadBoxModel}=await import("/src/pages/simulation/crabBoxes.js");
+    const rows=[row,{...row,id:"rowB"}].map(r=>({...r,columnCount:3}));
+    const stock=boxes.slice(0,9).map((b,i)=>({...b,farmingRowId:i===8?"rowB":row.id,
+      tierNumber:i===8?1:Math.floor(i/3)+1,columnNumber:1+i%3}));
+    const layout=roomLayout({...area,lengthMeters:25,widthMeters:12,heightMeters:5},rows,null,
+      {vertices:await loadBoxModel(),boxes:stock});
+    const circuit=readDiagram(diagram,area.id);
+    const model=buildRas({add(){}},circuit,layout,1.05/400);
+    const on=new Map(circuit.nodes.flatMap(n=>n.equipment).map(e=>[e.id,{state:"on"}]));
+    function rates(name) {
+      const result=[];
+      model.root.traverseVisible(o=>{if(o.name===name) result.push(Math.round(o.userData.litersPerHour));});
+      return result.sort((a,b)=>a-b);
+    }
+    model.applyReadings(on,{SOURCE_PUMP:3,SETTLING_PUMP:3});
+    model.update(.1);
+    // Check the final transformed meshes, including the asymmetric box mask.
+    const unit=model.root.scale.x;
+    const near=Math.min(...layout.racks.places.map(p=>p.z-p.frame.length/2));
+    const mouths=[], caps=[], outlets=[], spans=[], overflow=[], bottom=[], returns=[];
+    const column=(x,z)=>[Math.sign(x),z.toFixed(2)].join("/");
+    model.root.updateMatrixWorld(true);
+    model.root.traverseVisible(o=>{
+      const matrix=o.matrixWorld.elements;
+      const z=matrix[14]/unit;
+      if(o.name==="feed-horizontal-tee-34-27") mouths.push(z);
+      if(o.name==="feed-cap-27") caps.push(z);
+      if(o.name==="water-jet") outlets.push(column(matrix[12],z));
+      if(o.name==="overflow-lip") overflow.push(column(matrix[12],z));
+      if(o.name==="drop-pipe-34") bottom.push(column(matrix[12],z));
+      if(o.name.endsWith("-drum-tee-34")) returns.push(z);
+      if(o.name.startsWith("feed-row-")){
+        const path=o.geometry.parameters.path;
+        spans.push(o.localToWorld(path.getPoint(1)).z-o.localToWorld(path.getPoint(0)).z);
+      }
+    });
+    if(mouths.length!==2 || mouths.some(z=>z>=near) || caps.length!==6 || caps.some(z=>z<=near))
+      throw new Error("Opposing racks must take water from the RAS end and cap the far end");
+    if(!spans.length || spans.some(length=>length<=0))
+      throw new Error("Water must travel away from the RAS bank on both racks");
+    const expected=layout.racks.boxes.map(p=>column(p.x,p.z)).sort();
+    if(outlets.sort().join()!==expected.join()) throw new Error("A jet missed its box on an opposing rack");
+    const lips=layout.racks.boxes.map(p=>column(p.x,p.z+110.5*Math.sin(p.angle))).sort();
+    if(overflow.sort().join()!==lips.join() || bottom.sort().join()!==expected.join())
+      throw new Error("The mirrored collector must keep both sockets under each real box");
+    if(returns.length!==12 || returns.some(z=>z>=near))
+      throw new Error("All overflow and drain tees must be on the RAS end");
+    function checkUpright(handle) {
+      const h=handle.matrixWorld.elements, base=handle.parent.matrixWorld.elements;
+      if(h[13]<=base[13] || Math.hypot(h[12]-base[12],h[14]-base[14])>1e-8)
+        throw new Error("Handle must be directly above its spindle: "+handle.name);
+    }
+    function checkHandles(root) {
+      const handles=[];
+      const nearBox=Math.min(...layout.racks.boxes.map(p=>p.z));
+      root.updateMatrixWorld(true);
+      root.traverseVisible(o=>{
+        if(o.name!=="feed-handle" && o.name!=="drain-handle")return;
+        checkUpright(o);
+        const m=o.matrixWorld.elements;
+        // On opposing racks the pipes run along world Z. An open handle
+        // follows its branch, even on the rack with mirrored plumbing.
+        if(m[14]/unit>=nearBox || Math.hypot(m[0],m[1])>1e-8 || Math.abs(m[2])<1e-8)
+          throw new Error("Open valve must follow its pipe at the RAS end: "+o.name);
+        handles.push(o.name+o.userData.tier);
+      });
+      if(handles.length!==6 || new Set(handles).size!==6)throw new Error("Unexpected valve count");
+    }
+    checkHandles(model.root);
+    // The same inventory may be mounted on the opposite row after reordering.
+    const reversed={...layout.racks,places:[...layout.racks.places].reverse()};
+    checkHandles(buildRas({add(){}},circuit,{...layout,racks:reversed},unit).root);
+    // Racks with a different tier count use the compact manifold.
+    const {rackManifold}=await import("/src/pages/simulation/ras/pipes.js");
+    const {rowFrame}=await import("/src/lib/rowFrame.js");
+    const culture=circuit.nodes.find(n=>n.type==="CULTURE");
+    for(const [tiers,valveSide] of [[1,undefined],[2,-1],[4,1]]){
+      const frame=rowFrame({...row,tierCount:tiers});
+      const node={...culture,equipment:culture.equipment.slice(0,tiers*2)};
+      const rack=model.root.clone(false);
+      rack.rotation.y=(valveSide??0)*Math.PI/2;
+      rackManifold(rack,{node,frame,row,height:frame.height,primary:true,valveSide},circuit,[]);
+      rack.updateMatrixWorld(true);
+      const handles=rack.getObjectsByProperty("name","valve-handle");
+      if(handles.length!==node.equipment.length)throw new Error("Missing compact handles");
+      handles.forEach(checkUpright);
+    }
+    const {fitFeedValve,fitDrainValve}=await import("/src/pages/simulation/ras/original/feed-valve.js");
+    for(const fit of [fitFeedValve,fitDrainValve]){
+      const updates=[];
+      const {handle,valve}=fit({add(){}},0,fn=>updates.push(fn));
+      const ball=valve.getObjectByName("valve-ball");
+      for(const opening of [1,.5,0,1]){
+        const valves=[{opening}];
+        updates.forEach(fn=>fn({feedValves:valves,drainValves:valves}));
+        valve.updateMatrixWorld(true);
+        checkUpright(handle);
+        for(const part of [handle,ball]){
+          const local=valve.matrixWorld.clone().invert().multiply(part.matrixWorld);
+          const axis=part.position.clone().setFromMatrixColumn(local,0).normalize();
+          const cosine=Math.abs(axis.x);
+          if(Math.abs(axis.y)>1e-6 || Math.abs(cosine-Math.cos((1-opening)*Math.PI/2))>1e-6)
+            throw new Error("Handle or ball misaligned with the valve bore");
+        }
+      }
+    }
+    const feed=rates("route-feed"), drain=rates("route-mixed"), jets=rates("water-jet").length;
+    model.applyReadings(new Map());
+    return {scaled:model.scaled,feed,drain,jets,stopped:rates("route-feed")};
+  },{diagram,area,row,boxes});
+  assert.deepEqual(opposing,{scaled:false,feed:[240,1920,2160],drain:[1920,2160],jets:9,stopped:[]});
+  assert.equal(await page.locator("[data-output]").count(),6);
+  await stable();
+  await snap("07-dong-bo-3d");
+  await page.locator('[data-ras-node="station-2"]').click();
+  await stable();
+  await snap("08-drum-bat");
+  const previousPoll = outputReads;
+  outputStates.MOTOR=outputStates.BOM_RUA="off";
+  outputStates.BOM_NGUON="off";
+  outputStates.BOM_LANG=outputStates.BOM_DC9="on";
+  outputStates.SUI_OXY="stale";
+  await indicator("MOTOR","off").waitFor();
+  await indicator("BOM_RUA","off").waitFor();
+  await indicator("BOM_LANG","on").waitFor();
+  await indicator("SUI_OXY","stale").waitFor();
+  assert.equal(await page.locator('[data-ras-node="station-2"]').getAttribute("aria-pressed"),"true");
+  assert.ok(outputReads > previousPoll, "refresh outputs without changing the selection");
+  await snap("09-drum-tat");
+  noSignal = true;
+  await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+  await indicator("BOM_LANG","disconnected").waitFor();
+  assert.equal(await page.locator('[data-output="disconnected"]').count(),6);
+  noSignal = false;
+  await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+  await indicator("BOM_LANG","on").waitFor();
+  await indicator("MOTOR","off").waitFor();
+  assert.equal(await page.locator('[data-ras-node="station-2"]').getAttribute("aria-pressed"),"true");
+  await page.locator('[data-ras-node="station-2"]').click();
+  const controlsTab = page.locator('[data-ras-tab="controls"]');
+  const control = group => page.locator('[data-ras-control="'+group+'"]');
+  const flowsTab = page.locator('[data-ras-tab="flows"]');
+  const flowStates = () => page.locator("[data-flow-state]").evaluateAll(items=>items.map(i=>i.dataset.flowState));
+  await flowsTab.click();
+  await page.locator("[data-flow-state]").first().waitFor();
+  assert.deepEqual(await flowStates(),["stopped","stopped","stopped","stopped","dc9","flowing","flowing","stopped"]);
+  await controlsTab.click();
+  assert.equal(await page.locator("[data-ras-control]").count(),5);
+  assert.equal(await page.locator("[data-power]:disabled").count(),5);
+  await page.locator("[data-ras-interlock]").waitFor();
+  const pickSpeed = (key,step) => control(key).locator('[data-preview-step="'+step+'"]').click();
+  const activeSpeed = key => control(key).locator('[data-preview-step][aria-pressed="true"]').getAttribute("data-preview-step");
+  assert.equal(await page.locator("[data-preview-step]").count(),10);
+  await pickSpeed("SOURCE_PUMP",1);
+  await pickSpeed("SETTLING_PUMP",5);
+  assert.equal(await activeSpeed("SOURCE_PUMP"),"1");
+  assert.equal(await activeSpeed("SETTLING_PUMP"),"5");
+  assert.equal(await control("SOURCE_PUMP").locator("[data-output]").getAttribute("data-output"),"off");
+  assert.equal(controlRequests.length,0);
+  diagram.hardwareControlDisabled = false;
+  await signal();
+  await control("DRUM").locator('[data-power="on"]').waitFor();
+  assert.ok(await control("AERATION").locator("[data-power]").isDisabled());
+  outputStates.SUI_OXY = "on";
+  const refresh = () => page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+  await refresh();
+  await control("AERATION").locator('[data-power="off"]').waitFor();
+  await stable();
+  await snap("10-dieu-khien-3d");
+  assert.equal(await activeSpeed("SOURCE_PUMP"),"1");
+  assert.equal(await activeSpeed("SETTLING_PUMP"),"5");
+  await control("DRUM").locator("[data-power]").click();
+  await stable();
+  await snap("11-xac-nhan-drum");
+  await page.locator("[data-cancel-command]").click();
+  assert.equal(controlRequests.length,0);
+  for (const code of ["MOTOR","BOM_LANG","BOM_NGUON","SUI_OXY","BOM_DC9"]) {
+    const key = groups[code], card = control(key);
+    const previous = outputStates[code];
+    const action = previous === "on" ? "off" : "on";
+    await card.locator('[data-power="'+action+'"]').click();
+    await card.locator("[data-confirm-command]").click();
+    await card.locator('[data-command-status="pending"]').waitFor();
+    assert.ok(await card.locator("[data-power]").isDisabled());
+    assert.equal(await card.locator("[data-output]").getAttribute("data-output"),previous);
+    const request = controlRequests.at(-1);
+    assert.equal(request.code,code);
+    assert.match(request.body.requestId,/^[\da-f-]{36}$/i);
+    assert.deepEqual(request.body,{waterSystemId:"system-1",controllerDeviceId:"ctrl-1",
+      portId:"port-"+key,configVersion:4,command:action,requestId:request.body.requestId});
+    if (key === "DRUM") await snap("12-cho-kiosk");
+    for (const device of Object.keys(groups)) if (groups[device] === key) outputStates[device] = action;
+    lastCommands[key].status = "confirmed";
+    await refresh();
+    await card.locator('[data-command-status="confirmed"]').waitFor();
+    assert.equal(await card.locator("[data-output]").getAttribute("data-output"),action);
+    if (key === "DRUM") { await stable(); await snap("13-drum-da-bat"); }
+  }
+  assert.equal(controlRequests.length,5);
+  assert.equal(new Set(controlRequests.map(r=>r.body.requestId)).size,5);
+  for (const code of Object.keys(outputStates)) outputStates[code]="on";
+  await refresh();
+  await control("SETTLING_PUMP").locator('[data-output="on"]').waitFor();
+  await pickSpeed("SOURCE_PUMP",5);
+  await pickSpeed("SETTLING_PUMP",2);
+  await control("SKIMMER").locator('button[aria-pressed="true"]').click();
+  await stable();
+  await snap("15-hai-bom-5-cap");
+  await flowsTab.click();
+  assert.deepEqual(await flowStates(),["flowing","flowing","flowing","flowing","both","flowing","flowing","washing"]);
+  await stable();
+  await snap("16-tuan-hoan");
+  noSignal=true;
+  await refresh();
+  await page.locator('[data-flow-state="unknown"]').first().waitFor();
+  assert.deepEqual(await flowStates(),Array(8).fill("unknown"));
+  await stable();
+  await snap("17-mat-tin-hieu");
+  noSignal=false;
+  await refresh();
+  await page.locator('[data-flow-state="both"]').waitFor();
+  assert.equal(controlRequests.length,5);
+  await page.locator('[data-ras-tab="nodes"]').click();
+  await indicator("MOTOR","on").waitFor();
+  await indicator("BOM_RUA","on").waitFor();
   for(const n of [2,3,4,0,1]) {
     await page.locator('[data-ras-node="station-'+n+'"]').click();
     await stable();
@@ -272,6 +602,10 @@ try {
   await stable();
   await snap("06-phone");
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await controlsTab.click();
+  await control("DRUM").waitFor();
+  await snap("14-dieu-khien-mobile");
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await page.locator("[data-close-ras]").click();
   diagram.nodes=[];
   diagram.flows=[];
@@ -283,9 +617,15 @@ try {
     sessionStorage.setItem("overview","true");
     localStorage.removeItem("crabsense:selectedFarmingAreaId");
   });
+  // Unmount the single-area view and its periodic reads before measuring the
+  // overview. A pending 10 s inventory poll belongs to the previous document.
+  const simulationUrl = page.url();
+  const transition = new URL("/ras-test-transition", simulationUrl).href;
+  await page.route(transition, route => route.fulfill({ contentType:"text/html", body:"<!doctype html>" }));
+  await page.goto(transition);
   await page.setViewportSize({width:1450,height:968});
   scopedReads.length=0;
-  await page.reload();
+  await page.goto(simulationUrl);
   const card=page.getByRole("button",{name:/Khu thử 02.*RAS/});
   await card.waitFor();
   checkOverviewPage(allAreas.slice(0,6));
@@ -333,7 +673,7 @@ try {
   checkSelectedArea(area.id);
   assert.equal(await page.locator("[data-ras-panel]").count(),0);
   assert.deepEqual(errors,[]);
-  console.log("PASS: scoped 3D, 7 areas over 2 pages, 15 boxes over 3 pages, refresh and late response, RAS, mobile, no writes.");
+  console.log("PASS: scoped 3D, 7 areas over 2 pages, 15 boxes over 3 pages, refresh and late response, RAS, five live signals, recovery, mobile, five confirmed mock commands, independent pump speeds and flow indicators.");
 } catch (error) {
   console.error(errors, (await page.locator("body").innerText()).slice(-480));
   throw error;

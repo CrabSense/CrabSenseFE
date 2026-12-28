@@ -9,7 +9,7 @@ import {liveCaptureScope,liveCaptureReceipt} from "../src/pages/waterBench/liveC
 const guid=n=>"00000000-0000-0000-0000-"+String(n).padStart(12,"0");
 const now=Date.parse("2026-12-07T01:00:00Z");
 function snapshot(){return {stationId:guid(1),configurationVersion:4,receivedAt:new Date(now).toISOString(),observedAt:new Date(now).toISOString(),stale:false,hardwareControlDisabled:false,
- status:{enabled:true,controlEnabled:true,remoteControlEnabled:true,identified:true,connection:guid(2),gatewayBootId:"0123456789abcdef",activeBatch:null,pendingCommandId:null,startPending:false,recoveryRequired:false,spoolCapacity:true,scheduleReadiness:"ready",batch:{state:0},clean:{step:"idle",storage_ok:true}},commands:[]};}
+ status:{master:{revision:3},pumpProfiles:{assay:{1:[0,200,300,400,600,700],2:[0,200,300,400,500,600,700],3:[0,200,300,400,600,700]},clean:{1:[0,900,60000,300,400,2],2:[0,900,60000,400,400,2],3:[0,900,60000,500,400,2]}},enabled:true,controlEnabled:true,remoteControlEnabled:true,identified:true,connection:guid(2),gatewayBootId:"0123456789abcdef",activeBatch:null,pendingCommandId:null,startPending:false,recoveryRequired:false,spoolCapacity:true,scheduleReadiness:"ready",batch:{state:0},clean:{step:"idle",storage_ok:true}},commands:[]};}
 const form=(s,action,patch={})=>({scope:controlScope(s,action),reason:"Observed and inspected",confirmed:true,...patch});
 test("physical actions require fresh connection, exact scope and explicit confirmation",()=>{
  const s=snapshot(),selection={action:"manual",mask:5};
@@ -66,15 +66,17 @@ test("schedule approval requires a current backend slot inside its approval wind
  s.schedule.backendVersion=3;assert.equal(actionIssue(s,pick,{now}),"slot_unavailable");
 });
 test("profile values are measured inputs with firmware ordering and bounds",()=>{
- const f={sourceMs:"100",sampleMs:"200",reagent1Ul:"300",reagent2Ul:"400",reagent3Ul:"500",drainMs:"600",totalDrainMs:"700"};
- assert.deepEqual(profileValues("assayProfile",2,f),[100,200,300,400,500,600,700]);
- assert.deepEqual(profileValues("assayProfile",1,f),[100,200,300,400,600,700]);
+ const f={sampleMs:"200",reagent1Ul:"300",reagent2Ul:"400",reagent3Ul:"500",drainMs:"600",totalDrainMs:"700"};
+ assert.deepEqual(profileValues("assayProfile",2,f),[0,200,300,400,500,600,700]);
+ assert.deepEqual(profileValues("assayProfile",1,f),[0,200,300,400,600,700]);
  assert.throws(()=>profileValues("assayProfile",1,{}));
- assert.throws(()=>profileValues("assayProfile",1,{...f,sourceMs:"0"}));
+ assert.throws(()=>profileValues("assayProfile",1,{...f,sourceMs:"1"}));
  assert.throws(()=>profileValues("assayProfile",2,{...f,reagent3Ul:"65536"}));
  assert.throws(()=>profileValues("assayProfile",1,{...f,sampleMs:"1.2"}));
- assert.deepEqual(profileFields("cleanProfile",3).map(f=>f.key),["sourceMs","fillMs","settleMs","drainMs","totalMs","cycles"]);
- assert.deepEqual(profileValues("cleanProfile",3,{sourceMs:1,fillMs:1,settleMs:0,drainMs:1,totalMs:1,cycles:5}),[1,1,0,1,1,5]);
+ assert.deepEqual(profileFields("cleanProfile",3).map(f=>f.key),["fillMs","drainMs","totalMs"]);
+ assert.deepEqual(profileValues("cleanProfile",3,{fillMs:9000,drainMs:1000,totalMs:1}),[0,9000,60000,1000,1,2]);
+ for(const extra of [{drainMs:1001},{cycles:1},{settleMs:5000},{sourceMs:1}])
+   assert.throws(()=>profileValues("cleanProfile",3,{fillMs:9000,drainMs:1000,totalMs:1,...extra}));
 });
 test("scheduled partial preparation exposes only remaining unattempted channels",()=>{
  const channels=["NO2","NO3","NH3"].map(analyte=>({analyte}));
@@ -120,4 +122,23 @@ test("live capture selects a unique private receipt bound to every prompt identi
  assert.notEqual(liveCaptureScope(s).key,priorKey);
  assert.equal(actionIssue(s,{action:"image",id:2,captureId:8},{now,verifiedCaptureKey:priorKey}),"capture_preview_required");
  s.status.savedCaptures[0].sessionId=null;assert.equal(liveCaptureScope(s),null);
+});
+
+test("Shared wiring checks every required staged profile against the selected mask",()=>{
+ const s=snapshot(),check=(action,mask)=>actionIssue(s,{action,mask},{now});
+ s.status.master={revision:2};
+ assert.equal(check("manual",1),"old_wiring");
+ assert.equal(check("stop"),"");
+ s.status.master.revision=3;
+ delete s.status.pumpProfiles;
+ assert.equal(check("manual",1),"assay_profiles_required");
+ const assay={1:[0,300,20,30,100,500],2:[0,300,25,40,30,200,500],3:[0,301,20,30,100,500]};
+ const clean=Object.fromEntries([1,2,3].map(i=>[i,[0,550,60000,200*i,700,2]]));
+ s.status.pumpProfiles={assay,clean};
+ assert.equal(check("manual",3),"");
+ assert.equal(check("manual",7),"assay_profiles_required");
+ assert.equal(check("cleanStart",1),"selection_required");
+ assert.equal(check("cleanStart",7),"");
+ clean[2][4]++;
+ assert.equal(check("cleanStart",7),"rinse_profiles_required");
 });

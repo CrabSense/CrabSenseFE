@@ -2,7 +2,7 @@ import { newScanner, advanceCamera } from './rail.mjs'
 import { advanceHarvest } from './harvest.mjs'
 import { newCrabs } from './crabs.mjs'
 import { drumSpec, rackSpec } from './layout.mjs'
-import { advanceLevels, newStorage } from './levels.mjs'
+import { advanceLevels, availableFeed, newStorage } from './levels.mjs'
 import { sedimentBatch, advanceSediment, screenHead } from './sediment.mjs'
 import { WASH_SECONDS, newEffluent, advanceEffluent } from './waste.mjs'
 
@@ -47,8 +47,15 @@ export function setDrainOpening(s,tier,value){
   setOpening(s,s.drainValves[tier],value)
 }
 export function tierRate(s,tier){
-  const ready=s.pump&&(!s.loop||(s.connected&&s.liftPump))
-  return ready ? MAX_FLOW/rackSpec.rows*s.speed/5*s.feedValves[tier].opening : 0
+  const ready=s.pump&&(s.independentPumps ? s.paths?.feed!==false&&s.storage.volumes.tub>0 : !s.loop||s.connected&&s.liftPump)
+  if(!ready)return 0
+  const count=s.storage.taps?.counts[tier]
+  const share=count==null?1:Math.min(1,count/rackSpec.columns)
+  const fraction=s.feedValves[tier].opening*share/rackSpec.rows
+  const capacity=MAX_FLOW*s.speed/5
+  if(!s.independentPumps||!s.loop)return capacity*fraction
+  const supply=Math.min(capacity,s.storage.volumes.tub*3600)
+  return Math.min(supply*fraction,availableFeed(s.storage,tier))
 }
 function turnValve(valve,travel){
   const delta=valve.target-valve.opening
@@ -97,7 +104,7 @@ function advanceBoxCycle(s,dt){
 export function prepareSediment(s,tier=0,auto=false){
   if(!s.loop||s.paused)return
   stopBoxCycle(s)
-  s.sediment=sedimentBatch()
+  s.sediment=sedimentBatch(s.storage)
   for(const v of s.drainValves)v.target=v.opening=0
   if(auto){
     s.pump=s.liftPump=true
@@ -106,7 +113,7 @@ export function prepareSediment(s,tier=0,auto=false){
   }
 }
 function advanceRack(s,dt){
-  if(s.loop&&!s.sediment)s.sediment=sedimentBatch()
+  if(s.loop&&!s.sediment)s.sediment=sedimentBatch(s.storage)
   const seq=s.sediment?.sequence
   if(seq&&seq.next<rackSpec.rows&&s.elapsed-seq.start>=1+seq.next*1.2){
     s.drainValves[(seq.tier+seq.next)%rackSpec.rows].target=1
@@ -126,8 +133,8 @@ function advanceRack(s,dt){
     // existing highlights backwards or restart a running branch.
     const scale=dt*rackSpec.rows/MAX_FLOW
     valve.motion+=scale*tiers[i]
-    drain.motion+=scale*(s.loop?s.storage.bottomDrain[i]:tiers[i]*drainShare(drain))
-    drain.overflowMotion+=scale*(s.loop?s.storage.overflow[i]:tiers[i]*(1-drainShare(drain)))
+    drain.motion+=scale*(s.loop||s.independentPumps?s.storage.bottomDrain[i]:tiers[i]*drainShare(drain))
+    drain.overflowMotion+=scale*(s.loop||s.independentPumps?s.storage.overflow[i]:tiers[i]*(1-drainShare(drain)))
   }
 }
 
@@ -137,24 +144,25 @@ const drainShare=valve=>.5*valve.opening
 export function rackWater(s){
   const tiers=s.feedValves.map((_,i)=>tierRate(s,i))
   const supply=tiers.reduce((sum,rate)=>sum+rate,0)
-  const bottomDrain=s.loop?[...s.storage.bottomDrain]:tiers.map((rate,i)=>rate*drainShare(s.drainValves[i]))
-  const overflow=s.loop?[...s.storage.overflow]:tiers.map((rate,i)=>rate-bottomDrain[i])
+  const modeled=s.loop||s.independentPumps
+  const bottomDrain=modeled?[...s.storage.bottomDrain]:tiers.map((rate,i)=>rate*drainShare(s.drainValves[i]))
+  const overflow=modeled?[...s.storage.overflow]:tiers.map((rate,i)=>rate-bottomDrain[i])
   const drainTotal=bottomDrain.reduce((sum,rate)=>sum+rate,0)
-  const overflowTotal=s.loop?overflow.reduce((sum,rate)=>sum+rate,0):supply-drainTotal
-  const returning=s.connected?(s.loop?overflowTotal+drainTotal:supply):0
+  const overflowTotal=modeled?overflow.reduce((sum,rate)=>sum+rate,0):supply-drainTotal
+  const returning=s.connected?(modeled?overflowTotal+drainTotal:supply):0
   return {supply,perBox:supply/BOXES,tiers,bottomDrain,overflow,drainTotal,overflowTotal,returning}
 }
 // Both clean outlets draw from the same Drum chamber.
 export function cleanFlow(s,returning){
-  const treatment=s.loop?s.storage.treatment:returning??rackWater(s).returning
-  const travel=s.loop?s.storage.travel:s.feedValves.reduce((sum,valve)=>sum+valve.motion,0)/rackSpec.rows
+  const treatment=s.loop||s.independentPumps?s.storage.treatment:returning??rackWater(s).returning
+  const travel=s.loop||s.independentPumps?s.storage.travel:s.feedValves.reduce((sum,valve)=>sum+valve.motion,0)/rackSpec.rows
   return {treatment,perOutlet:treatment/drumSpec.outletZ.length,travel}
 }
 // The DC9 discharge and submerged connection are parallel paths into
 // the settling tank. At full opening each carries half of the inflow.
 export function treatmentFlow(s,returning){
   const clean=cleanFlow(s,returning)
-  if(s.loop){
+  if(s.loop||s.independentPumps){
     const {transfer,dc9,bottomLink,bioLink,recovery}=s.storage
     return {...clean,transfer,dc9,bottomLink,bioLink,recovery}
   }
@@ -222,14 +230,17 @@ export function tick(s, seconds, onStop) {
     advanceSkimmer(s, dt)
     advanceEffluent(s)
     advanceRack(s,dt)
-    // The two pumps share a speed setting in the closed circuit.
+    // Each stage integrates its own water and motor motion.
     // Integrate each parallel path separately so toggling the DC9 never
     // restarts highlights or moves them back towards the skimmer.
     const flow=treatmentFlow(s)
     s.dischargeMotion+=dt*flow.dc9/MAX_FLOW
     s.bypassMotion+=dt*flow.bottomLink/MAX_FLOW
     s.liftMotion+=dt*flow.transfer/MAX_FLOW
-    s.motion+=dt*(s.loop?flow.transfer/MAX_FLOW:s.pump?s.speed/5:0)
+    if(s.independentPumps){
+      if(s.pump) s.motion+=dt*s.speed/5
+      if(s.liftPump) s.liftMotorMotion+=dt*s.liftSpeed/5
+    }else s.motion+=dt*(s.loop?flow.transfer/MAX_FLOW:s.pump?s.speed/5:0)
     // Airlift builds gradually. On shutdown the buoyant carriers coast to the surface.
     const lift=s.air?(s.model==='ACO-001'?.42:1):0
     s.airLift+=Math.max(-dt/2,Math.min(dt/1.25,lift-s.airLift))
@@ -243,6 +254,7 @@ export function tick(s, seconds, onStop) {
         s.washLeft = 0
         s.dirtyLevel = BASE_LEVEL
         s.lastWash = s.elapsed
+        if(s.controllerMode && s.drumOn)rinse(s,'Controller')
       }
     } else {
       // Standalone equipment previews have no traced rack load. In the

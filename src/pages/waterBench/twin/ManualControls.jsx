@@ -7,8 +7,8 @@ export function ManualControls({manual,samples,tank,viewingTank,openTank,t}){
   return <div className="wt-manual-controls">
     <div className="wt-levels">
       <button type="button" className="wt-select-all" aria-pressed={frame.vial===ALL_VIALS}
-        aria-label={t("Cấp mẫu vào tất cả lọ","Send sample to all vials")} onClick={()=>change(ALL_VIALS)}>
-        <span>{t("Tất cả","All")}</span><code>OUT2</code>
+        aria-label={t("Chọn tất cả lọ","Select all vials")} onClick={()=>change(ALL_VIALS)}>
+        <span>{t("Tất cả","All")}</span><code>Y2 / Y6</code>
       </button>
       {[...names,t("Bể xả","Waste")].map((name,i)=>{
         const level=Math.round(frame.levels[i]*100);
@@ -17,7 +17,7 @@ export function ManualControls({manual,samples,tank,viewingTank,openTank,t}){
         return i===3?<button className="wt-tank" type="button" data-level="4" key="waste" aria-pressed={viewingTank}
           aria-label={t("Xem cận cảnh bể xả","Inspect waste tank")} onClick={openTank}>{content}</button>:
           <button key={name} type="button" data-level={i+1} aria-pressed={frame.vial===i+1}
-            aria-label={t("Cấp mẫu vào lọ ","Send sample to ")+name} onClick={()=>change(i+1)}>{content}</button>;
+            aria-label={t("Chọn lọ ","Select vial ")+name} onClick={()=>change(i+1)}>{content}</button>;
       })}
     </div>
     <div className="wt-manual-actions">

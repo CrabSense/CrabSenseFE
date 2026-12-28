@@ -169,13 +169,13 @@ export function connectDrumTees(rack,shelves,offset=0){
 
 // Each source-side tee receives a horizontal stub, a 45° bend and an
 // open rising tube.
-function fitWasteEnd({row,first},tee,spec,name){
+function fitWasteEnd({row,first,port},tee,spec,name){
   const {reach,depth,angle,incline}=wasteBend34
   const last=row.children.at(-1)
   const end=group(row.parent,last.position.x,last.position.y+tee.axisY*first.scale.y,last.position.z)
   end.scale.copy(first.scale)
   end.name=name+'-end-34'
-  const start=tee.length/2-tee.runDepth, length=wasteBend34[name]
+  const start=tee.length/2-tee.runDepth, length=wasteBend34.drain-port.x/first.scale.x
   const axis=start+length+reach-depth
   const tube=length=>lathe(pipeOutline({...spec,length}),false,4,5)
   mesh(end,tube(length).rotateZ(-Math.PI/2),pipePVC,start+length/2).name=name+'-stub-34'
@@ -202,7 +202,7 @@ function pipeSection(pipe,{length,outside,inside},angle,name){
   }
 }
 
-function connectTees({row,first,section},tee,spec,name){
+function connectTees({row,first,section,port},tee,spec,name){
   const {scale}=first
   const run=group(row.parent,0,first.position.y+tee.axisY*scale.y,first.position.z)
   run.name=name+'-34'
@@ -229,8 +229,11 @@ function connectTees({row,first,section},tee,spec,name){
     if(i===0)firstSpan=pipe
   }
   // Use the rack's X axis even when the drain tee faces the rear camera.
-  const shift=first.position.x-(name==='drain'?binOutlets[1]:binOutlets[0]).x-feedHoles.centers[0]
-  const {tipX,length}=drumStub34[name]
+  const shift=first.position.x-port.x-feedHoles.centers[0]
+  const {tipX}=drumStub34[name]
+  // The off-centre overflow port changes the first and last cuts when
+  // mirrored. Keep the tee seats and the two risers fixed to the frame.
+  const length=(first.position.x-shift-tipX)/scale.x-tee.length/2+tee.runDepth
   const stub={...spec,length}
   const drumPipe=place(tipX+shift+length*scale.x/2,horizontal(stub),name+'-drum-34')
   const branch=atX(drumTeeAxisX[name]+shift)
@@ -273,7 +276,7 @@ function mountDrops(shelf,port,spec,drop,name,positions){
   }
   section.visible=false
   const sleeve=first.getObjectByName('sleeve'), fullPipe=first.getObjectByName(pipeName)
-  return {row,first,section,cut(enabled){
+  return {row,first,section,port,cut(enabled){
     sleeve.visible=fullPipe.visible=!enabled
     section.visible=enabled
   }}
@@ -296,7 +299,7 @@ function mountLine(shelf,name,port,socket,drop,tee,pipe,rowName,positions){
 }
 
 // Keep the upper pipes on the shelf even in views that hide all plumbing below it.
-function fitStandpipes(shelf,first,tier,animate,grille){
+function fitStandpipes(shelf,first,tier,animate,grille,indices){
   const pipes=group(shelf)
   pipes.name='overflow-standpipes'
   const {bottom,top}=standpipe27
@@ -317,7 +320,7 @@ function fitStandpipes(shelf,first,tier,animate,grille){
     wall.userData.box=tier*first.parent.children.length+i
     const lip=mesh(upper,grille,0x338ac4)
     lip.name='overflow-lip'
-    overflowWater(mount,tier,i,animate,first.parent.children.length)
+    overflowWater(mount,tier,i,animate,first.parent.children.length,indices?.[i])
   })
   const section=first.getObjectByName('sleeve-section')
   mesh(section,shape.half,pipePVC).name='standpipe-section'
@@ -387,11 +390,13 @@ export function overflowSection(animate){
   }
 }
 
-export function fitBottomSockets(shelf,tier,animate,grille,installed=true,positions=feedHoles.centers){
-  const overflow=mountLine(shelf,'overflow',binOutlets[0],socket27,drop27,tee34,overflow34,'bottom-sockets',positions)
+export function fitBottomSockets(shelf,tier,animate,grille,installed=true,positions=feedHoles.centers,indices,valveSide){
+  // Mirroring the return assembly must not mirror the holes in the STL.
+  const port=valveSide===1 ? {...binOutlets[0],x:-binOutlets[0].x} : binOutlets[0]
+  const overflow=mountLine(shelf,'overflow',port,socket27,drop27,tee34,overflow34,'bottom-sockets',positions)
   const drains=mountLine(shelf,'drain',binOutlets[1],socket34,drop34,drainTee34,drain34,'bottom-drains',positions)
   const drainValve=fitDrainValve(drains.run.branch,tier,animate,installed)
-  const upper=fitStandpipes(shelf,overflow.first,tier,animate,grille)
+  const upper=fitStandpipes(shelf,overflow.first,tier,animate,grille,indices)
   return {first:overflow.first,firstDrain:drains.first,drainValve,standpipes:upper.pipes,
     drumPipes:[overflow.run.drumPipe,drains.run.drumPipe],
     drumTees:[overflow.run.drumTee,drains.run.drumTee],

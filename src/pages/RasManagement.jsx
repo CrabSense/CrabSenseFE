@@ -27,6 +27,7 @@ import { FARM_ADMINISTRATOR_ROLE } from "../constants/roles";
 import RasLayout from "./ras/RasLayout";
 import { circulationError, commands, componentDescription, countEquipment, nodeName, stateLabel } from "./ras/circulationText.js";
 import { EquipmentList, InventoryDialog } from "./ras/RasInventory";
+import SharedController from "./ras/SharedController";
 
 const panel =
   "rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5";
@@ -601,8 +602,11 @@ function Circulation({ areaId, canManage }) {
                   onClick={() => openEditor("component")}><Plus size={16} />Thêm thành phần</button>
               </div>}
             </div>
+            {canManage && <SharedController diagram={diagram} busy={busy} execute={execute}
+              open={editor?.kind === "controller"} error={error} onOpen={() => openEditor("controller")}
+              onClose={() => { setEditor(null); setError(""); }} />}
           </section>
-          {canManage && editor && <InventoryDialog editor={editor} diagram={diagram} busy={busy} error={error}
+          {canManage && editor && editor.kind !== "controller" && <InventoryDialog editor={editor} diagram={diagram} busy={busy} error={error}
             onClose={() => { setEditor(null); setError(""); }} execute={execute} />}
 
           <section className={panel}>

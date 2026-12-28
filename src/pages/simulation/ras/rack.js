@@ -46,20 +46,43 @@ function mountedAt(p,q,spec,offset) {
   return Math.hypot(x-q.x,z-q.z)<.01;
 }
 
+// Give every fitted box one water volume, also on opposing racks. Both
+// racks draw from the same supply, even when they have separate risers.
+export function rackTaps(runs, boxes) {
+  const total=runs.reduce((sum,p)=>sum+p.frame.columns,0);
+  if (!total) return;
+  const active=Array(rackSpec.rows*total).fill(false);
+  const counts=Array(rackSpec.rows).fill(0);
+  let offset=0;
+  for(const p of runs) {
+    p.taps=counts.map((_,i)=>Array.from({length:p.frame.columns},(_,j)=>i*total+offset+j));
+    p.counts=counts.map(()=>0);
+    for(const section of p.sections??[{row:p.row,columns:p.frame.columns}]){
+      for(const {row,box} of boxes) if(row.id===section.row.id){
+        const i=box.tierNumber-1, index=i*total+offset+box.columnNumber-1;
+        if(i>=0 && i<rackSpec.rows && !active[index]){
+          active[index]=true;
+          p.counts[i]++;
+          counts[i]++;
+        }
+      }
+      offset+=section.columns;
+    }
+    p.present=p.taps.map(indices=>indices.map(index=>active[index]));
+  }
+  return {total,active,counts};
+}
+
 // Original rack fittings calculate their tee centres in world coordinates.
 // Assemble in their own frame first, then move the whole group with the row.
 export function fitRack(model,p,routes,layout,animate) {
   const {tiers,columns}=p.frame;
   if(tiers!==rackSpec.rows) return false;
   const sections=p.sections??[{row:p.row,columns,offset:0}];
-  const positions=[], occupied=new Set();
+  const positions=[];
   for(const section of sections) {
-    const first=positions.length;
     for(let i=0;i<section.columns;i++){
       positions.push(section.offset*mm+(i-(section.columns-1)/2)*rackSpec.pitch);
-    }
-    for(const {row,box} of layout.racks.boxes) if(row.id===section.row.id) {
-      occupied.add((box.tierNumber-1)*columns+first+box.columnNumber-1);
     }
   }
   // Move both end assemblies out by the same amount. Never stretch a tee,
@@ -78,34 +101,40 @@ export function fitRack(model,p,routes,layout,animate) {
   for(const route of [feed,drain]) {
     if(!route) continue;
     const source=route===feed;
-    const direct=source ? mountedAt(p,feed.start,tub,offset) && !!feed.start.pump : mountedAt(p,drain.end,drumPos,-offset);
+    // In the original rack the inlet is at +X and the drain is at -X.
+    const side=source ? (p.valveSide??1) : -(p.valveSide??-1);
+    const direct=side===1 && (source ? mountedAt(p,feed.start,tub,offset) && !!feed.start.pump
+      : mountedAt(p,drain.end,drumPos,-offset));
     const scene=new T.Group();
     const rack=group(scene,rackPos.x,0,rackPos.z);
     const shelves=[];
     for(let tier=0;tier<tiers;tier++){
       const shelf=group(rack,0,rackFloor+tier*rackSpec.rise,0);
-      const present=Array.from({length:columns},(_,i)=>occupied.has(tier*columns+i));
+      // The two runs can be mirrored independently. Keep both connected to
+      // the same real boxes and the same per-box volume and flow indices.
+      const indices=side<0 ? [...p.taps[tier]].reverse() : p.taps[tier];
+      const present=side<0 ? [...p.present[tier]].reverse() : p.present[tier];
       if(source){
         const device=take("INLET_VALVE",tier);
         const holes=positions.filter((_,i)=>present[i]);
         const supply=rowFeed(shelf,tier,animate,!!device,holes,offset);
         tag(supply.valve,device);
         shelves.push({shelf,present,...supply});
-        feedPreview(shelf,tier,animate,present,positions).visible=true;
+        feedPreview(shelf,tier,animate,present,positions,indices).visible=true;
         for(let i=0;i<columns;i++) {
           if(!present[i]) continue;
           const x=positions[i];
           const water=box(shelf,aqua,x,0,0,.84*rackSpec.binWidth,1,.806*rackSpec.binDepth);
           const surface=box(shelf,transparent(0xa5efff,.26),x,0,0,.84*rackSpec.binWidth,.005,.806*rackSpec.binDepth);
           animate(s=>{
-            surface.position.y=boxSurface(s,tier*columns+i);
+            surface.position.y=boxSurface(s,indices[i]);
             water.scale.y=Math.max(.0001,surface.position.y-BOX_FLOOR);
             water.position.y=BOX_FLOOR+water.scale.y/2;
           });
         }
       }else{
         const device=take("DRAIN_VALVE",tier);
-        const sockets=fitBottomSockets(shelf,tier,animate,grille,!!device,positions);
+        const sockets=fitBottomSockets(shelf,tier,animate,grille,!!device,positions,indices,p.valveSide);
         tag(sockets.drainValve.valve,device);
         // Continue the horizontal line through empty slots, with no drop,
         // standpipe or water jet at those positions.
@@ -116,13 +145,14 @@ export function fitRack(model,p,routes,layout,animate) {
             for(const child of socket.children) if(!child.name.startsWith("tee-")) child.visible=false;
           }
         }
-        shelves.push({shelf,present,sockets});
+        shelves.push({shelf,present,indices,sockets});
       }
     }
     // For a shared or moved treatment bank, only the spans beyond these
     // original tees are rerouted. Taps and valves stay on their shelves.
     function position(tee) {
       const point=rack.worldToLocal(tee.getWorldPosition(new T.Vector3()));
+      point.x*=side;
       return point.multiplyScalar(1/mm).toArray();
     }
     let flow;
@@ -144,8 +174,8 @@ export function fitRack(model,p,routes,layout,animate) {
     flow.show(true,direct);
     animate(flow.update);
     scene.name=source?"rack-supply":"rack-return";
-    scene.position.set(-rackPos.x/mm,0,-rackPos.z/mm);
-    scene.scale.setScalar(1/mm);
+    scene.scale.set(side/mm,1/mm,1/mm);
+    scene.position.copy(rack.position).multiply(scene.scale).negate();
     route.part=scene;
     route.external=!direct;
     model.add(scene);
