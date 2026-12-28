@@ -3,6 +3,7 @@ import { lazy, Suspense } from "react";
 
 import Login from "./pages/Login.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
+import DashboardCardDetails from "./pages/DashboardCardDetails.jsx";
 import Monitoring from "./pages/Monitoring.jsx";
 import Analytics from "./pages/Analytics.jsx";
 import Settings from "./pages/Settings.jsx";
@@ -108,6 +109,7 @@ function App() {
           }
         >
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/dashboard/cards/:card" element={<DashboardCardDetails />} />
 
           <Route path="/farm-users"
             element={

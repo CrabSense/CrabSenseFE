@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="66" height="60" viewBox="0 0 66 60" role="img" aria-label="Thu hoạch">
+  <title>Thu hoạch</title>
+  <rect width="66" height="60" rx="12" fill="#e6f8ec"/>
+  <g fill="none" stroke="#15a05d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M21 16.5H45M33 14V20"/>
+    <path d="M26 21 19 38Q17.5 43 23 43H43Q48.5 43 47 38L40 21"/>
+    <circle cx="33" cy="33" r="4"/>
+  </g>
+</svg>
