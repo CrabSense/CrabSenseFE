@@ -58,8 +58,14 @@ try{
   await page.locator(".wt-loading").waitFor({state:"hidden"});
   await page.locator(".wt-screen canvas").evaluate(c=>{if(!c.width)throw Error("No viewport")});
   mode="flush";
-  await page.locator('canvas[data-flow="OUT3 OUT4 OUT5 OUT6"]').waitFor();
-  assert.equal(await page.locator('[data-active="true"]').count(),4);
+  // Read both views in one frame before the live signal can expire.
+  const flush=await page.waitForFunction(()=>{
+    const canvas=document.querySelector('canvas[data-flow="OUT3 OUT4 OUT5 OUT6"]');
+    if(!canvas?.getClientRects().length)return false;
+    return Array.from(document.querySelectorAll('[data-channel][data-active="true"]'),
+      button=>button.dataset.channel).sort();
+  });
+  assert.deepEqual(await flush.jsonValue(),["OUT3","OUT4","OUT5","OUT6"]);
   mode="drain";await active("OUT4");
   await page.locator("canvas[data-valve=OUT4]").waitFor();
   await page.locator(".wt-lens").click();
@@ -193,6 +199,9 @@ try{
   assert.equal(await page.locator(".wt-valve-toggle").count(),0);
   assert.equal(await page.getByRole("switch").count(),0);
   assert.equal(await page.locator('[data-pin]').count(),0);
+  // Stop Live before counting reads so its last poll cannot race navigation.
+  await page.getByRole("button",{name:"Simulation",exact:true}).click();
+  await page.locator('.wt[data-state="demo"]').waitFor();
   const reads=requests.filter(([,url])=>url.endsWith("/twin")).length;
   await page.goto(base+"/water-bench/twin?mode=manual&view=vials");
   await page.locator('.wt[data-state="manual"] .wt-vial-controls').waitFor();
