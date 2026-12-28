@@ -194,6 +194,21 @@ function Ports({ row, inventory, refresh, refreshing }) {
   const [type, setType] = useState("");
   const [presence, setPresence] = useState("");
   const [search, setSearch] = useState("");
+  const [commandBusy, setCommandBusy] = useState(null);
+  const [commandMessage, setCommandMessage] = useState("");
+  const sendRelay = async (channel, command) => {
+    setCommandBusy(channel);
+    setCommandMessage("");
+    try {
+      await api.enqueueControllerCommand(row.deviceCode, channel, command);
+      setCommandMessage(`Đã gửi lệnh ${command === "on" ? "Bật" : "Tắt"} SSR ${channel}; đang chờ mạch xác nhận.`);
+      refresh();
+    } catch (error) {
+      setCommandMessage(error?.message || "Không gửi được lệnh SSR.");
+    } finally {
+      setCommandBusy(null);
+    }
+  };
   const ports = inventory.ports;
   const rows = ports.filter(p => (!type || p.type === type) && (!presence || String(p.isPresent) === presence)
     && (!search.trim() || [p.portCode, p.gpio, p.secondaryGpio, p.channel, ...linkedSensors(inventory, p).map(x => x.sensorCode), ...linkedEquipment(inventory, p).map(x => x.name)].join(" ").toLowerCase().includes(search.trim().toLowerCase())));
@@ -211,7 +226,8 @@ function Ports({ row, inventory, refresh, refreshing }) {
         <label className="text-xs text-[#526f79]">Loại cổng<select className={fieldClass} value={type} onChange={e => setType(e.target.value)}><option value="">Tất cả</option>{[...new Set(ports.map(p => p.type))].sort().map(t => <option key={t}>{t}</option>)}</select></label>
         <label className="text-xs text-[#526f79]">Hiện diện<select className={fieldClass} value={presence} onChange={e => setPresence(e.target.value)}><option value="">Tất cả</option><option value="true">Hiện diện</option><option value="false">Đã rút khỏi manifest</option></select></label>
       </div>
-      <div className="ctrl-port-grid">{rows.filter(p => p.isPresent && p.type === "DIGITAL_OUTPUT").map(p => <article className="ctrl-port-card" key={p.id}><header><strong>{p.portCode}</strong><span className={"ctrl-pill "+(p.reportedOn == null ? "warning" : p.reportedOn ? "online" : "")}>{stateLabel(p.reportedOn)}</span></header><p>GPIO {p.gpio} · Kênh {shown(p.channel)}</p><p>{linkedEquipment(inventory,p).map(e=>e.name).join(", ") || "Chưa liên kết"}</p><p>{shown(p.commissioningStatus)} · {formatWhen(p.lastReportedAt)}</p></article>)}</div>
+      {commandMessage && <p role="status" className="mb-3 text-sm text-[#245b60]">{commandMessage}</p>}
+      <div className="ctrl-port-grid">{rows.filter(p => p.isPresent && p.type === "DIGITAL_OUTPUT").map(p => <article className="ctrl-port-card" key={p.id}><header><strong>{p.portCode}</strong><span className={"ctrl-pill "+(p.reportedOn == null ? "warning" : p.reportedOn ? "online" : "")}>{stateLabel(p.reportedOn)}</span></header><p>GPIO {p.gpio} · Kênh {shown(p.channel)}</p><p>{linkedEquipment(inventory,p).map(e=>e.name).join(", ") || "Chưa liên kết"}</p><p>{formatWhen(p.lastReportedAt)}</p>{row.deviceCode === "CrabSense-A518" && inventory.hardwareControlDisabled === false && <div className="mt-2 flex gap-2"><button type="button" className="rounded border border-[#147e75] px-3 py-1 text-sm text-[#147e75] disabled:opacity-50" disabled={commandBusy != null || p.reportedOn === true} onClick={() => sendRelay(p.channel, "on")}>Bật</button><button type="button" className="rounded border border-[#c43d3d] px-3 py-1 text-sm text-[#c43d3d] disabled:opacity-50" disabled={commandBusy != null} onClick={() => sendRelay(p.channel, "off")}>Tắt</button></div>}</article>)}</div>
       <DataTable rows={rows} empty={ports.length ? "Không có cổng phù hợp." : "Controller chưa khai báo danh mục cổng."} columns={[
         column("portCode", "Port", p => <strong>{p.portCode}</strong>),
         column("type", "Loại"),
@@ -364,7 +380,7 @@ Bindings.propTypes = { row: PropTypes.object.isRequired, inventory: PropTypes.ob
 
 function InventoryView({ row, tab, revision, refresh }) {
   const load = useCallback(signal => api.getControllerPorts(row.id, signal), [row.id]);
-  const state = useResource(load, revision, true);
+  const state = useResource(load, revision, true, tab === "ports" ? 3000 : 0);
   return <SystemState loading={state.loading && !state.value} error={state.error} onRetry={refresh}>
     {state.value && (tab === "ports" ? <div className="space-y-4"><Ports row={row} inventory={state.value} refresh={refresh} refreshing={state.loading}/><ControllerEventHistory row={row} kind="manifest" revision={revision} refresh={refresh}/></div> : <Bindings row={row} inventory={state.value} refresh={refresh} refreshing={state.loading} revision={revision}/>)}
   </SystemState>;

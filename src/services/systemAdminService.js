@@ -185,6 +185,13 @@ const systemAdminService = {
     return data;
   },
 
+  async enqueueControllerCommand(deviceCode, channel, command) {
+    return unwrapData(await fetchAPI("/edge/commands", {
+      method: "POST",
+      body: JSON.stringify({ deviceCode, channel: String(channel), command }),
+    }));
+  },
+
   async getControllerRasDiagram(areaId, signal) {
     const data = unwrapData(await fetchAPI(`/areas/${encodeURIComponent(areaId)}/ras-flow`, { signal }));
     if (!data || !Array.isArray(data.nodes)) throw new Error("Không tải được danh mục RAS.");
