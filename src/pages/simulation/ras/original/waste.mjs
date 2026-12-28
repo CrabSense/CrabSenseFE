@@ -70,6 +70,7 @@ const lps=.5
 const chuteTime=x=>gutter.fall+(x-gutter.exit)/gutter.speed
 export const firstWater=chuteTime(d.dividerX+.49)
 export const lastWater=WASH_SECONDS+chuteTime(d.centerX+d.length/2-2)
+export const pulseEnd=pulse=>lastWater-WASH_SECONDS+(pulse?.duration??WASH_SECONDS)
 export const pipeSpeed=32
 export const pipeTime=pipeLength/pipeSpeed
 export const fallingDistance=t=>pipeSpeed*t+490.5*t*t
@@ -90,8 +91,8 @@ export function advanceEffluent(s){
     const elapsed=s.elapsed-pulse.start-delay-firstWater
     // The distributed spray reaches the mouth over a slightly longer
     // interval than the wash itself. Integrate each rinse independently.
-    const fraction=Math.max(0,Math.min(1,elapsed/(lastWater-firstWater)))
-    const delivered=fraction*WASH_SECONDS*lps
+    const fraction=Math.max(0,Math.min(1,elapsed/(pulseEnd(pulse)-firstWater)))
+    const delivered=fraction*(pulse.duration??WASH_SECONDS)*lps
     const volume=tank.liters+(delivered-pulse.delivered)
     tank.liters=Math.min(pitCapacity,volume)
     tank.excess+=Math.max(0,volume-pitCapacity)

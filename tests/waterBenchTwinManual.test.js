@@ -22,17 +22,17 @@ test("Every simulated pump and valve can be switched independently and has a mod
     assert.deepEqual(off.flows,[]);
     assert.equal(stepManual(off,.1),off);
   }
-  assert.deepEqual(start("OUT6","CH8",0),initialManual());
+  assert.deepEqual(start("OUT1","CH8",0),initialManual());
 });
 
-test("Changing the OUT2 destination does not retarget a reagent pump",()=>{
-  const first=advance(start("OUT1","OUT2","CH6"),10);
+test("Changing the inspection view does not retarget a reagent pump",()=>{
+  const first=advance(start("OUT2","CH6"),10);
   assert.ok(first.levels[0]>.4&&first.levels[2]>.4);
-  assert.equal(first.levels[1],.4);
+  assert.equal(first.levels[1],first.levels[0]);
   const second=advance(toggle(first,2),10);
-  assert.equal(second.levels[0],first.levels[0]);
+  assert.ok(second.levels[0]>first.levels[0]);
   assert.ok(second.levels[1]>.4&&second.levels[2]>first.levels[2]);
-  assert.deepEqual(second.flows,["OUT1","OUT2","CH6"]);
+  assert.deepEqual(second.flows,["OUT2","CH6"]);
   const stopped=toggle(second,"stop");
   assert.deepEqual(stopped.levels,second.levels);
   assert.deepEqual(stopped.flows,[]);
@@ -55,10 +55,10 @@ test("Empty open valves stay open, stop flowing and resume with fresh input",()=
 });
 
 test("Full containers stop accepting liquid until there is capacity",()=>{
-  const filled=advance(start("OUT2","CH1","CH2"),90);
+  const filled=advance(start("OUT2","CH1","CH2"),190);
   assert.equal(filled.levels[0],1);
   assert.deepEqual(filled.flows,[]);
-  const blocked={...toggle(filled,"OUT3"),levels:[1,.3,0,1]};
+  const blocked={...toggle(filled,"OUT3"),levels:[1,1,1,1]};
   const stopped=advance(blocked,10);
   assert.deepEqual(stopped.levels,blocked.levels);
   assert.deepEqual(stopped.flows,[]);

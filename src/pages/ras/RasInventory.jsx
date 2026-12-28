@@ -43,6 +43,9 @@ export function EquipmentList({ node, busy, onEdit, onDelete }) {
           <div className="min-w-0 [overflow-wrap:anywhere]">
             <p className="text-sm font-medium">{item.name}</p>
             <p className="mt-0.5 text-xs leading-5 text-[#526f79]">{equipmentLabel(item)}</p>
+            {item.controllerDeviceId && <p className={"text-xs leading-5 " + (item.controller ? "text-[#116f68]" : "text-amber-800")}>
+              {item.controller ? "Bộ điều khiển chung · " + item.controller.deviceCode : "Bộ điều khiển không khả dụng"}
+            </p>}
           </div>
           {onEdit && <div className="flex shrink-0">
             <button type="button" className={iconButton} disabled={busy} aria-label={"Sửa " + item.name}
@@ -192,6 +195,9 @@ export function InventoryDialog({ editor, diagram, busy, error, onClose, execute
                 onChange={event => setValue(event.target.value)} placeholder="Không bắt buộc" />
             </label>}
           </div>
+          {item?.controllerDeviceId && type !== item.type && <p className="text-xs leading-5 text-amber-800">
+            Nếu loại mới nằm ngoài nhóm dùng chung, chỉ thiết bị này sẽ được gỡ liên kết.
+          </p>}
           <p className="text-xs leading-5 text-[#526f79]">{isDevice
             ? "Mã thiết bị phải khác nhau trong cùng một thành phần. Bạn có thể khai báo thiết bị trước khi kết nối bộ điều khiển."
             : "Sau khi tạo, bạn có thể thêm thiết bị và nối đường nước cho thành phần này."}</p>

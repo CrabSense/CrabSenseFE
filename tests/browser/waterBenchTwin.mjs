@@ -32,7 +32,7 @@ try{
     const now=new Date().toISOString();
     return ok({...station,state:"live",serverTime:now,physicalFlowMeasured:false,waitMs:190,
       connectionId:area,bootId:"abcdeabcde012345",reading:{linked:true,sequence:++seq,observedAt:now,
-        local:mode==="drain"?4:0,dosing:mode==="dose"?4:0,vial:2,recent:[]}});
+        local:mode==="flush"?6:mode==="drain"?4:0,relayMask:mode==="flush"?60:null,dosing:mode==="dose"?4:0,vial:mode==="flush"?0:2,recent:[]}});
   });
   await mockWebSession(page,{id:area,role:"FarmAdministrator",fullName:"Fixture"});
   await page.goto(base+"/water-bench/twin");
@@ -57,6 +57,15 @@ try{
   await active("CH4");
   await page.locator(".wt-loading").waitFor({state:"hidden"});
   await page.locator(".wt-screen canvas").evaluate(c=>{if(!c.width)throw Error("No viewport")});
+  mode="flush";
+  // Read both views in one frame before the live signal can expire.
+  const flush=await page.waitForFunction(()=>{
+    const canvas=document.querySelector('canvas[data-flow="OUT3 OUT4 OUT5 OUT6"]');
+    if(!canvas?.getClientRects().length)return false;
+    return Array.from(document.querySelectorAll('[data-channel][data-active="true"]'),
+      button=>button.dataset.channel).sort();
+  });
+  assert.deepEqual(await flush.jsonValue(),["OUT3","OUT4","OUT5","OUT6"]);
   mode="drain";await active("OUT4");
   await page.locator("canvas[data-valve=OUT4]").waitFor();
   await page.locator(".wt-lens").click();
@@ -87,10 +96,10 @@ try{
   await page.getByRole("button",{name:"Pause",exact:true}).click();
   await page.getByRole("button",{name:"NO₃",exact:true}).click();
   const before=requests.length;
-  for(let i=0;i<3;i++)await page.getByRole("button",{name:"Next step"}).click();
+  for(let i=0;i<2;i++)await page.getByRole("button",{name:"Next step"}).click();
   await active("CH3");
   await inspectVials();
-  assert.equal(await percent(),56);
+  assert.equal(await percent(),25);
   assert.equal(await page.locator("[data-vial-control]").count(),0);
   await page.getByRole("button",{name:"Tank",exact:true}).click();
   assert.equal(await percent(),0);
@@ -113,7 +122,7 @@ try{
   await page.waitForFunction(w=>document.querySelector(".wt-stage").clientWidth>w+100,originalWidth);
   await page.getByRole("button",{name:"Expand sidebar"}).click();
   await page.waitForFunction(w=>Math.abs(document.querySelector(".wt-stage").clientWidth-w)<1,originalWidth);
-  for(const id of ["OUT1","OUT2","CH1","CH2","CH3","CH4","CH5","CH6","CH7","OUT3","OUT4","OUT5","OUT7"]){
+  for(const id of ["OUT6","OUT2","CH1","CH2","CH3","CH4","CH5","CH6","CH7","OUT3","OUT4","OUT5","OUT7"]){
     const button=page.locator('[data-channel="'+id+'"]');
     await button.click();
     await active(id);
@@ -147,6 +156,7 @@ try{
   await page.getByRole("button",{name:"Reset",exact:true}).click();
   await inspectVials();
   for(const [index,name,ch] of [[1,"NO₂","CH1"],[2,"NO₃","CH4"],[3,"NH₃/NH₄","CH7"]]){
+    await page.getByRole("button",{name:"Reset",exact:true}).click();
     await page.getByRole("button",{name:"Inspect vial "+name,exact:true}).click();
     assert.equal(await percent(),40);
     const initial=await tint();
@@ -189,6 +199,9 @@ try{
   assert.equal(await page.locator(".wt-valve-toggle").count(),0);
   assert.equal(await page.getByRole("switch").count(),0);
   assert.equal(await page.locator('[data-pin]').count(),0);
+  // Stop Live before counting reads so its last poll cannot race navigation.
+  await page.getByRole("button",{name:"Simulation",exact:true}).click();
+  await page.locator('.wt[data-state="demo"]').waitFor();
   const reads=requests.filter(([,url])=>url.endsWith("/twin")).length;
   await page.goto(base+"/water-bench/twin?mode=manual&view=vials");
   await page.locator('.wt[data-state="manual"] .wt-vial-controls').waitFor();
@@ -246,29 +259,36 @@ try{
   await page.getByRole("button",{name:"Stop all"}).click();
   await page.locator('[data-level="2"]').click();
   assert.equal(await allLevels.count(),0);
-  await page.getByRole("button",{name:"Send sample to all vials"}).click();
+  await page.getByRole("button",{name:"Select all vials"}).click();
   await page.getByRole("button",{name:"Auto",exact:true}).click();
   await page.getByRole("button",{name:"Pause",exact:true}).click();
   await page.getByRole("button",{name:"All",exact:true}).click();
   const nextStep=()=>page.getByRole("button",{name:"Next step",exact:true}).click();
-  for(let i=0;i<3;i++)await nextStep();
-  assert.deepEqual(await allLevels.allTextContents(),["56%","56%","56%"]);
-  assert.equal(await page.locator('[data-active="true"]').count(),3);
-  await page.locator('canvas[data-flow="CH1 CH3 CH6"]').waitFor();
-  await nextStep();
-  await nextStep();
-  await page.locator('canvas[data-flow="CH2 CH4 CH7"]').waitFor();
-  for(let i=0;i<3;i++)await nextStep();
+  const advance=async count=>{for(let i=0;i<count;i++)await nextStep();};
+  await advance(2);
+  assert.deepEqual(await allLevels.allTextContents(),["25%","25%","25%"]);
+  assert.equal(await page.locator('[data-active="true"]').count(),1);
+  await page.locator('canvas[data-flow="CH6"]').waitFor();
+  await advance(13);
   await page.locator('canvas[data-flow="CH5"]').waitFor();
   await nextStep();
-  assert.deepEqual(await allLevels.allTextContents(),["70%","77%","70%"]);
+  assert.deepEqual(await allLevels.allTextContents(),["39%","46%","39%"]);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.getByRole("button",{name:"Tank",exact:true}).click();
-  for(let i=0;i<3;i++)await nextStep();
-  await page.locator('canvas[data-flow="OUT3 OUT4 OUT5"]').waitFor();
-  assert.equal(await page.locator('[data-inlet][data-pouring="true"]').count(),3);
+  await advance(3);
+  await page.locator('canvas[data-flow="OUT3"]').waitFor();
+  assert.equal(await page.locator('[data-inlet][data-pouring="true"]').count(),1);
+  await advance(3);
+  assert.equal(await percent(),41);
+  await page.locator('canvas[data-flow="OUT7"]').waitFor();
+  await advance(6);
+  await page.locator('canvas[data-flow="OUT6"]').waitFor();
+  await advance(2);
+  await page.locator('canvas[data-flow="OUT3 OUT4 OUT5 OUT6"]').waitFor();
   await nextStep();
-  assert.equal(await percent(),72);
+  await page.locator('canvas[data-flow="OUT3 OUT4 OUT5"]').waitFor();
+  await nextStep();
+  assert.equal(await percent(),100);
   await page.locator('canvas[data-flow="OUT7"]').waitFor();
   await page.goto(base+"/water-bench/twin?mode=auto&view=vials&vial=all");
   await page.locator('.wt[data-state="demo"] .wt-stage[data-all-vials="true"]').waitFor();

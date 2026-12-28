@@ -3,7 +3,7 @@ import { drop27, feedCap27, feedHoles, rackPipeLength, rackSlots, rackSpec, sock
 import { group, mesh, bubbles, rand, tau } from './geometry.js'
 import { clearPVC, stream } from './pipe-flow.js'
 import { MAX_FLOW, tierRate } from './simulation.mjs'
-import { boxSurface } from './levels.mjs'
+import { boxSurface, MENISCUS } from './levels.mjs'
 
 const [feed]=rackSlots
 const {centers,radiusX,radiusZ}=feedHoles
@@ -147,8 +147,8 @@ const falling=new T.ShaderMaterial({
       #include <colorspace_fragment>
     }`
 })
-export function feedPreview(shelf,tier,animate,present,positions=centers){
-  const surface=rackSpec.waterY+.0035
+export function feedPreview(shelf,tier,animate,present,positions=centers,indices){
+  const surface=rackSpec.waterY+MENISCUS
   const exit=feed.pipeY-feed.pipeRadiusY
   const height=exit-surface
   const preview=group(shelf,0,surface,feed.z)
@@ -167,12 +167,12 @@ export function feedPreview(shelf,tier,animate,present,positions=centers){
     for(const wave of waves)wave.renderOrder=6
     const splash=bubbles(stream,14,.0036,true)
     stream.children.at(-1).renderOrder=7
-    return {stream,column,waves,splash,index:tier*positions.length+i}
+    return {stream,column,waves,splash,index:indices?.[i]??tier*positions.length+i}
   })
   animate(s=>{
     if(!preview.visible)return
-    const q=tierRate(s,tier)/rackSpec.columns
-    const fraction=q/maxPerBox
+    const q=tierRate(s,tier)/Math.max(1,s.storage.taps?.counts[tier]??positions.length)
+    const fraction=Math.min(1,q/maxPerBox)
     const time=s.feedValves[tier].motion
     const width=Math.sqrt(fraction)
     const selected=preview.userData.column
@@ -181,9 +181,7 @@ export function feedPreview(shelf,tier,animate,present,positions=centers){
       stream.visible=active
       column.userData.litersPerHour=active?q:0
       if(!active)continue
-      // The rack meniscus extends .0035 scene units above the water.
-      // The isolated box uses its exact water line.
-      const y=boxSurface(s,index)+(selected==null ? .0035 : 0)
+      const y=boxSurface(s,index)+(selected==null ? MENISCUS : 0)
       const fall=Math.max(0,exit-y)
       stream.position.y=y-surface
       column.position.y=fall/2

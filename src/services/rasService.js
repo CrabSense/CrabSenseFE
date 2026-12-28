@@ -17,6 +17,38 @@ const equipmentPath = (areaId, nodeId, equipmentId) =>
   (equipmentId ? `/${encodeURIComponent(equipmentId)}` : "");
 
 const rasService = {
+  async getControllers(areaId, signal) {
+    return unwrap(await fetchAPI(`${areaPath(areaId)}/controllers`, { signal, cache: "no-store" }));
+  },
+
+  async getEquipmentStatus(areaId, waterSystemId, signal) {
+    return unwrap(await fetchAPI(
+      `${areaPath(areaId)}/equipment-status?waterSystemId=${encodeURIComponent(waterSystemId)}`,
+      { signal, cache: "no-store" },
+    ));
+  },
+
+  async commandEquipment(areaId, equipmentId, request, signal) {
+    return unwrap(await fetchAPI(
+      `${areaPath(areaId)}/equipment/${encodeURIComponent(equipmentId)}/command`,
+      { method: "POST", body: JSON.stringify(request), signal, cache: "no-store", redirect: "error" },
+    ));
+  },
+
+  async setSharedController(areaId, controllerDeviceId, machines, outputs) {
+    const equipment = machines.map(item => ({
+      equipmentId: item.id, expectedControllerDeviceId: item.controllerDeviceId ?? null,
+      expectedObservationPortId: item.observationPortId ?? null,
+      expectedObservationConfigVersion: item.observationConfigVersion ?? null,
+      observationPortId: outputs.get(item.id)?.id ?? null,
+      observationConfigVersion: outputs.get(item.id)?.configVersion ?? null,
+    }));
+    return unwrap(await fetchAPI(`${areaPath(areaId)}/controller`, {
+      method: "PUT",
+      body: JSON.stringify({ controllerDeviceId, equipment }),
+    }));
+  },
+
   async getDiagram(areaId, signal) {
     return unwrap(await fetchAPI(areaPath(areaId), { signal, cache: "no-store" }));
   },

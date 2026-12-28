@@ -14,11 +14,11 @@ test("All seven reagents color only the linked sample, with or without a running
     const f=run(toggle(toggle(toggle(initialManual(),(index+1)%3+1),"OUT2"),"CH"+n));
     const samples=vialSamples(f);
     near(f.doses[n-1],.032);
-    near(samples[index].level,.432);
+    near(samples[index].level,.467);
     assert.deepEqual(samples[index].drops,[n]);
     assert.notEqual(samples[index].color,colors.water);
     assert.ok(samples.every((s,i)=>i===index||!s.mixed&&s.color===colors.water));
-    near(samples[(index+1)%3].level,.505);
+    near(samples[(index+1)%3].level,.435);
     assert.equal(vialSamples(toggle(f,"stop"))[index].color,samples[index].color);
   }
 });
@@ -41,7 +41,7 @@ test("Draining a mixture preserves its shade, dilution lightens it, and an empty
 });
 
 test("A blocked pump cannot add color, including with a full collector",()=>{
-  const full=run(toggle(initialManual(),"OUT2"),70);
+  const full=run(toggle(initialManual(),"OUT2"),190);
   const skip=run(toggle(full,"CH2"));
   assert.deepEqual(skip.doses,full.doses);
   assert.deepEqual(vialSamples(skip)[0].drops,[]);
@@ -49,7 +49,8 @@ test("A blocked pump cannot add color, including with a full collector",()=>{
   assert.deepEqual(locked.doses,full.doses);
   assert.equal(vialSamples(locked)[0].draining,false);
   const flowing=run(toggle(locked,"OUT7"));
-  assert.ok(flowing.doses[1]>0&&flowing.levels[0]===1);
+  assert.ok(flowing.doses[1]>0&&flowing.levels[0]<1);
+  near(flowing.levels[0],.967);
   assert.ok(run(flowing).doses[1]>flowing.doses[1]);
 });
 
@@ -58,16 +59,17 @@ test("Seeking each demo restores fill, dose, drain and neutral water. Live data 
     const steps=demoSteps(vial);
     const at=t=>vialSamples({...demoFrame(steps,t),vial})[vial-1];
     const end=steps.reduce((sum,s)=>sum+s.seconds,0);
-    const mixed=at(end-8),draining=at(end-6);
+    const drainTime=steps.slice(0,steps.findIndex(s=>s.id==="OUT"+(vial+2))).reduce((a,s)=>a+s.seconds,0);
+    const mixed=at(drainTime),draining=at(drainTime+1);
     assert.ok(mixed.mixed&&draining.draining);
     near(draining.level,mixed.level/2);
     assert.equal(draining.color,mixed.color);
     assert.equal(at(end-3).level,0);
     assert.equal(at(end-3).mixed,false);
-    const early=at(6.5);
+    const early=at(2.5);
     assert.equal(early.color,colors.water);
     assert.equal(early.sampling,true);
-    near(early.level,.28);
+    near(early.level,.125);
   }
   for(const state of ["live","offline","stale","noarea"]){
     const samples=vialSamples({state,vial:1,active:"CH1"});

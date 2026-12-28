@@ -594,6 +594,12 @@ export function createRoomView(canvas, area, previewRenderer = null, layout = ro
       scheduleDraw();
     },
     syncRas,
+    watchRasFlows(listener) { return ras?.watchFlows(listener); },
+    applyRasReadings(readings, steps) {
+      if (!ras || (!readings && !steps)) return;
+      ras.applyReadings(readings, steps);
+      scheduleDraw();
+    },
     focusRas(selection) { if (!inspecting && !session) reset(false, null, selection); },
     focusRack(place) { reset(false, place); },
     zoom(factor) {

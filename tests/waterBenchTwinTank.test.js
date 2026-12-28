@@ -60,12 +60,12 @@ test("Each demo reconstructs received water on seek and there are no invented li
     const steps=demoSteps(vial);
     const end=steps.reduce((n,step)=>n+step.seconds,0);
     const at=seconds=>collectorSample({...demoFrame(steps,seconds),vial});
-    const full=at(end-4);
-    near(full.level,steps.at(-2).from/sumpCapacity);
+    const full=at(end-3);
+    near(full.level,3/sumpCapacity);
     assert.ok(full.draining);
-    near(at(end-2).level,full.level/2);
+    near(at(end-1.5).level,full.level/2);
     near(at(end).level,0);
-    near(at(end-6).level,full.level/2);
+    near(at(end-6).level,.75);
     assert.equal(at(end-6).draining,false);
     assert.equal(at(0).level,0);
   }

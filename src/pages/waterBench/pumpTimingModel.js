@@ -60,3 +60,18 @@ export function tubeEstimate({innerDiameterMm,lengthCm,flowMlMin}={}){
  // Use the unrounded geometric volume for timing, including sub-µL volumes.
  return {volumeUl,volumeMl:volumeUl/1000,...timing(volumeUl,flow)};
 }
+
+// Minimise the worst relative error across the three fixed outlets.
+export function sharedFeedEstimate({pump,ms,volumes,tolerance=5}){
+ const target=pump==="Y2"?5:pump==="Y6"?10:null;
+ const duration=Number(ms),limit=Number(tolerance);
+ if(!target||!Number.isInteger(duration)||duration<250||duration>10000||
+    !Array.isArray(volumes)||volumes.length!==3||!volumes.every(v=>Number.isFinite(+v)&&+v>0)||
+    !Number.isFinite(limit)||limit<=0||limit>100)throw new Error("invalid_measurement");
+ const ideal=2*target*duration/(Math.min(...volumes)+Math.max(...volumes));
+ const worst=time=>Math.max(...volumes.map(v=>Math.abs(v*time/duration-target)/target*100));
+ const a=Math.floor(ideal),b=Math.ceil(ideal),best=worst(a)<worst(b)?a:b;
+ if(!Number.isFinite(best)||best<250||best>10000||(pump==="Y6"&&best===10000))throw new Error("pulse_range");
+ if(worst(best)>limit+1e-9)throw new Error("unbalanced");
+ return {durationMs:best,predicted:volumes.map(v=>v*best/duration),maxTailMs:pump==="Y6"?10000-best:null};
+}

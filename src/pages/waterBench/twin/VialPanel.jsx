@@ -8,10 +8,10 @@ function describe(sample,t){
   if(sample.draining && (sample.sampling||sample.drops.length))return t("Đang cấp và xả","Filling and draining");
   if(sample.draining)return t("Đang xả","Draining");
   if(sample.drops.length)return t("Đang thêm thuốc thử","Adding reagent");
-  if(sample.sampling)return t("Đang cấp mẫu","Filling");
+  if(sample.sampling)return t("Đang cấp nước","Filling");
   if(sample.level>=1)return t("Lọ đầy · Xả bớt để bơm tiếp","Full · Drain before filling");
   if(sample.level<=1e-9)return t("Lọ trống","Empty vial");
-  return sample.mixed?t("Đã pha thuốc thử","Reagent added"):t("Nước mẫu","Sample water");
+  return sample.mixed?t("Đã pha thuốc thử","Reagent added"):t("Nước","Water");
 }
 
 export function DrainAll({frame,pick,t}){
@@ -27,7 +27,7 @@ DrainAll.propTypes={frame:PropTypes.object.isRequired,pick:PropTypes.func.isRequ
 
 export default function VialPanel({frame,vial,samples,choose,pick,simulate,t}){
   const all=vial===ALL_VIALS,sample=all?null:samples[vial-1];
-  const ids=all?["OUT2","dose-1","dose-2","CH5"]:["OUT2",...dosing[vial-1].map(n=>"CH"+n),vialDrains[vial-1]];
+  const ids=all?["OUT2","OUT6","dose-1","dose-2","CH5"]:["OUT2","OUT6",...dosing[vial-1].map(n=>"CH"+n),vialDrains[vial-1]];
   const manual=frame.state==="manual";
   const percent=sample?.level==null?null:Math.round(sample.level*100);
   const color=percent===null||!sample.level?"#afc4cc":sample.color;
@@ -54,8 +54,8 @@ export default function VialPanel({frame,vial,samples,choose,pick,simulate,t}){
         const kind=group?"dose":device.kind;
         const on=group?group.every(ch=>frame.channels.includes(ch)):frame.channels.includes(id);
         const partial=group&&!on&&group.some(ch=>frame.channels.includes(ch));
-        const text=kind==="water"?(all?t("Bơm cả 3 lọ","Fill all 3"):t("Bơm mẫu","Fill vial")):kind==="drain"?t("Xả lọ","Drain vial"):
-          t("Thuốc thử ","Reagent ")+i;
+        const text=kind==="water"?(id==="OUT2"?t("Mẫu ×3","Sample ×3"):t("Nước cất ×3","Rinse ×3")):kind==="drain"?t("Xả lọ","Drain vial"):
+          t("Thuốc thử ","Reagent ")+(i-1);
         const Icon=kind==="water"?Droplet:kind==="dose"?FlaskConical:Waves;
         return <button type="button" key={id} data-vial-control={id} data-kind={kind}
           aria-pressed={partial?"mixed":on} onClick={()=>pick(id)} title={group?group.join(" · "):t(device.vi,device.en)}>

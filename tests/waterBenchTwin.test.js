@@ -34,7 +34,7 @@ test("Correct sample routes and manual steps for all three assays, no guessed de
   for(let v=1;v<=3;v++){
     const steps=demoSteps(v);
     const active=steps.map(s=>s.id).filter(Boolean);
-    assert.deepEqual(active,["OUT1","OUT2",...[["CH1","CH2"],["CH3","CH4","CH5"],["CH6","CH7"]][v-1],"OUT"+(v+2),"OUT7"]);
+    assert.deepEqual(active,["OUT2",...[["CH1","CH2"],["CH3","CH4","CH5"],["CH6","CH7"]][v-1],"OUT"+(v+2),"OUT7","OUT3","OUT4","OUT5","OUT7","OUT6","OUT7"]);
     assert.equal(steps.some(s=>s.vi.includes("Thêm bột")),v===2);
     let seconds=0;
     for(const s of steps){
@@ -44,5 +44,16 @@ test("Correct sample routes and manual steps for all three assays, no guessed de
     }
   }
   assert.deepEqual([...routes].sort(),Object.keys(devices).sort());
-  assert.ok(routeFor("OUT2",0).length<routeFor("OUT2",1).length);
+  for(const id of ["OUT2","OUT6"])assert.deepEqual(routeFor(id,0),routeFor(id,1));
+});
+
+test("Only the rinse relay group or its remaining drains can be active together",()=>{
+  const decode=(local,relayMask,prior)=>decodeTwin({...envelope,reading:{...envelope.reading,local,relayMask,dosing:0,vial:0}},station,prior,100);
+  const flush=decode(6,60);
+  assert.deepEqual(flush.channels,["OUT3","OUT4","OUT5","OUT6"]);
+  assert.deepEqual(decode(4,24).channels,["OUT4","OUT5"]);
+  assert.equal(decode(6,32,flush).state,"invalid");
+  for(const [local,mask] of [[1,1],[3,60],[6,124],[6,36],[0,28],[3,24],[7,68],[3,4294967324]])
+    assert.equal(decode(local,mask).state,"invalid");
+  assert.deepEqual(decode(8,128).channels,["OUT8"]);
 });

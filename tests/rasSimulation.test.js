@@ -80,12 +80,111 @@ test("one culture node serves both opposing racks without cloning devices or box
     assert.equal(p.rotated,true);
     if(route.end.frame){
       assert.equal(run.diameter,34);
-      assert.deepEqual(run.points.at(-1),at(p,p.width/2+72,p.height-140.5,247-411.07232/2));
+      const [x,y,z]=run.points.at(-1);
+      assert.equal(x,p.x+(p.opposite?-1:1)*(247-411.07232/2));
+      assert.equal(y,p.height-140.5);
+      assert.equal(z,p.z-p.width/2-72);
     } else {
-      assert.deepEqual(run.points[0],at(p,-p.width/2-146,67,-76));
+      assert.deepEqual(run.points[0],[p.x+(p.opposite?76:-76),67,p.z-p.width/2-146]);
     }
   }
   assert.equal(rasPlan(diagram,racks,room).stations.some(p=>p.frame),false);
+});
+
+const loop=read([node("src","SOURCE_TANK",["PUMP"]),node("boxes","CULTURE"),node("drum","FILTER"),
+  node("bio","BIOFILTER"),node("skim","SKIMMER"),node("settle","SETTLING_TANK",["PUMP"]),
+  node("coral","CORAL_TANK"),node("pit","WASTE_PIT")],
+  [flow("src","boxes"),flow("boxes","drum"),flow("drum","bio"),flow("bio","skim"),
+    flow("skim","settle"),flow("settle","coral"),flow("coral","src"),flow("drum","pit")]);
+
+test("parallel racks keep the shared treatment row at full scale, outside the aisle",()=>{
+  for(const [width,depth,columns] of [[25000,12000,3],[25000,12000,5],[6000,4000,5],[5500,3600,5]]) {
+    const room={width,depth,height:3000};
+    const active=activeRacks(["A","B"].map(id=>({...row,id,columnCount:columns})),"a");
+    const saved=serializePlan(preset(room,active,"parallel"));
+    for(const plan of [null,saved]) {
+      const floor=applyFloorPlan({},room,active,plan);
+      const {stations,rackRuns,routes,parallel}=rasPlan(loop,floor,room);
+      assert.ok(parallel);
+      const [a,b]=rackRuns;
+      assert.equal(b.x-a.x-(a.depth+b.depth)/2,1200);
+      const item=id=>stations.find(p=>p.node.id===id);
+      const plant=stations.filter(p=>!p.frame);
+      assert.equal(plant.length,7);
+      for(const p of plant) {
+        if(depth>=4000) assert.equal(p.scale,1);
+        else assert.ok(p.scale>.75 && p.scale<1);
+        assert.ok(Math.abs(p.x)+p.width*p.scale/2<=width/2);
+        assert.ok(Math.abs(p.z)+p.depth*p.scale/2<=depth/2);
+        assert.ok(p.z+p.depth*p.scale/2<a.z-a.width/2 ||
+          p.x+p.width*p.scale/2<a.x-a.depth/2 || p.x-p.width*p.scale/2>b.x+b.depth/2);
+      }
+      const bank=["bio","skim","settle","coral"].map(item);
+      assert.ok(bank.every(p=>p.z===bank[0].z && p.z<item("drum").z));
+      assert.deepEqual(routes.filter(r=>r.native).map(r=>r.native),
+        ["drum-clean","bio-link","skimmer-link","riser","return","waste"]);
+      const [pipe]=waterRuns(routes.find(r=>r.native==="return"),stations,room);
+      assert.equal(pipe.diameter,90);
+      assert.equal(pipe.points.length,2);
+      assert.ok(Math.abs(pipe.points[0][0]-pipe.points[1][0])<.001);
+    }
+  }
+});
+
+test("opposing rows take water and drain at the RAS end regardless of row order or length",()=>{
+  const active=activeRacks([row,{...row,id:"row2",columnCount:3}],"a");
+  const floor=applyFloorPlan({},room,active,serializePlan(preset(room,active,"parallel")));
+  floor.places.reverse();
+  const {stations,routes,rackRuns}=rasPlan(loop,floor,room);
+  const source=stations.find(p=>p.node.id==="src"), drum=stations.find(p=>p.node.id==="drum");
+  source.pump=[-55,278,41];
+  for(const p of rackRuns) {
+    p.feedPoint=[p.valveSide*(p.width/2+86),1609.5,41];
+    p.returnPoints=[[p.valveSide*(p.width/2+100),724,-29],[p.valveSide*(p.width/2+245),704,-124]];
+  }
+  const pipes=id=>routes.filter(r=>r.flow.id===id).flatMap(r=>waterRuns(r,stations,room));
+  const supply=pipes("src-boxes"), drains=pipes("boxes-drum");
+  const shared=runs=>runs.filter(r=>r.shared);
+  assert.equal(shared(supply).length,1);
+  assert.equal(shared(drains).length,1);
+  assert.deepEqual(shared(supply)[0].points[0],at(source,...source.pump));
+  assert.deepEqual(shared(drains)[0].points.at(-1),at(drum,-390,67,0));
+  assert.equal(drains.filter(r=>r.branch==="overflow").length,2);
+  assert.equal(drains.filter(r=>r.branch==="drain").length,2);
+  const tee=shared(supply)[0].points.at(-1);
+  for(const route of routes.filter(r=>r.end.frame)) {
+    const p=route.end;
+    const branch=waterRuns(route,stations,room).find(r=>!r.shared);
+    assert.equal(branch.diameter,34);
+    assert.deepEqual(branch.points[0],tee);
+    const mouth=branch.points.at(-1), before=branch.points.at(-2);
+    assert.deepEqual(mouth,at(p,...p.feedPoint));
+    assert.equal(mouth[2],p.z-p.width/2-86);
+    assert.deepEqual(before.slice(0,2),mouth.slice(0,2));
+    assert.ok(branch.points.slice(0,-1).every(point=>point[2]<mouth[2]));
+  }
+  for(const route of routes.filter(r=>r.start.frame)) {
+    const p=route.start;
+    const runs=waterRuns(route,stations,room);
+    const [overflow,drain]=runs;
+    assert.equal(overflow.points[0][2],p.z-p.width/2-100);
+    assert.equal(drain.points[0][2],p.z-p.width/2-245);
+    assert.deepEqual(overflow.points.at(-1),drain.points.at(-1));
+    assert.ok(runs.every(r=>r.points.every(point=>point[2]<p.z-p.width/2)));
+    assert.deepEqual(runs.filter(r=>!r.shared).at(-1).points.at(-1),shared(drains)[0].points[0]);
+  }
+});
+
+test("moving the RAS bank to the other end reverses both valve banks together",()=>{
+  const active=activeRacks([row,{...row,id:"row2"}],"a");
+  const saved=serializePlan(preset(room,active,"parallel"));
+  saved.items.find(i=>i.id==="ras").z=room.depth-400;
+  const floor=applyFloorPlan({},room,active,saved);
+  const {rackRuns}=rasPlan(loop,floor,room);
+  assert.equal(rackRuns.length,2);
+  for(const p of rackRuns) {
+    assert.equal(at(p,p.valveSide*p.width/2,0,0)[2],p.z+p.width/2);
+  }
 });
 
 test("the DC9 outlet is installed only for a recorded valve and link to settling",()=>{
@@ -105,11 +204,7 @@ test("two horizontal 3 by 3 racks share the original full-size plant and one pai
   const active=activeRacks(rows,"a");
   const saved=serializePlan(preset(room,active,"horizontal"));
   const floor=applyFloorPlan({},room,active,saved);
-  const diagram=read([node("src","SOURCE_TANK",["PUMP"]),node("boxes","CULTURE"),node("drum","FILTER"),
-    node("bio","BIOFILTER"),node("skim","SKIMMER"),node("settle","SETTLING_TANK",["PUMP"]),
-    node("coral","CORAL_TANK"),node("pit","WASTE_PIT")],
-    [flow("src","boxes"),flow("boxes","drum"),flow("drum","bio"),flow("bio","skim"),
-      flow("skim","settle"),flow("settle","coral"),flow("coral","src"),flow("drum","pit")]);
+  const diagram=loop;
   const {stations,rackRuns,routes}=rasPlan(diagram,floor,room);
   const item=id=>stations.find(s=>s.node.id===id);
   assert.ok(stations.every(p=>p.scale===1));

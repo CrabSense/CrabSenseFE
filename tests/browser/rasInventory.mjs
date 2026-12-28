@@ -41,6 +41,18 @@ const nodes = [
 const template = {nodes, flows: nodes.slice(0,7).map(({code}, i) => ({from: code, to: nodes[(i+1)%7].code}))
   .concat({from: "drum", to: "waste_pit"})};
 const diagram = {areaId: area.id, areaName: area.name, nodes: [], flows: [], simulationTemplate: template};
+const groupByCode = {
+  BOM_NGUON: "SOURCE_PUMP", BOM_LANG: "SETTLING_PUMP", MOTOR: "DRUM", BOM_RUA: "DRUM",
+  SUI_OXY: "AERATION", BOM_DC9: "SKIMMER",
+};
+const boards = [
+  { id: "board-1", deviceCode: "RAS-01", name: "Mạch chính",
+    outputs: Array.from({length: 5}, (_, i) => ({
+      id: "port-" + i, channel: i + 1, code: "OUT" + (i+1), configVersion: 4,
+    })) },
+  { id: "board-2", deviceCode: "RAS-02", name: "Mạch dự phòng" },
+];
+let choices = [], controllerReads = 0;
 const out = process.env.RAS_SCREENSHOTS;
 async function snapshot(file) {
   if (out) {
@@ -65,6 +77,10 @@ try {
     const req = route.request(), url = new URL(req.url()).pathname;
     let data = {"/api/auth/me": admin, "/api/farming-areas": {items: [area]}, "/api/farming-rows": {items: []},
       [path]: diagram}[url] ?? [];
+    if (url === path + "/controllers" && req.method() === "GET") {
+      controllerReads++;
+      data = choices;
+    }
     if (req.method() !== "GET") {
       const body = req.postData() ? req.postDataJSON() : {};
       writes.push([url, body]);
@@ -72,8 +88,23 @@ try {
         diagram.nodes.push({id: "manual", ...body, equipment: []});
       } else if (url === path + "/template") {
         diagram.nodes = nodes.map((n, index) => ({id: n.code, displayLabel: n.name, nodeCode: n.code, type: n.type,
-          capacity: n.capacity, sortOrder: index, equipment: n.equipment.map(item => ({id:item.code,...item}))}));
+          capacity: n.capacity, sortOrder: index, equipment: n.equipment.map(item => ({
+            id: item.code, rasComponentId: n.code, ...item, controllerGroup: groupByCode[item.code],
+          }))}));
         diagram.flows = template.flows.map((f,i) => ({id: i, fromComponentId: f.from, toComponentId: f.to}));
+      } else if (url === path + "/controller" && req.method() === "PUT") {
+        const targets = diagram.nodes.flatMap(n => n.equipment).filter(e => e.controllerGroup);
+        assert.equal(targets.length, 6);
+        for (const target of targets) {
+          const binding = body.equipment.find(b => b.equipmentId === target.id);
+          assert.equal(binding.expectedControllerDeviceId, target.controllerDeviceId ?? null);
+          assert.equal(binding.expectedObservationPortId, target.observationPortId ?? null);
+          assert.equal(binding.expectedObservationConfigVersion, target.observationConfigVersion ?? null);
+          target.observationPortId = binding.observationPortId;
+          target.observationConfigVersion = binding.observationConfigVersion;
+          target.controllerDeviceId = body.controllerDeviceId;
+          target.controller = boards.find(board => board.id === body.controllerDeviceId);
+        }
       } else if (url.startsWith(path + "/nodes/manual/equipment")) {
         const items = diagram.nodes[0].equipment;
         if (req.method() === "POST") items.push({id: "device-" + items.length,...body});
@@ -133,10 +164,50 @@ try {
   assert.equal(await section.getByText("13 thiết bị", {exact: true}).count(), 1);
   assert.equal(writes.filter(([path]) => path.endsWith("/template")).length, 1);
   await snapshot("03-he-tuan-hoan");
+  assert.equal(controllerReads, 0);
+  await btn(section, "Gắn bộ điều khiển").click();
+  await modal.getByText(/Khu này chưa có bộ điều khiển phù hợp/).waitFor();
+  assert.equal(await btn(modal, "Gắn bộ điều khiển").isDisabled(), true);
+  await save("Hủy");
+  choices = boards;
+  await btn(section, "Gắn bộ điều khiển").click();
+  await modal.getByText("Động cơ quay trống · Bơm xịt rửa").waitFor();
+  await modal.getByText("Sủi oxy", {exact: true}).waitFor();
+  assert.equal(await modal.getByText(/Van xả/).count(), 0);
+  await modal.getByLabel("Bộ điều khiển của khu").selectOption("board-1");
+  const outputs = modal.getByRole("combobox", { name: /Cổng theo dõi/ });
+  assert.equal(await outputs.count(), 5);
+  for (let i = 0; i < 5; i++) await outputs.nth(i).selectOption("port-" + i);
+  assert.equal(await outputs.nth(1).locator('option[value="port-0"]').isDisabled(), true);
+  await snapshot("05-bo-dieu-khien-chung");
+  await save("Gắn bộ điều khiển");
+  const linked = writes.at(-1)[1].equipment;
+  assert.equal(new Set(linked.map(e => e.observationPortId)).size, 5);
+  assert.equal(linked.find(e => e.equipmentId === "MOTOR").observationPortId,
+    linked.find(e => e.equipmentId === "BOM_RUA").observationPortId);
+  assert.ok(linked.every(e => e.observationConfigVersion === 4));
+  await btn(section, "Làm mới").click();
+  await btn(section, "Quản lý liên kết").waitFor();
+  assert.equal(await section.getByText("Bộ điều khiển chung · RAS-01", {exact: true}).count(), 6);
+  await btn(section, "Quản lý liên kết").click();
+  await outputs.first().waitFor();
+  assert.equal(await outputs.first().inputValue(), "port-0");
+  await modal.getByLabel("Bộ điều khiển của khu").selectOption("board-2");
+  await save("Đổi bộ điều khiển");
+  assert.ok(writes.at(-1)[1].equipment.every(e => e.observationPortId === null && e.observationConfigVersion === null));
+  assert.equal(await section.getByText("Bộ điều khiển chung · RAS-02", {exact: true}).count(), 6);
   await btn(section, "Xem thêm 4 thiết bị").click();
   await btn(section, "Sửa Van xả đáy tầng 3").waitFor();
   await btn(section, "Thu gọn").click();
   await page.setViewportSize({width: 390, height: 844});
+  await btn(section, "Quản lý liên kết").click();
+  await modal.getByLabel("Bộ điều khiển của khu").selectOption("remove");
+  assert.equal(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+  await snapshot("06-go-lien-ket");
+  await save("Gỡ liên kết");
+  await btn(section, "Gắn bộ điều khiển").waitFor();
+  assert.deepEqual(writes.filter(([url]) => url === path + "/controller").map(([,body]) => body.controllerDeviceId),
+    ["board-1", "board-2", null]);
   await btn(section.locator("article").first(), "Thêm thiết bị").click();
   await modal.waitFor();
   await snapshot("04-dien-thoai");
@@ -150,7 +221,7 @@ try {
   assert.equal(await btn(legacy, "Xóa thành phần").isDisabled(), true);
   assert.equal(await btn(legacy, "Thêm thiết bị").isEnabled(), true);
   assert.deepEqual(errors, []);
-  console.log("PASS manual creation, devices, validation, edit, remove, preview, apply, no hardware writes, mobile.");
+  console.log("PASS manual creation, devices, validation, edit, remove, preview, apply, shared controller link, replace, unlink, no hardware writes, mobile.");
 } catch (err) {
   console.error(errors, (await page.locator("body").innerText()).slice(-490));
   await snapshot("failed");
