@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="66" height="60" viewBox="0 0 66 60" role="img" aria-label="Thả mới">
+  <title>Thả mới</title>
+  <rect width="66" height="60" rx="12" fill="#d9f4f5"/>
+  <g fill="none" stroke="#08827b" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="33" cy="30" r="15.5"/>
+    <path d="M26 30H40M33 23V37"/>
+  </g>
+</svg>

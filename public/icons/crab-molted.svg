@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="66" height="60" viewBox="0 0 66 60" role="img" aria-label="Lột thành công">
+  <title>Lột thành công</title>
+  <rect width="66" height="60" rx="12" fill="#f3eafc"/>
+  <g fill="none" stroke="#771adb" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M17.5 28A15 15 0 0 1 43 19.5L48.5 24M48.5 15.5V24H40"/>
+    <path d="M48.5 32A15 15 0 0 1 23 40.5L17.5 36M17.5 44.5V36H26"/>
+  </g>
+</svg>

@@ -277,6 +277,19 @@ export const translations = {
       // Header
       overviewBadge: "FARM OVERVIEW",
       overviewTitle: "Farm Overview",
+      cards: {
+        updated: "Updated at", current: "Current status", today: "Production today",
+        crabs: "Crabs in culture", boxes: "Rearing boxes", alerts: "Alerts", devices: "IoT devices",
+        stocking: "Newly stocked", molting: "Successful molts", harvest: "Harvest", mortality: "Deaths",
+        molted: "Molted", unmolted: "Not yet molted", occupied: "Occupied", occupancy: "Occupancy",
+        available: "Ready to stock", unavailable: "Unavailable", critical: "Critical", open: "open",
+        toReceive: "To acknowledge", online: "Online", offline: "Offline", unknown: "Unknown",
+        maintenance: "Maintenance", oneCrab: "crab", crabUnit: "crabs", lot: "lot", lots: "lots",
+        recorded: "Recorded", confirmed: "Confirmed", weight: "Total weight",
+        back: "Back to overview", empty: "No matching records.", failed: "Could not load the details.",
+        code: "Code", area: "Area", box: "Box", status: "Status", lotCode: "Lot", time: "Time",
+        lastSignal: "Last signal", mass: "Weight", previous: "Previous", next: "Next", page: "Page",
+      },
       overviewDescription:
         "Monitor farm operations, system health and recent activity across CrabSense.",
       overviewAria: "Dashboard overview",
@@ -1167,6 +1180,19 @@ export const translations = {
       // Header
       overviewBadge: "TỔNG QUAN TRANG TRẠI",
       overviewTitle: "Tổng quan trang trại",
+      cards: {
+        updated: "Cập nhật lúc", current: "Tình hình hiện tại", today: "Sản xuất hôm nay",
+        crabs: "Cua đang nuôi", boxes: "Hộp nuôi", alerts: "Cảnh báo", devices: "Thiết bị IoT",
+        stocking: "Thả mới", molting: "Lột thành công", harvest: "Thu hoạch", mortality: "Cua chết",
+        molted: "Đã lột", unmolted: "Chưa lột", occupied: "Có cua", occupancy: "Lấp đầy",
+        available: "Sẵn sàng", unavailable: "Chưa sẵn sàng", critical: "Nghiêm trọng", open: "đang mở",
+        toReceive: "Cần tiếp nhận", online: "Trực tuyến", offline: "Mất kết nối", unknown: "Chưa xác định",
+        maintenance: "Bảo trì", oneCrab: "con", crabUnit: "con", lot: "lô nuôi", lots: "lô nuôi",
+        recorded: "Đã ghi nhận", confirmed: "Đã xác nhận", weight: "Tổng khối lượng",
+        back: "Về trang tổng quan", empty: "Không có bản ghi phù hợp.", failed: "Không tải được danh sách chi tiết.",
+        code: "Mã", area: "Khu nuôi", box: "Hộp", status: "Trạng thái", lotCode: "Lô nuôi", time: "Thời điểm",
+        lastSignal: "Tín hiệu gần nhất", mass: "Khối lượng", previous: "Trước", next: "Sau", page: "Trang",
+      },
       overviewDescription:
         "Theo dõi hoạt động nuôi cua, sức khỏe hệ thống và các hoạt động gần đây trên CrabSense.",
       overviewAria: "Tổng quan bảng điều khiển",

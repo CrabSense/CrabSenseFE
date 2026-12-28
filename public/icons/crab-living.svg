@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="66" height="60" viewBox="0 0 66 60" role="img" aria-label="Cua đang nuôi">
+  <title>Cua đang nuôi</title>
+  <rect width="66" height="60" rx="12" fill="#e4f7ef"/>
+  <g fill="none" stroke="#10a25a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="33" cy="32.5" rx="11.5" ry="8.5"/>
+    <path d="M21.5 31Q15.5 31 15.5 25V22M18.5 24Q16.5 18 25 14L24 21 28 18.5"/>
+    <path d="M44.5 31Q50.5 31 50.5 25V22M47.5 24Q49.5 18 41 14L42 21 38 18.5"/>
+    <path d="M22 34.5H15.5M24 37Q19 37.5 18 41M28 40Q24.5 42 24 45"/>
+    <path d="M44 34.5H50.5M42 37Q47 37.5 48 41M38 40Q41.5 42 42 45"/>
+    <path d="M30 30h.1M36 30h.1" stroke-width="2.2"/>
+  </g>
+</svg>

@@ -42,6 +42,14 @@ const dashboardService = {
     return unwrap(response);
   },
 
+  async getCard(card, areaId, page) {
+    const query = new URLSearchParams({ page: String(page) });
+    if (areaId) query.set("farmingAreaId", areaId);
+    const data = unwrap(await fetchAPI(`/dashboard/cards/${encodeURIComponent(card)}?${query}`));
+    if (!Array.isArray(data?.items)) throw new Error("Invalid dashboard card response.");
+    return data;
+  },
+
   async getCrabLots() {
     const data = unwrap(await fetchAPI("/crab-lots"));
     if (!Array.isArray(data)) {

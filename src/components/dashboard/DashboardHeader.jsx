@@ -1,126 +1,33 @@
-// 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
-import { Activity, Clock3, RefreshCw } from "lucide-react";
-
+import { Clock3, RefreshCw } from "lucide-react";
+import PropTypes from "prop-types";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-
-import { formatDashboardTime } from "../../utils/dashboardHelpers";
 import useTranslation from "@/hooks/useTranslation";
+import { cardFormat } from "./stats/dashboardCards";
 
-function DashboardHeader({ lastUpdated, onRefresh, refreshing = false }) {
+export default function DashboardHeader({ lastUpdated, onRefresh, refreshing = false }) {
   const { t, language } = useTranslation();
-
-  const formatLocalizedTime = (value) => {
-    if (!value) {
-      return formatDashboardTime(value);
-    }
-
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-      return formatDashboardTime(value);
-    }
-
-    return date.toLocaleString(language === "vi" ? "vi-VN" : "en-US", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-  };
-
+  const { date } = cardFormat(language);
   return (
-    <section
-      aria-label={t("dashboard.overviewAria")}
-      className={[
-        "relative mb-6 flex min-w-0",
-        "flex-col gap-6 overflow-hidden",
-        "rounded-2xl border border-[#147e75]/10",
-        "bg-[#ffffff] p-6",
-        "xl:flex-row xl:items-center",
-        "xl:justify-between",
-      ].join(" ")}
-    >
-      <div
-        aria-hidden="true"
-        className={[
-          "pointer-events-none absolute",
-          "-right-16 -top-24",
-          "h-64 w-64 rounded-full",
-          "bg-[#147e75]/5 blur-3xl",
-        ].join(" ")}
-      />
-
-      <div className="relative z-10 min-w-0">
-        <Badge
-          variant="outline"
-          className={[
-            "mb-4 gap-2 rounded-full",
-            "border-[#147e75]/20",
-            "bg-[#147e75]/5",
-            "px-3 py-1.5",
-            "text-[10px] font-bold",
-            "tracking-widest text-[#147e75]",
-          ].join(" ")}
-        >
-          <Activity size={13} aria-hidden="true" />
-          {t("dashboard.overviewBadge")}
-        </Badge>
-
-        <h1 className="text-2xl font-bold tracking-tight text-[#153b56] sm:text-3xl">
-          {t("dashboard.overviewTitle")}
-        </h1>
-
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#526f79]">
-          {t("dashboard.overviewDescription")}
-        </p>
-      </div>
-
-      <div
-        className={[
-          "relative z-10 flex shrink-0",
-          "flex-wrap items-center gap-4",
-        ].join(" ")}
-      >
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#147e75]/10 bg-[#147e75]/5">
-            <Clock3 size={17} className="text-[#147e75]" aria-hidden="true" />
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#526f79]">
-              {t("dashboard.lastUpdated")}
-            </span>
-
-            <strong className="text-xs font-medium text-[#153b56]">
-              {formatLocalizedTime(lastUpdated)}
-            </strong>
-          </div>
-        </div>
-
-        <Button
-          type="button"
-          onClick={onRefresh}
-          disabled={refreshing}
-          aria-label={t("dashboard.refreshAria")}
-          className={[
-            "h-10 gap-2 px-4",
-            "bg-[#147e75]",
-            "font-semibold text-white",
-            "hover:bg-[#106a62]",
-            "disabled:cursor-not-allowed",
-            "disabled:opacity-50",
-          ].join(" ")}
-        >
-          <RefreshCw
-            size={16}
-            className={refreshing ? "animate-spin" : ""}
-            aria-hidden="true"
-          />
-
-          {refreshing ? t("dashboard.refreshing") : t("dashboard.refresh")}
-        </Button>
-      </div>
+    <section className="grid grid-cols-[1fr_auto] items-center gap-x-3 rounded-2xl border border-[#dcebe8] bg-white px-3 py-2 sm:grid-cols-[1fr_auto_auto] sm:gap-x-4 sm:px-5 sm:py-3">
+      <h1 className="text-lg font-semibold tracking-tight text-[#2e4a62] sm:text-2xl">
+        {t("dashboard.overviewTitle")}
+      </h1>
+      <span className="flex items-center gap-1.5 text-xs text-[#486479] sm:gap-2 sm:text-sm" title={date(lastUpdated)}>
+        <Clock3 size={16} className="text-[#0b8378]" aria-hidden="true" />
+        {t("dashboard.cards.updated")} {date(lastUpdated, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
+      </span>
+      <Button type="button" onClick={onRefresh} disabled={refreshing}
+        className="col-start-2 row-span-2 row-start-1 h-10 rounded-lg bg-[#078478] px-3 font-medium text-white hover:bg-[#106a62] sm:col-start-3 sm:row-span-1 sm:h-9 sm:px-4"
+        aria-label={t("dashboard.refreshAria")}>
+        <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} aria-hidden="true" />
+        <span className="hidden min-[380px]:inline">{refreshing ? t("dashboard.refreshing") : t("dashboard.refresh")}</span>
+      </Button>
     </section>
   );
 }
 
-export default DashboardHeader;
+DashboardHeader.propTypes = {
+  lastUpdated: PropTypes.string,
+  onRefresh: PropTypes.func.isRequired,
+  refreshing: PropTypes.bool,
+};
