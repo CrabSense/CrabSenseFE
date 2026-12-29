@@ -34,6 +34,11 @@ const rasService = {
     ));
   },
 
+  async getAreaLive(areaId, signal) {
+    return unwrap(await fetchAPI(`/iot/live?farmingAreaId=${encodeURIComponent(areaId)}`,
+      { signal, cache: "no-store" }));
+  },
+
   async commandEquipment(areaId, equipmentId, request, signal) {
     return unwrap(await fetchAPI(
       `${areaPath(areaId)}/equipment/${encodeURIComponent(equipmentId)}/command`,

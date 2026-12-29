@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import rasService from "../../../services/rasService";
-import { expireReadings, initialReadings, readEquipmentStatus } from "./equipmentStatus.js";
+import { expireReadings, initialReadings, readEquipmentStatus, readPowerSupply } from "./equipmentStatus.js";
 
 export function useEquipmentStatus(diagram) {
   const initial = useMemo(() => initialReadings(diagram), [diagram]);
@@ -8,7 +8,11 @@ export function useEquipmentStatus(diagram) {
   const reload = useRef(null);
 
   useEffect(() => {
-    if (!diagram?.waterSystemId || !initial || ![...initial.values()].some(r => r.state === "waiting")) return;
+    if (!diagram?.waterSystemId || !initial) return;
+    const needsOutputs = [...initial.values()].some(r => r.state === "waiting");
+    const needsSupply = !!diagram.controllerDeviceId && [...initial.values()].some(r =>
+      r.state === "unmapped" || r.state === "unlinked");
+    if (!needsOutputs && !needsSupply) return;
     let timer, deadline, request;
     let stopped = false;
 
@@ -29,18 +33,17 @@ export function useEquipmentStatus(diagram) {
       request = controller;
       const start = performance.now();
       const timeout = setTimeout(() => controller.abort(), 8000);
-      let result;
-      try {
-        result = await rasService.getEquipmentStatus(diagram.areaId, diagram.waterSystemId, controller.signal);
-      } catch {
-        // Never keep a green light after a failed read.
-        result = null;
-      } finally {
-        clearTimeout(timeout);
-      }
+      const [outputs, live] = await Promise.allSettled([
+        needsOutputs ? rasService.getEquipmentStatus(diagram.areaId, diagram.waterSystemId, controller.signal) : null,
+        needsSupply ? rasService.getAreaLive(diagram.areaId, controller.signal) : null,
+      ]);
+      clearTimeout(timeout);
       if (stopped || request !== controller) return;
       request = null;
-      publish(readEquipmentStatus(diagram, result, start, performance.now()));
+      const supply = readPowerSupply(live.status === "fulfilled" ? live.value : null,
+        diagram.controllerDeviceId);
+      publish(readEquipmentStatus(diagram, outputs.status === "fulfilled" ? outputs.value : null,
+        start, performance.now(), supply));
       timer = setTimeout(refresh, 3000);
     }
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { expireReadings, groupSignal, initialReadings, readEquipmentStatus } from "../src/pages/simulation/ras/equipmentStatus.js";
+import { expireReadings, groupSignal, initialReadings, readEquipmentStatus, readPowerSupply } from "../src/pages/simulation/ras/equipmentStatus.js";
 import { applyMachineStates, branchState, pipeFlow, pipeMoving } from "../src/pages/simulation/ras/controllerMotion.js";
 import { initialState, tick, WASH_SECONDS } from "../src/pages/simulation/ras/original/simulation.mjs";
 import { boxSurface, MENISCUS } from "../src/pages/simulation/ras/original/levels.mjs";
@@ -75,6 +75,45 @@ test("Standalone simulation stays active, mapped outputs wait for explicit repor
   ] }] });
   assert.equal(partial.get(0).state, "unmapped");
   assert.equal(partial.get(1).state, "unlinked");
+});
+
+test("Unassigned machines run only while all three AC301 measurements are positive", () => {
+  const unassigned = machines.map((item, index) => ({ ...item,
+    observationPortId: index === 0 ? item.observationPortId : null }));
+  const liveDiagram = { ...scope, controllerDeviceId: "shared", nodes: [{ equipment: unassigned }] };
+  const now = Date.parse("2026-12-29T14:30:00Z");
+  const sensors = ["v", "a", "w"].map((kind, index) => ({
+    sensorCode: `meter_${kind}_sim011`, deviceId: "shared", isActive: true,
+    latestValue: [231.7, 1.2, 274][index], latestMeasuredAt: new Date(now - 1000).toISOString(),
+  }));
+  const values = (rows) => readEquipmentStatus(liveDiagram, {
+    ...scope, equipment: [{ ...report().equipment[0], state: "off" }],
+  }, 100, 150, readPowerSupply(rows, "shared", now));
+  const powered = values(sensors);
+  assert.equal(groupSignal([unassigned[0]], powered), "off", "SSR off overrides available power");
+  for (const item of unassigned.slice(1)) assert.equal(powered.get(item.id).state, "supply_on");
+  const state = initialState();
+  applyMachineStates(state, unassigned, powered);
+  assert.equal(state.pump, false);
+  assert.equal(state.liftPump, true);
+  assert.equal(state.air, true);
+  assert.equal(state.skimmer, true);
+  assert.equal(state.drumOn, true);
+  for (let index = 0; index < 3; index++) {
+    const zero = sensors.map((row, i) => i === index ? { ...row, latestValue: 0 } : row);
+    const stopped = values(zero);
+    assert.equal(stopped.get(1).state, "supply_off");
+    applyMachineStates(state, unassigned, stopped);
+    assert.equal(state.liftPump, false);
+    assert.equal(state.air, false);
+    assert.equal(state.skimmer, false);
+    assert.equal(state.drumOn, false);
+  }
+  for (const invalid of [sensors.slice(0, 2),
+    sensors.map(row => ({ ...row, deviceId: "other" })),
+    sensors.map(row => ({ ...row, latestMeasuredAt: new Date(now - 121000).toISOString() }))]) {
+    assert.equal(values(invalid).get(1).state, "supply_unknown");
+  }
 });
 
 test("Only a current report for the selected area, loop, board, port and version is accepted", () => {

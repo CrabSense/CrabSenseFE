@@ -84,8 +84,9 @@ export default function RasControls({ diagram, readings, refreshOutputs, pumpSte
     {groups.map(group => {
       const { machine, node, drum, name } = group;
       const row = controlState(diagram, group, readings, performance.now());
-      const running = row.state === "on";
-      const known = running || row.state === "off";
+      const continuous = row.state?.startsWith("supply_");
+      const running = row.state === "on" || row.state === "supply_on";
+      const known = running || row.state === "off" || row.state === "supply_off";
       const action = locked ? undefined : row.action;
       const label = running ? (en ? "Stop" : "Tắt") : (en ? "Start" : "Bật");
       const local = submission?.id === machine.id &&
@@ -116,7 +117,7 @@ export default function RasControls({ diagram, readings, refreshOutputs, pumpSte
               {row.channel && <span className="text-slate-500">{en ? "Channel" : "Kênh"} {row.channel}</span>}
             </span>
           </button>
-          <button type="button" data-power={action ?? "disabled"} disabled={!action || busy || confirming}
+          {!continuous && <button type="button" data-power={action ?? "disabled"} disabled={!action || busy || confirming}
             aria-label={label + " " + name}
             onClick={() => {
               setSubmission(null);
@@ -129,7 +130,7 @@ export default function RasControls({ diagram, readings, refreshOutputs, pumpSte
               (running ? "border-rose-200 bg-white text-rose-800 hover:bg-rose-50" : "border-teal-700 bg-teal-700 text-white hover:bg-teal-800")}>
             {pending ? <LoaderCircle size={15} className="animate-spin"/> : <Power size={15}/>}
             {known ? label : "—"}
-          </button>
+          </button>}
         </div>
         {adjustable && <div role="group" aria-label={(en ? "Preview speed for " : "Cấp mô phỏng của ") + name}
           className="mt-2 border-t border-slate-200 pt-2">
