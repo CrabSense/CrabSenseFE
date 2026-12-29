@@ -27,7 +27,6 @@ import { FARM_ADMINISTRATOR_ROLE } from "../constants/roles";
 import RasLayout from "./ras/RasLayout";
 import { circulationError, commands, componentDescription, countEquipment, nodeName, stateLabel } from "./ras/circulationText.js";
 import { EquipmentList, InventoryDialog } from "./ras/RasInventory";
-import SharedController from "./ras/SharedController";
 
 const panel =
   "rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5";
@@ -596,15 +595,12 @@ function Circulation({ areaId, canManage }) {
               {canManage && <div className="flex flex-wrap gap-2">
                 {diagram.simulationTemplate && <button type="button"
                   className={nodes.length ? button : primaryButton} disabled={busy} onClick={() => openEditor("template")}>
-                  <PanelsTopLeft size={16} />{nodes.length ? "Xem mẫu 3D" : "Tạo nhanh theo mẫu 3D"}
+                  <PanelsTopLeft size={16} />{nodes.length ? "Xem cấu hình mẫu" : "Tạo từ mẫu RAS"}
                 </button>}
                 <button type="button" className={nodes.length ? primaryButton : button} disabled={busy}
                   onClick={() => openEditor("component")}><Plus size={16} />Thêm thành phần</button>
               </div>}
             </div>
-            {canManage && <SharedController diagram={diagram} busy={busy} execute={execute}
-              open={editor?.kind === "controller"} error={error} onOpen={() => openEditor("controller")}
-              onClose={() => { setEditor(null); setError(""); }} />}
           </section>
           {canManage && editor && editor.kind !== "controller" && <InventoryDialog editor={editor} diagram={diagram} busy={busy} error={error}
             onClose={() => { setEditor(null); setError(""); }} execute={execute} />}
@@ -616,7 +612,7 @@ function Circulation({ areaId, canManage }) {
                 <Waves size={30} className="mx-auto mb-3 text-[#147e75]" />
                 <p className="font-medium">Khu này chưa có thành phần RAS.</p>
                 {canManage && <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-[#526f79]">
-                  Thêm từng bể để tự thiết lập đường nước, hoặc xem mẫu 3D có sẵn thiết bị và đường tuần hoàn.
+                  Thêm từng bể để tự thiết lập đường nước, hoặc tạo hệ từ mẫu RAS có sẵn thiết bị và đường tuần hoàn.
                 </p>}
               </div>
             ) : (
@@ -637,6 +633,9 @@ function Circulation({ areaId, canManage }) {
                       </div>
 
                       {canManage ? <div className="flex shrink-0 gap-1">
+                        <button type="button" className="rounded p-1 text-[#116f68] hover:bg-[#dcebe8] disabled:opacity-30"
+                          aria-label={`Sửa ${nodeName(node)}`} title="Sửa thông tin bể"
+                          disabled={busy} onClick={() => openEditor("component", null, node)}><Save size={16} /></button>
                         <button type="button" className="rounded p-1 text-[#116f68] hover:bg-[#dcebe8] disabled:opacity-30"
                           aria-label={`Đưa ${nodeName(node)} lên`} title="Đưa lên trong danh sách"
                           disabled={busy || index === 0} onClick={() => moveNode(node.id, -1)}><ArrowUp size={16} /></button>

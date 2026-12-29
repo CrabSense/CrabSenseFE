@@ -15,6 +15,8 @@ import SystemOverview from "./pages/system/SystemOverview.jsx";
 import DeviceManagement from "./pages/system/DeviceManagement.jsx";
 import SensorManagement from "./pages/system/SensorManagement.jsx";
 import ControllerManagement from "./pages/system/ControllerManagement.jsx";
+import RasEquipmentCatalog from "./pages/system/RasEquipmentCatalog.jsx";
+import RasControllerAdmin from "./pages/system/RasControllerAdmin.jsx";
 import KioskManagement from "./pages/system/ControllerProvisioning.jsx";
 import CameraRecording from "./pages/system/CameraRecording.jsx";
 import CameraManagement from "./pages/system/CameraManagement.jsx";
@@ -177,6 +179,8 @@ function App() {
           <Route path="/system/devices/cameras" element={<CameraManagement />} />
           <Route path="/system/devices/sensors" element={<SensorManagement />} />
           <Route path="/system/devices/controllers" element={<ControllerManagement />} />
+          <Route path="/system/devices/ras-equipment" element={<RasEquipmentCatalog />} />
+          <Route path="/system/devices/ras-controller" element={<RasControllerAdmin />} />
           <Route path="/system/devices/kiosks" element={<KioskManagement />} />
           <Route path="/system/device-monitoring" element={<DeviceMonitoring />} />
           <Route path="/system/water-bench" element={<WaterBenchTechnical />} />
