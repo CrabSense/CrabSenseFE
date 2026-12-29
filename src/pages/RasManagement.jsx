@@ -128,6 +128,7 @@ function Circulation({ areaId, canManage }) {
   const [selectedKioskId, setSelectedKioskId] = useState("");
   const [selectedControllerId, setSelectedControllerId] = useState("");
   const [controllerListError, setControllerListError] = useState("");
+  const [controllerRevision, setControllerRevision] = useState(0);
   useEffect(() => {
     const request = new AbortController();
     setKiosks([]);
@@ -137,22 +138,23 @@ function Circulation({ areaId, canManage }) {
     setSelectedControllerId("");
     setControllerListError("");
     if (!areaId || !canManage) return () => request.abort();
-    Promise.all([
-      systemAdminService.getKiosks(areaId, request.signal),
-      systemAdminService.getEdgeControllers(areaId, request.signal),
-      rasService.getControllers(areaId, request.signal),
-    ]).then(([kioskRows, controllerRows, eligibleRows]) => {
+    (async () => {
+      // Keep these reads in order. Loading the diagram already makes a request
+      // for this area, and the VPS can briefly reject a larger parallel burst.
+      const kioskRows = await systemAdminService.getKiosks(areaId, request.signal);
+      const controllerRows = await systemAdminService.getEdgeControllers(areaId, request.signal);
+      const eligibleRows = await rasService.getControllers(areaId, request.signal);
       if (request.signal.aborted) return;
       const eligibleIds = new Set(eligibleRows.map(item => item.id));
       setKiosks(kioskRows.filter(item => item.status !== "Revoked" &&
         controllerRows.some(device => device.kioskId === item.id && eligibleIds.has(device.id))));
       setKioskControllers(controllerRows);
       setEligibleControllers(eligibleRows);
-    }).catch(() => {
+    })().catch(() => {
       if (!request.signal.aborted) setControllerListError("Không tải được Kiosk và Controller của khu.");
     });
     return () => request.abort();
-  }, [areaId, canManage]);
+  }, [areaId, canManage, controllerRevision]);
   const [relayControllers, setRelayControllers] = useState([]);
   const [relayControllersError, setRelayControllersError] = useState("");
 
@@ -667,7 +669,10 @@ function Circulation({ areaId, canManage }) {
                 Gắn vào hệ RAS
               </button>
             </div>
-            {controllerListError && <p role="alert" className="mt-2 text-sm text-red-700">{controllerListError}</p>}
+            {controllerListError && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-red-700" role="alert">
+              <span>{controllerListError}</span>
+              <button type="button" className={button} onClick={() => setControllerRevision(value => value + 1)}>Thử lại</button>
+            </div>}
             {!controllerListError && kiosks.length === 0 && <p className="mt-2 text-sm text-[#526f79]">Chưa có Kiosk nào gắn Device Controller RAS trong khu này.</p>}
             <p className="mt-2 text-sm text-[#526f79]">{diagram.controllerDeviceId
               ? `Đang gắn: ${kioskControllers.find(device => device.id === diagram.controllerDeviceId)?.deviceCode || "Controller của khu"}`

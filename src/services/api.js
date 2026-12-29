@@ -149,6 +149,16 @@ const fetchAPI = async (endpoint, options = {}, configOptions = {}) => {
 
     let response = await makeRequest(currentToken);
 
+    // Read-only calls may fail briefly while the VPS database pool is busy.
+    // Retry once; never repeat a write or a cancelled request.
+    if ((options.method || "GET").toUpperCase() === "GET" &&
+        responseType === "json" && response.status === 500 && !options.signal?.aborted) {
+      await response.body?.cancel();
+      await new Promise(resolve => setTimeout(resolve, 350));
+      if (options.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      response = await makeRequest(currentToken);
+    }
+
     /*
      * Access token hết hạn:
      * 1. refresh token
