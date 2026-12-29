@@ -94,7 +94,7 @@ export default function RasPanel({ diagram, readings, refreshOutputs, pumpSteps,
 }
 
 function Signal({ row, en }) {
-  const tone = row.state === "on" ? "bg-emerald-100 text-emerald-900" :
+  const tone = ["on", "supply_on"].includes(row.state) ? "bg-emerald-100 text-emerald-900" :
     ["off", "supply_off"].includes(row.state) ? "bg-slate-100 text-slate-700" : "bg-amber-100 text-amber-900";
   return <span data-output={row.state} title={row.reportedAt && new Date(row.reportedAt).toLocaleString(en ? "en" : "vi-VN")}
     className={"inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 font-medium " + tone}>

@@ -6,6 +6,7 @@ import { initialState, tick, WASH_SECONDS } from "../src/pages/simulation/ras/or
 import { boxSurface, MENISCUS } from "../src/pages/simulation/ras/original/levels.mjs";
 import { rackSlots } from "../src/pages/simulation/ras/original/layout.mjs";
 import { commandPayload, controlGroups, controlState } from "../src/pages/simulation/ras/equipmentControls.js";
+import { readDiagram } from "../src/pages/simulation/ras/diagram.js";
 
 const machines = ["SOURCE_PUMP", "SETTLING_PUMP", "AERATION", "SKIMMER", "DRUM", "DRUM"].map((controllerGroup, id) => ({
   id, controllerGroup, controllerDeviceId: "shared", observationPortId: "out-" + controllerGroup,
@@ -77,10 +78,12 @@ test("Standalone simulation stays active, mapped outputs wait for explicit repor
   assert.equal(partial.get(1).state, "unlinked");
 });
 
-test("AC301 confirms shared power but not unassigned motors; SSR observations stay authoritative", () => {
+test("The 3D diagram retains its controller so AC301 can animate unassigned devices", () => {
   const unassigned = machines.map((item, index) => ({ ...item,
     observationPortId: index === 0 ? item.observationPortId : null }));
-  const liveDiagram = { ...scope, controllerDeviceId: "shared", nodes: [{ equipment: unassigned }] };
+  const liveDiagram = readDiagram({ ...scope, controllerDeviceId: "shared",
+    nodes: [{ id: "node-1", equipment: unassigned }], flows: [] }, scope.areaId);
+  assert.equal(liveDiagram.controllerDeviceId, "shared");
   const now = Date.parse("2026-12-29T14:30:00Z");
   const sensors = ["v", "a", "w"].map((kind, index) => ({
     sensorCode: `meter_${kind}_sim011`, deviceId: "shared", isActive: true,
@@ -95,11 +98,14 @@ test("AC301 confirms shared power but not unassigned motors; SSR observations st
   const state = initialState();
   applyMachineStates(state, unassigned, powered);
   assert.equal(state.pump, false);
-  assert.equal(state.liftPump, false);
-  assert.equal(state.air, false);
-  assert.equal(state.skimmer, false);
-  assert.equal(state.drumOn, false);
-  assert.equal(groupSignal(unassigned.slice(4), powered), "unknown");
+  assert.equal(state.liftPump, true);
+  assert.equal(state.air, true);
+  assert.equal(state.skimmer, true);
+  assert.equal(state.drumOn, true);
+  assert.equal(groupSignal(unassigned.slice(4), powered), "on");
+  tick(state, 1);
+  assert.ok(state.airTime > 0, "aerator bubbles advance");
+  assert.ok(state.rotation > 0 && state.washLeft > 0, "Drum rotor and spray advance");
   for (let index = 0; index < 3; index++) {
     const zero = sensors.map((row, i) => i === index ? { ...row, latestValue: 0 } : row);
     const stopped = values(zero);

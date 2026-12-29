@@ -22,6 +22,6 @@ export function readDiagram(data, areaId) {
   const flows = ordered(data.flows).map(f => ({
     id: f.id, from: f.fromComponentId, to: f.toComponentId, rate: f.flowRate,
   })).filter(f => f.from !== f.to && ids.has(f.from) && ids.has(f.to));
-  return { areaId, waterSystemId: data.waterSystemId, nodes, flows,
+  return { areaId, waterSystemId: data.waterSystemId, controllerDeviceId: data.controllerDeviceId, nodes, flows,
     hardwareControlDisabled: data.hardwareControlDisabled !== false, skipped: (data.flows?.length ?? 0) - flows.length };
 }

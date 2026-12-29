@@ -85,7 +85,7 @@ export default function RasControls({ diagram, readings, refreshOutputs, pumpSte
       const { machine, node, drum, name } = group;
       const row = controlState(diagram, group, readings, performance.now());
       const continuous = row.state?.startsWith("supply_");
-      const running = row.state === "on";
+      const running = row.state === "on" || row.state === "supply_on";
       const known = running || row.state === "off" || row.state === "supply_off";
       const action = locked ? undefined : row.action;
       const label = running ? (en ? "Stop" : "Tắt") : (en ? "Start" : "Bật");
