@@ -8,8 +8,8 @@ export function initialReadings(diagram) {
   }]));
 }
 
-// Devices without an SSR are supplied continuously. Only the three AC301
-// measurements from this RAS controller decide whether that supply is present.
+// AC301 measures the board's shared supply, not whether an individual motor
+// is turning. Positive readings cannot prove that an unassigned device runs.
 export function readPowerSupply(rows, controllerDeviceId) {
   const values = new Map();
   if (!Array.isArray(rows) || !controllerDeviceId) return {state: "supply_unknown"};
@@ -67,7 +67,7 @@ export function expireReadings(readings, now) {
 export function groupSignal(machines, readings) {
   if (!readings) return "demo";
   const states = machines.map(e => readings.get(e.id)?.state);
-  const effective = states.map(state => state === "supply_on" ? "on" : state === "supply_off" ? "off" : state);
+  const effective = states.map(state => state === "supply_on" ? "unknown" : state === "supply_off" ? "off" : state);
   // The Drum motor and washer are two records for one physical signal.
   // A partial or contradictory report cannot start a rinse.
   if (machines.length > 1 && machines.every(m => m.controllerGroup === "DRUM")) {
@@ -87,8 +87,8 @@ const messages = {
   waiting: ["Đang chờ", "Waiting"], unavailable: ["Không khả dụng", "Unavailable"],
   unmapped: ["Chưa gán cổng", "No output"], unlinked: ["Chưa ghép", "Unlinked"],
   config_changed: ["Kiểm tra cổng", "Check output"], unknown: ["Chưa có tín hiệu", "No signal"],
-  supply_on: ["Chạy liên tục · có điện", "Continuous · powered"],
-  supply_off: ["Dừng · mất điện", "Stopped · no power"],
+  supply_on: ["Có điện chung · chưa rõ máy chạy", "Shared power · motor unverified"],
+  supply_off: ["Mất điện chung", "Shared power off"],
   supply_unknown: ["Chưa có dữ liệu AC301", "No AC301 data"],
 };
 

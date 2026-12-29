@@ -77,7 +77,7 @@ test("Standalone simulation stays active, mapped outputs wait for explicit repor
   assert.equal(partial.get(1).state, "unlinked");
 });
 
-test("Unassigned machines run only while all three AC301 measurements are positive", () => {
+test("AC301 confirms shared power but not unassigned motors; SSR observations stay authoritative", () => {
   const unassigned = machines.map((item, index) => ({ ...item,
     observationPortId: index === 0 ? item.observationPortId : null }));
   const liveDiagram = { ...scope, controllerDeviceId: "shared", nodes: [{ equipment: unassigned }] };
@@ -95,10 +95,11 @@ test("Unassigned machines run only while all three AC301 measurements are positi
   const state = initialState();
   applyMachineStates(state, unassigned, powered);
   assert.equal(state.pump, false);
-  assert.equal(state.liftPump, true);
-  assert.equal(state.air, true);
-  assert.equal(state.skimmer, true);
-  assert.equal(state.drumOn, true);
+  assert.equal(state.liftPump, false);
+  assert.equal(state.air, false);
+  assert.equal(state.skimmer, false);
+  assert.equal(state.drumOn, false);
+  assert.equal(groupSignal(unassigned.slice(4), powered), "unknown");
   for (let index = 0; index < 3; index++) {
     const zero = sensors.map((row, i) => i === index ? { ...row, latestValue: 0 } : row);
     const stopped = values(zero);
