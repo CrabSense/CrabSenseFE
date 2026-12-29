@@ -10,15 +10,13 @@ export function initialReadings(diagram) {
 
 // Devices without an SSR are supplied continuously. Only the three AC301
 // measurements from this RAS controller decide whether that supply is present.
-export function readPowerSupply(rows, controllerDeviceId, now = Date.now()) {
+export function readPowerSupply(rows, controllerDeviceId) {
   const values = new Map();
   if (!Array.isArray(rows) || !controllerDeviceId) return {state: "supply_unknown"};
   for (const row of rows) {
     if (row.deviceId !== controllerDeviceId) continue;
     const kind = /^meter_(v|a|w)(?:_|$)/i.exec(row.sensorCode ?? "")?.[1]?.toLowerCase();
     if (!kind || !row.isActive || row.latestValue == null) continue;
-    const measured = Date.parse(row.latestMeasuredAt);
-    if (!Number.isFinite(measured) || measured > now + 5000 || now - measured > 120000) continue;
     const value = Number(row.latestValue);
     if (Number.isFinite(value)) values.set(kind, {value, reportedAt: row.latestMeasuredAt});
   }

@@ -15,6 +15,7 @@ export function useEquipmentStatus(diagram) {
     if (!needsOutputs && !needsSupply) return;
     let timer, deadline, request;
     let stopped = false;
+    let lastSupply = {state: "supply_unknown"};
 
     function publish(readings) {
       clearTimeout(deadline);
@@ -42,8 +43,9 @@ export function useEquipmentStatus(diagram) {
       request = null;
       const supply = readPowerSupply(live.status === "fulfilled" ? live.value : null,
         diagram.controllerDeviceId);
+      if (supply.state !== "supply_unknown") lastSupply = supply;
       publish(readEquipmentStatus(diagram, outputs.status === "fulfilled" ? outputs.value : null,
-        start, performance.now(), supply));
+        start, performance.now(), lastSupply));
       timer = setTimeout(refresh, 3000);
     }
 

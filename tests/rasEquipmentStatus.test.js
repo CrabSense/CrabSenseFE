@@ -88,7 +88,7 @@ test("Unassigned machines run only while all three AC301 measurements are positi
   }));
   const values = (rows) => readEquipmentStatus(liveDiagram, {
     ...scope, equipment: [{ ...report().equipment[0], state: "off" }],
-  }, 100, 150, readPowerSupply(rows, "shared", now));
+  }, 100, 150, readPowerSupply(rows, "shared"));
   const powered = values(sensors);
   assert.equal(groupSignal([unassigned[0]], powered), "off", "SSR off overrides available power");
   for (const item of unassigned.slice(1)) assert.equal(powered.get(item.id).state, "supply_on");
@@ -111,9 +111,11 @@ test("Unassigned machines run only while all three AC301 measurements are positi
   }
   for (const invalid of [sensors.slice(0, 2),
     sensors.map(row => ({ ...row, deviceId: "other" })),
-    sensors.map(row => ({ ...row, latestMeasuredAt: new Date(now - 121000).toISOString() }))]) {
+    sensors.map(row => ({ ...row, latestValue: "invalid" }))]) {
     assert.equal(values(invalid).get(1).state, "supply_unknown");
   }
+  assert.equal(values(sensors.map(row => ({ ...row,
+    latestMeasuredAt: new Date(now - 3600000).toISOString() }))).get(1).state, "supply_on");
 });
 
 test("Only a current report for the selected area, loop, board, port and version is accepted", () => {
