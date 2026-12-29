@@ -49,6 +49,12 @@ const rasService = {
     }));
   },
 
+  async setWiring(areaId, payload) {
+    return unwrap(await fetchAPI(`${areaPath(areaId)}/wiring`, {
+      method: "PUT", body: JSON.stringify(payload),
+    }));
+  },
+
   async getDiagram(areaId, signal) {
     return unwrap(await fetchAPI(areaPath(areaId), { signal, cache: "no-store" }));
   },

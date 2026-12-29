@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import fetchAPI from "../../services/api";
 import rasService from "../../services/rasService";
-import SharedController from "../ras/SharedController";
+import PhysicalWiring from "../ras/PhysicalWiring";
 
 export default function RasControllerAdmin() {
   const [areas, setAreas] = useState([]);
   const [areaId, setAreaId] = useState("");
   const [diagram, setDiagram] = useState(null);
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const load = useCallback(async id => {
@@ -42,10 +41,10 @@ export default function RasControllerAdmin() {
     {diagram && <section className="rounded-xl border border-[#c9dfd9] bg-white p-5">
       <h2 className="font-semibold">{diagram.waterSystemName || "Khu chưa có hệ RAS"}</h2>
       <p className="mt-1 text-sm">{diagram.nodes?.length ?? 0} bể/cụm · {diagram.nodes?.flatMap(node => node.equipment ?? []).length ?? 0} thiết bị</p>
-      {!diagram.nodes?.some(node => node.equipment?.length) &&
-        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Chưa có thiết bị trong hệ RAS. Quản trị trang trại cần bố trí thiết bị trước khi ghép bộ điều khiển.</p>}
-      {!!diagram.nodes?.length && <SharedController diagram={diagram} busy={busy} execute={execute}
-        open={open} error={error} onOpen={() => setOpen(true)} onClose={() => setOpen(false)} />}
+      {(!diagram.nodes?.some(node => node.equipment?.length) || !diagram.flows?.length) &&
+        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Hệ RAS chưa có đủ bể, thiết bị và đường nước. Quản trị trang trại cần hoàn thành cấu trúc hệ trước khi gắn Controller, SSR và phao.</p>}
+      {!!diagram.nodes?.some(node => node.equipment?.length) && !!diagram.flows?.length &&
+        <PhysicalWiring diagram={diagram} busy={busy} execute={execute} error={error} />}
     </section>}
   </main>;
 }
