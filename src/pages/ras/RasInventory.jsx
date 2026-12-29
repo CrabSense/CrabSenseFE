@@ -28,7 +28,7 @@ function equipmentLabel(item) {
   return [item.code, type, item.speedLevels && item.speedLevels + " cấp"].filter(Boolean).join(" · ");
 }
 
-export function EquipmentList({ node, busy, onEdit, onDelete }) {
+export function EquipmentList({ node, busy, onEdit, onDelete, renderWiring }) {
   const items = node.equipment ?? [];
   const [expanded, setExpanded] = useState(false);
   const visible = expanded ? items : items.slice(0, 2);
@@ -40,8 +40,8 @@ export function EquipmentList({ node, busy, onEdit, onDelete }) {
     </div>
     {items.length === 0 ? <p className="text-xs text-[#526f79]">Chưa có thiết bị.</p> :
       <ul className="divide-y divide-[#e1ece9] rounded-lg border border-[#dcebe8] bg-white px-2.5">
-        {visible.map(item => <li key={item.id} className="flex items-center justify-between gap-1 py-2">
-          <div className="min-w-0 [overflow-wrap:anywhere]">
+        {visible.map(item => <li key={item.id} className="py-2">
+          <div className="flex items-center justify-between gap-1"><div className="min-w-0 [overflow-wrap:anywhere]">
             <p className="text-sm font-medium">{item.name}</p>
             <p className="mt-0.5 text-xs leading-5 text-[#526f79]">{equipmentLabel(item)}</p>
             {item.controllerDeviceId && <p className={"text-xs leading-5 " + (item.controller ? "text-[#116f68]" : "text-amber-800")}>
@@ -53,7 +53,8 @@ export function EquipmentList({ node, busy, onEdit, onDelete }) {
               onClick={() => onEdit(node, item)}><Pencil size={14} /></button>
             <button type="button" className={iconButton + " hover:text-red-700"} disabled={busy}
               aria-label={"Xóa " + item.name} onClick={() => onDelete(node, item)}><Trash2 size={14} /></button>
-          </div>}
+          </div>}</div>
+          {renderWiring?.(item)}
         </li>)}
       </ul>}
     {items.length > 2 && <button type="button" aria-expanded={expanded}
@@ -252,6 +253,7 @@ EquipmentList.propTypes = {
   busy: PropTypes.bool.isRequired,
   onEdit: PropTypes.func,
   onDelete: PropTypes.func.isRequired,
+  renderWiring: PropTypes.func,
 };
 
 TemplatePreview.propTypes = {

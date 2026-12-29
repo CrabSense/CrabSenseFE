@@ -30,7 +30,6 @@ import { FARM_ADMINISTRATOR_ROLE } from "../constants/roles";
 import RasLayout from "./ras/RasLayout";
 import { circulationError, commands, componentDescription, countEquipment, nodeName, stateLabel } from "./ras/circulationText.js";
 import { EquipmentList, InventoryDialog } from "./ras/RasInventory";
-import PhysicalWiring from "./ras/PhysicalWiring";
 
 const panel =
   "rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5";
@@ -130,7 +129,8 @@ function Circulation({ areaId, canManage }) {
   const [selectedControllerId, setSelectedControllerId] = useState("");
   const [controllerListError, setControllerListError] = useState("");
   const [controllerRevision, setControllerRevision] = useState(0);
-  const [showWiring, setShowWiring] = useState(false);
+  const [wiringOutputs, setWiringOutputs] = useState({});
+  const [wiringFloats, setWiringFloats] = useState({});
   useEffect(() => {
     const request = new AbortController();
     setKiosks([]);
@@ -243,18 +243,37 @@ function Circulation({ areaId, canManage }) {
     [diagram]
   );
   const activeBoard = eligibleControllers.find(item => item.id === diagram?.controllerDeviceId);
-  const ssrLocations = nodes.flatMap(node => (node.equipment ?? [])
-    .filter(item => item.controlPortId)
-    .map(item => ({
-      label: `${item.name} · ${node.displayLabel}`,
-      channel: activeBoard?.outputs?.find(port => port.id === item.controlPortId)?.channel,
-    })));
-  const floatLocations = nodes.flatMap(node => [
-    ["Phao đáy", node.bottomFloatPortId], ["Phao mặt", node.topFloatPortId],
-  ].filter(([, portId]) => portId).map(([position, portId]) => ({
-    label: `${position} · ${node.displayLabel}`,
-    channel: activeBoard?.inputs?.find(port => port.id === portId)?.channel,
-  })));
+  const allEquipment = useMemo(() => nodes.flatMap(node => node.equipment ?? []), [nodes]);
+  useEffect(() => {
+    setWiringOutputs(Object.fromEntries(allEquipment.map(item => [item.id, item.controlPortId ?? ""])));
+    setWiringFloats(Object.fromEntries(nodes.map(node => [node.id, {
+      bottom: node.bottomFloatPortId ?? "", top: node.topFloatPortId ?? "",
+    }])));
+  }, [allEquipment, nodes]);
+  const outputIds = Object.values(wiringOutputs).filter(Boolean);
+  const inputIds = Object.values(wiringFloats).flatMap(value => [value.bottom, value.top]).filter(Boolean);
+  const wiringDuplicate = new Set(outputIds).size !== outputIds.length || new Set(inputIds).size !== inputIds.length;
+  const wiringChanged = allEquipment.some(item => (wiringOutputs[item.id] ?? "") !== (item.controlPortId ?? "")) ||
+    nodes.some(node => (wiringFloats[node.id]?.bottom ?? "") !== (node.bottomFloatPortId ?? "") ||
+      (wiringFloats[node.id]?.top ?? "") !== (node.topFloatPortId ?? ""));
+
+  const saveInlineWiring = () => {
+    if (!activeBoard || wiringDuplicate || !wiringChanged) return;
+    return execute(id => rasService.setFarmWiring(id, {
+      controllerDeviceId: activeBoard.id,
+      expectedControllerDeviceId: diagram.controllerDeviceId,
+      equipment: allEquipment.map(item => ({
+        equipmentId: item.id, portId: wiringOutputs[item.id] || null,
+        expectedPortId: item.controlPortId ?? null,
+      })),
+      tanks: nodes.map(node => ({
+        componentId: node.id, bottomPortId: wiringFloats[node.id]?.bottom || null,
+        topPortId: wiringFloats[node.id]?.top || null,
+        expectedBottomPortId: node.bottomFloatPortId ?? null,
+        expectedTopPortId: node.topFloatPortId ?? null,
+      })),
+    }), "Đã lưu vị trí SSR và phao.");
+  };
 
   const flows = useMemo(
     () => (Array.isArray(diagram?.flows) ? diagram.flows : []),
@@ -696,37 +715,19 @@ function Circulation({ areaId, canManage }) {
                 : "Chưa gắn Controller cho hệ RAS."}
             </p>
           </section>}
-          {canManage && diagram.controllerDeviceId && <section className={panel}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold">Vị trí SSR và phao</h2>
-                <p className="text-sm text-[#526f79]">Các kênh hiện đang gán trong hệ RAS của khu này.</p>
-              </div>
-              <button type="button" className={button} onClick={() => setShowWiring(value => !value)}>
-                {showWiring ? "Đóng chỉnh sửa" : "Đổi vị trí SSR / phao"}
-              </button>
-            </div>
-            <div className="mt-3 grid gap-4 md:grid-cols-2">
-              <div>
-                <h3 className="font-semibold">SSR</h3>
-                {ssrLocations.length ? ssrLocations.map((item, index) =>
-                  <p key={index} className="mt-1 text-sm">SSR {item.channel ?? "?"} → {item.label}</p>)
-                  : <p className="mt-1 text-sm text-[#526f79]">Chưa gán SSR.</p>}
-              </div>
-              <div>
-                <h3 className="font-semibold">Phao</h3>
-                {floatLocations.length ? floatLocations.map((item, index) =>
-                  <p key={index} className="mt-1 text-sm">Phao {item.channel ?? "?"} → {item.label}</p>)
-                  : <p className="mt-1 text-sm text-[#526f79]">Chưa gán phao.</p>}
-              </div>
-            </div>
-            {showWiring && <PhysicalWiring diagram={diagram} busy={busy} execute={execute} error={error} farmMode />}
-          </section>}
           {canManage && editor && editor.kind !== "controller" && <InventoryDialog editor={editor} diagram={diagram} busy={busy} error={error}
             onClose={() => { setEditor(null); setError(""); }} execute={execute} />}
 
           <section className={panel}>
-            <h2 className="mb-4 text-lg font-semibold">Thành phần hệ RAS</h2>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold">Thành phần hệ RAS</h2>
+              {canManage && diagram.controllerDeviceId && <button type="button" className={button}
+                disabled={busy || !activeBoard || !wiringChanged || wiringDuplicate} onClick={saveInlineWiring}>
+                {busy ? "Đang lưu..." : "Lưu vị trí SSR / phao"}
+              </button>}
+            </div>
+            {canManage && wiringDuplicate && <p role="alert" className="mb-3 text-sm text-red-700">Mỗi kênh SSR hoặc phao chỉ được gán một vị trí.</p>}
+            {canManage && diagram.controllerDeviceId && !activeBoard && <p role="alert" className="mb-3 text-sm text-amber-800">Chưa tải được các kênh của Controller. Hãy thử tải lại trang.</p>}
             {orderedNodes.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[#b9d7d1] bg-[#f7fbfa] px-4 py-8 text-center">
                 <Waves size={30} className="mx-auto mb-3 text-[#147e75]" />
@@ -784,9 +785,33 @@ function Circulation({ areaId, canManage }) {
                       )}
                     </div>
 
+                    {canManage && diagram.controllerDeviceId && <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[#dcebe8] pt-3">
+                      {[["bottom", "Phao đáy"], ["top", "Phao mặt"]].map(([position, label]) => <label key={position} className="min-w-0 text-xs font-medium text-[#526f79]">
+                        {label}
+                        <select className={field + " mt-1"} disabled={busy || !activeBoard}
+                          value={wiringFloats[node.id]?.[position] ?? ""}
+                          onChange={event => setWiringFloats(current => ({ ...current, [node.id]: {
+                            ...current[node.id], [position]: event.target.value,
+                          } }))}>
+                          <option value="">Chưa gán</option>
+                          {(activeBoard?.inputs ?? []).filter(port => !inputIds.includes(port.id) || wiringFloats[node.id]?.[position] === port.id)
+                            .map(port => <option key={port.id} value={port.id}>Phao {port.channel} · {port.code}</option>)}
+                        </select>
+                      </label>)}
+                    </div>}
                     <EquipmentList node={node} busy={busy}
                       onEdit={canManage ? (parent, item) => openEditor("equipment", parent, item) : null}
-                      onDelete={deleteEquipment} />
+                      onDelete={deleteEquipment}
+                      renderWiring={canManage && diagram.controllerDeviceId ? item => !["INLET_VALVE", "DRAIN_VALVE", "VALVE"].includes(item.type) && <label className="mt-2 block text-xs font-medium text-[#526f79]">
+                        Kênh SSR điều khiển
+                        <select className={field + " mt-1"} disabled={busy || !activeBoard || !item.catalogItemId}
+                          value={wiringOutputs[item.id] ?? ""}
+                          onChange={event => setWiringOutputs(current => ({ ...current, [item.id]: event.target.value }))}>
+                          <option value="">Chưa gán SSR</option>
+                          {(activeBoard?.outputs ?? []).filter(port => !outputIds.includes(port.id) || wiringOutputs[item.id] === port.id)
+                            .map(port => <option key={port.id} value={port.id}>SSR {port.channel} · {port.code}</option>)}
+                        </select>
+                      </label> : null} />
 
                     {/* Existing relay bindings are read-only for farm administrators. */}
                     {(!canManage || node.relayDeviceId) && <div className="mt-4 border-t border-[#dcebe8] pt-4">

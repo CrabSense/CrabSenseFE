@@ -3,7 +3,6 @@ import PropTypes from "prop-types";
 import rasService from "../../services/rasService";
 import { suggestWiring } from "./wiringDefaults";
 
-const tanksWithFloats = new Set(["SOURCE_TANK", "SETTLING_TANK", "BIOFILTER", "CORAL_TANK", "FILTER", "DRAIN_TANK", "SKIMMER"]);
 const selectStyle = "mt-1 w-full min-w-0 rounded-lg border border-[#c9dfd9] bg-white px-3 py-2 text-sm";
 
 export default function PhysicalWiring({ diagram, busy, execute, error, farmMode = false }) {
@@ -14,7 +13,8 @@ export default function PhysicalWiring({ diagram, busy, execute, error, farmMode
   const [floats, setFloats] = useState({});
   const [attempt, setAttempt] = useState(0);
   const equipment = useMemo(() => diagram.nodes.flatMap(node => (node.equipment ?? []).map(item => ({ ...item, tankName: node.displayLabel }))), [diagram]);
-  const tanks = useMemo(() => diagram.nodes.filter(node => tanksWithFloats.has(node.type)), [diagram]);
+  const controllableEquipment = equipment.filter(item => !["INLET_VALVE", "DRAIN_VALVE", "VALVE"].includes(item.type));
+  const tanks = useMemo(() => diagram.nodes, [diagram]);
 
   useEffect(() => {
     const request = new AbortController();
@@ -90,7 +90,7 @@ export default function PhysicalWiring({ diagram, busy, execute, error, farmMode
   return <form onSubmit={save} className="mt-5 space-y-5 border-t border-[#dcebe8] pt-5 text-sm">
     <div>
       <h3 className="font-semibold">{farmMode ? "Đổi vị trí SSR và phao" : "Gắn Controller, SSR và phao vào hệ RAS"}</h3>
-      <p className="mt-1 text-[#526f79]">Chọn SSR cho thiết bị và phao đáy/mặt cho bể. Mỗi kênh chỉ được dùng tại một vị trí.</p>
+      <p className="mt-1 text-[#526f79]">Chọn SSR cho thiết bị điện và phao cho thành phần cần theo dõi. Mỗi kênh chỉ được dùng tại một vị trí.</p>
     </div>
     {loadError && <p role="alert" className="text-red-700">{loadError} <button type="button" className="underline" onClick={() => setAttempt(n => n + 1)}>Tải lại</button></p>}
     {!boards && !loadError && <p>Đang tải Controller…</p>}
@@ -107,9 +107,9 @@ export default function PhysicalWiring({ diagram, busy, execute, error, farmMode
     </button>}
     {board && <>
       <section>
-        <h4 className="font-semibold">Thiết bị và kênh SSR ({equipment.length})</h4>
+        <h4 className="font-semibold">Thiết bị và kênh SSR ({controllableEquipment.length})</h4>
         <div className="mt-2 grid gap-3 md:grid-cols-2">
-          {equipment.map(item => <label key={item.id} className="block min-w-0 rounded-lg border border-[#dcebe8] p-3 font-medium">
+          {controllableEquipment.map(item => <label key={item.id} className="block min-w-0 rounded-lg border border-[#dcebe8] p-3 font-medium">
             <span className="block truncate">{item.name} · {item.tankName}</span>
             <span className="block text-xs font-normal text-[#526f79]">{item.code}{!item.catalogItemId && " · Chưa chọn thiết bị trong danh mục"}</span>
             <select className={selectStyle} aria-label={`SSR cho ${item.name}`} value={outputs[item.id] ?? ""}
@@ -123,7 +123,7 @@ export default function PhysicalWiring({ diagram, busy, execute, error, farmMode
         </div>
       </section>
       <section>
-        <h4 className="font-semibold">Phao trong bể ({tanks.length})</h4>
+        <h4 className="font-semibold">Phao theo thành phần ({tanks.length})</h4>
         <div className="mt-2 grid gap-3 md:grid-cols-2">
           {tanks.map(tank => <div key={tank.id} className="min-w-0 rounded-lg border border-[#dcebe8] p-3">
             <p className="font-medium">{tank.displayLabel}</p>
@@ -140,9 +140,11 @@ export default function PhysicalWiring({ diagram, busy, execute, error, farmMode
               {(() => {
                 const input = inputPorts.find(port => port.id === floats[tank.id]?.[kind]);
                 if (!input) return null;
-                const recent = input.lastReportedAt && Date.now() - new Date(input.lastReportedAt).getTime() < 30000;
-                return <span className="mt-1 block text-xs text-[#526f79]">{recent && input.reportedOn !== null
-                  ? input.reportedOn ? "Đang chạm phao" : "Không chạm phao" : "Chưa có dữ liệu phao mới"}</span>;
+                const at = input.lastReportedAt ? new Date(input.lastReportedAt) : null;
+                const known = typeof input.reportedOn === "boolean";
+                return <span className="mt-1 block text-xs text-[#526f79]">{known
+                  ? `${input.reportedOn ? "Đang chạm phao" : "Không chạm phao"}${at && Date.now() - at.getTime() >= 30000 ? ` · báo lúc ${at.toLocaleString("vi-VN")}` : ""}`
+                  : "Chưa có mẫu đo phao"}</span>;
               })()}
             </label>)}
           </div>)}
