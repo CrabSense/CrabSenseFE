@@ -666,7 +666,8 @@ function Circulation({ areaId, canManage }) {
                 onClick={() => execute(id => rasService.selectFarmController(
                   id, selectedKioskId, selectedControllerId, diagram.controllerDeviceId ?? null),
                 "Đã gắn Controller vào hệ RAS.", "controller")}>
-                Gắn vào hệ RAS
+                {selectedControllerId && selectedControllerId === diagram.controllerDeviceId
+                  ? "Đã gắn" : diagram.controllerDeviceId ? "Đổi Controller" : "Gắn vào hệ RAS"}
               </button>
             </div>
             {controllerListError && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-red-700" role="alert">
@@ -674,9 +675,11 @@ function Circulation({ areaId, canManage }) {
               <button type="button" className={button} onClick={() => setControllerRevision(value => value + 1)}>Thử lại</button>
             </div>}
             {!controllerListError && kiosks.length === 0 && <p className="mt-2 text-sm text-[#526f79]">Chưa có Kiosk nào gắn Device Controller RAS trong khu này.</p>}
-            <p className="mt-2 text-sm text-[#526f79]">{diagram.controllerDeviceId
-              ? `Đang gắn: ${kioskControllers.find(device => device.id === diagram.controllerDeviceId)?.deviceCode || "Controller của khu"}`
-              : "Chưa gắn Controller cho hệ RAS."}</p>
+            <p className={"mt-2 text-sm " + (diagram.controllerDeviceId ? "text-[#116f68]" : "text-[#526f79]")}>
+              {diagram.controllerDeviceId
+                ? `Đã gắn với hệ RAS: ${kioskControllers.find(device => device.id === diagram.controllerDeviceId)?.deviceCode || "Controller của khu"}`
+                : "Chưa gắn Controller cho hệ RAS."}
+            </p>
           </section>}
           {canManage && editor && editor.kind !== "controller" && <InventoryDialog editor={editor} diagram={diagram} busy={busy} error={error}
             onClose={() => { setEditor(null); setError(""); }} execute={execute} />}
