@@ -30,6 +30,7 @@ import { FARM_ADMINISTRATOR_ROLE } from "../constants/roles";
 import RasLayout from "./ras/RasLayout";
 import { circulationError, commands, componentDescription, countEquipment, nodeName, stateLabel } from "./ras/circulationText.js";
 import { EquipmentList, InventoryDialog } from "./ras/RasInventory";
+import PhysicalWiring from "./ras/PhysicalWiring";
 
 const panel =
   "rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5";
@@ -129,6 +130,7 @@ function Circulation({ areaId, canManage }) {
   const [selectedControllerId, setSelectedControllerId] = useState("");
   const [controllerListError, setControllerListError] = useState("");
   const [controllerRevision, setControllerRevision] = useState(0);
+  const [showWiring, setShowWiring] = useState(false);
   useEffect(() => {
     const request = new AbortController();
     setKiosks([]);
@@ -240,6 +242,19 @@ function Circulation({ areaId, canManage }) {
     () => (Array.isArray(diagram?.nodes) ? diagram.nodes : []),
     [diagram]
   );
+  const activeBoard = eligibleControllers.find(item => item.id === diagram?.controllerDeviceId);
+  const ssrLocations = nodes.flatMap(node => (node.equipment ?? [])
+    .filter(item => item.controlPortId)
+    .map(item => ({
+      label: `${item.name} · ${node.displayLabel}`,
+      channel: activeBoard?.outputs?.find(port => port.id === item.controlPortId)?.channel,
+    })));
+  const floatLocations = nodes.flatMap(node => [
+    ["Phao đáy", node.bottomFloatPortId], ["Phao mặt", node.topFloatPortId],
+  ].filter(([, portId]) => portId).map(([position, portId]) => ({
+    label: `${position} · ${node.displayLabel}`,
+    channel: activeBoard?.inputs?.find(port => port.id === portId)?.channel,
+  })));
 
   const flows = useMemo(
     () => (Array.isArray(diagram?.flows) ? diagram.flows : []),
@@ -680,6 +695,32 @@ function Circulation({ areaId, canManage }) {
                 ? `Đã gắn với hệ RAS: ${kioskControllers.find(device => device.id === diagram.controllerDeviceId)?.deviceCode || "Controller của khu"}`
                 : "Chưa gắn Controller cho hệ RAS."}
             </p>
+          </section>}
+          {canManage && diagram.controllerDeviceId && <section className={panel}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold">Vị trí SSR và phao</h2>
+                <p className="text-sm text-[#526f79]">Các kênh hiện đang gán trong hệ RAS của khu này.</p>
+              </div>
+              <button type="button" className={button} onClick={() => setShowWiring(value => !value)}>
+                {showWiring ? "Đóng chỉnh sửa" : "Đổi vị trí SSR / phao"}
+              </button>
+            </div>
+            <div className="mt-3 grid gap-4 md:grid-cols-2">
+              <div>
+                <h3 className="font-semibold">SSR</h3>
+                {ssrLocations.length ? ssrLocations.map((item, index) =>
+                  <p key={index} className="mt-1 text-sm">SSR {item.channel ?? "?"} → {item.label}</p>)
+                  : <p className="mt-1 text-sm text-[#526f79]">Chưa gán SSR.</p>}
+              </div>
+              <div>
+                <h3 className="font-semibold">Phao</h3>
+                {floatLocations.length ? floatLocations.map((item, index) =>
+                  <p key={index} className="mt-1 text-sm">Phao {item.channel ?? "?"} → {item.label}</p>)
+                  : <p className="mt-1 text-sm text-[#526f79]">Chưa gán phao.</p>}
+              </div>
+            </div>
+            {showWiring && <PhysicalWiring diagram={diagram} busy={busy} execute={execute} error={error} farmMode />}
           </section>}
           {canManage && editor && editor.kind !== "controller" && <InventoryDialog editor={editor} diagram={diagram} busy={busy} error={error}
             onClose={() => { setEditor(null); setError(""); }} execute={execute} />}

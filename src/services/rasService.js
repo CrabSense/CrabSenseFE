@@ -61,6 +61,12 @@ const rasService = {
     }));
   },
 
+  async setFarmWiring(areaId, payload) {
+    return unwrap(await fetchAPI(`${areaPath(areaId)}/farm-wiring`, {
+      method: "PUT", body: JSON.stringify(payload),
+    }));
+  },
+
   async getDiagram(areaId, signal) {
     return unwrap(await fetchAPI(areaPath(areaId), { signal, cache: "no-store" }));
   },

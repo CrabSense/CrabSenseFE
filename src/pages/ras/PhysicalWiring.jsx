@@ -6,7 +6,7 @@ import { suggestWiring } from "./wiringDefaults";
 const tanksWithFloats = new Set(["SOURCE_TANK", "SETTLING_TANK", "BIOFILTER", "CORAL_TANK", "FILTER", "DRAIN_TANK", "SKIMMER"]);
 const selectStyle = "mt-1 w-full min-w-0 rounded-lg border border-[#c9dfd9] bg-white px-3 py-2 text-sm";
 
-export default function PhysicalWiring({ diagram, busy, execute, error }) {
+export default function PhysicalWiring({ diagram, busy, execute, error, farmMode = false }) {
   const [boards, setBoards] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [controllerId, setControllerId] = useState(diagram.controllerDeviceId ?? "");
@@ -72,7 +72,7 @@ export default function PhysicalWiring({ diagram, busy, execute, error }) {
   async function save(event) {
     event.preventDefault();
     if (!board || duplicate || !changed || busy) return;
-    await execute(id => rasService.setWiring(id, {
+    await execute(id => (farmMode ? rasService.setFarmWiring : rasService.setWiring)(id, {
       controllerDeviceId: board.id,
       expectedControllerDeviceId: diagram.controllerDeviceId ?? null,
       equipment: equipment.map(item => ({
@@ -89,17 +89,18 @@ export default function PhysicalWiring({ diagram, busy, execute, error }) {
 
   return <form onSubmit={save} className="mt-5 space-y-5 border-t border-[#dcebe8] pt-5 text-sm">
     <div>
-      <h3 className="font-semibold">Gắn Controller, SSR và phao vào hệ RAS</h3>
-      <p className="mt-1 text-[#526f79]">Khi chọn Controller, hệ tự điền SSR 1 cho bơm bể nguồn, SSR 2 cho bơm bể lắng, SSR 3 cho bơm DC9; phao 1–2 cho bể nguồn và 3–4 cho bể lắng. Bạn có thể đổi từng kênh trước khi lưu.</p>
+      <h3 className="font-semibold">{farmMode ? "Đổi vị trí SSR và phao" : "Gắn Controller, SSR và phao vào hệ RAS"}</h3>
+      <p className="mt-1 text-[#526f79]">Chọn SSR cho thiết bị và phao đáy/mặt cho bể. Mỗi kênh chỉ được dùng tại một vị trí.</p>
     </div>
     {loadError && <p role="alert" className="text-red-700">{loadError} <button type="button" className="underline" onClick={() => setAttempt(n => n + 1)}>Tải lại</button></p>}
     {!boards && !loadError && <p>Đang tải Controller…</p>}
-    <label className="block font-medium">Controller của hệ RAS
+    {!farmMode && <label className="block font-medium">Controller của hệ RAS
       <select className={selectStyle} value={controllerId} onChange={event => chooseBoard(event.target.value)} disabled={!boards || busy}>
         <option value="">Chọn Controller</option>
         {boards?.map(item => <option key={item.id} value={item.id}>{item.deviceCode} · {item.name || item.deviceType}</option>)}
       </select>
-    </label>
+    </label>}
+    {farmMode && <p className="font-medium">Controller: {board?.deviceCode || "Chưa có Controller hợp lệ"}</p>}
     {board && <button type="button" onClick={fillDefaults} disabled={busy}
       className="rounded-lg border border-[#147e75] px-3 py-2 font-medium text-[#147e75] disabled:opacity-50">
       Điền kênh theo mẫu
@@ -162,4 +163,5 @@ PhysicalWiring.propTypes = {
   busy: PropTypes.bool.isRequired,
   execute: PropTypes.func.isRequired,
   error: PropTypes.string,
+  farmMode: PropTypes.bool,
 };
