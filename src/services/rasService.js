@@ -77,6 +77,12 @@ const rasService = {
     );
   },
 
+  async updateNode(areaId, nodeId, payload) {
+    return unwrap(await fetchAPI(`${areaPath(areaId)}/nodes/${encodeURIComponent(nodeId)}`, {
+      method: "PUT", body: JSON.stringify(payload),
+    }));
+  },
+
   async deleteNode(areaId, nodeId) {
     return unwrap(
       await fetchAPI(

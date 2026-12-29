@@ -65,6 +65,8 @@ export const translations = {
       manageCameras: "Camera Management",
       manageSensors: "Sensor Management",
       manageControllers: "Controller Management",
+      rasEquipment: "RAS equipment catalog",
+      rasController: "RAS controller",
       manageKiosks: "Kiosk Management",
       // 2026-11-30 00:25 (+07): mục khung ray camera.
       railManagement: "Camera Rail",
@@ -949,6 +951,8 @@ export const translations = {
       manageCameras: "Quản lý Camera",
       manageSensors: "Quản lý Sensor",
       manageControllers: "Quản lý Controller",
+      rasEquipment: "Danh mục thiết bị RAS",
+      rasController: "Bộ điều khiển RAS",
       manageKiosks: "Quản lý Kiosk",
       // 2026-11-30 00:25 (+07): mục khung ray camera.
       railManagement: "Khung ray camera",

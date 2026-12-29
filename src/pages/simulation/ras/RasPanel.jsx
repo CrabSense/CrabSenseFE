@@ -4,6 +4,8 @@ import { ArrowRight, Check, ChevronRight, Waves, X } from "lucide-react";
 import { countEquipment, equipmentTypes } from "../../ras/circulationText";
 import { signalText } from "./equipmentStatus.js";
 import RasControls from "./RasControls";
+import authService from "../../../services/authService";
+import { FARM_MANAGER_ROLE } from "../../../constants/roles";
 
 const flowLabels = {
   flowing: ["Đang chảy", "Flowing"], stopped: ["Đã dừng", "Stopped"],
@@ -17,10 +19,11 @@ export default function RasPanel({ diagram, readings, refreshOutputs, pumpSteps,
   const {nodes, flows}=diagram;
   const byId=new Map(nodes.map(n=>[n.id,n]));
   const total=countEquipment(nodes);
+  const canOperate=authService.getStoredUser()?.role===FARM_MANAGER_ROLE;
   const button="block w-full rounded-xl border p-3 text-left transition-colors ";
   const tone=active=>active?"border-teal-500 bg-teal-50":"border-slate-200 hover:border-teal-400 hover:bg-slate-50";
   const tabs=[["nodes",en?"Components":"Thành phần",nodes.length],["flows",en?"Pipes":"Đường nước",flows.length]];
-  if (nodes.some(n => n.equipment.some(e => e.controllerGroup))) tabs.push(["controls", en ? "Control" : "Điều khiển"]);
+  if (canOperate && nodes.some(n => n.equipment.some(e => e.controllerGroup))) tabs.push(["controls", en ? "Control" : "Điều khiển"]);
 
   return <aside data-ras-panel aria-label={en?"RAS circuit":"Hệ thống tuần hoàn"}
     className="absolute inset-y-0 right-0 flex w-[324px] flex-col border-l border-[#dce6ea] bg-white text-[#11334b] @max-[820px]:inset-x-0 @max-[820px]:top-auto @max-[820px]:h-[min(370px,47%)] @max-[820px]:w-full @max-[820px]:border-t">

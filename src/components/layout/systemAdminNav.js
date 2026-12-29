@@ -7,6 +7,8 @@ export const SYSTEM_ADMIN_GROUPS = [
   { labelKey: "nav.systemDevicesGroup", items: [
     { to: "/system/devices", labelKey: "nav.deviceManagement", icon: Cpu },
     { to: "/system/devices/controllers", labelKey: "nav.manageControllers", icon: Cpu, child: true },
+    { to: "/system/devices/ras-equipment", labelKey: "nav.rasEquipment", icon: Cpu, child: true },
+    { to: "/system/devices/ras-controller", labelKey: "nav.rasController", icon: Cpu, child: true },
     { to: "/system/devices/kiosks", labelKey: "nav.manageKiosks", icon: Router, child: true },
     { to: "/system/devices/sensors", labelKey: "nav.manageSensors", icon: Radio, child: true },
     { to: "/system/devices/cameras", labelKey: "nav.manageCameras", icon: Camera, child: true },

@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { ArrowRight, Box, ChevronRight, Pencil, Plus, Trash2, Wrench, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import rasService from "../../services/rasService";
+import fetchAPI from "../../services/api";
 import {
   countEquipment, EQUIPMENT_TYPES, equipmentTypes, hasSpeedLevels, nodeName, RAS_COMPONENT_TYPES,
 } from "./circulationText.js";
@@ -102,17 +103,27 @@ export function InventoryDialog({ editor, diagram, busy, error, onClose, execute
   const existing = isDevice ? node.equipment ?? [] : diagram.nodes;
   const initialType = item?.type || (isDevice ? suggestions[node.type] || "PUMP" : "SOURCE_TANK");
   const [type, setType] = useState(initialType);
-  const [code, setCode] = useState(item?.code || nextCode(initialType, existing));
-  const [name, setName] = useState(item?.name || "");
-  const [value, setValue] = useState(item?.speedLevels?.toString() ?? "");
+  const [code, setCode] = useState(item?.code || item?.nodeCode || nextCode(initialType, existing));
+  const [name, setName] = useState(item?.name || item?.displayLabel || "");
+  const [value, setValue] = useState((isDevice ? item?.speedLevels : item?.capacity)?.toString() ?? "");
   const [validation, setValidation] = useState("");
+  const [catalog, setCatalog] = useState([]);
+  const [catalogItemId, setCatalogItemId] = useState(item?.catalogItemId || "");
+  useEffect(() => {
+    if (!isDevice) return;
+    let active = true;
+    fetchAPI("/ras/equipment-catalog", { cache: "no-store" }).then(response => {
+      if (active && response.success) setCatalog(response.data ?? []);
+    }).catch(() => { if (active) setValidation("Không tải được danh mục thiết bị RAS."); });
+    return () => { active = false; };
+  }, [isDevice]);
   const types = isDevice ? EQUIPMENT_TYPES : RAS_COMPONENT_TYPES;
-  const heading = preview ? "Mẫu tuần hoàn 3D" : isDevice
+  const heading = preview ? "Cấu hình mẫu RAS" : isDevice
     ? item ? "Sửa thiết bị" : "Thêm thiết bị"
-    : "Thêm thành phần RAS";
+    : item ? "Sửa thông tin bể RAS" : "Thêm thành phần RAS";
   const action = preview ? "Tạo theo mẫu" : isDevice
     ? item ? "Lưu thay đổi" : "Thêm thiết bị"
-    : "Thêm thành phần";
+    : item ? "Lưu thay đổi" : "Thêm thành phần";
   const numberField = !isDevice || hasSpeedLevels(type);
 
   function changeType(event) {
@@ -129,7 +140,7 @@ export function InventoryDialog({ editor, diagram, busy, error, onClose, execute
     let saved;
     if (preview) {
       if (occupied) return;
-      saved = await execute(id => rasService.createFromTemplate(id), "Đã tạo hệ tuần hoàn theo mẫu 3D.", kind);
+      saved = await execute(id => rasService.createFromTemplate(id), "Đã tạo hệ tuần hoàn theo mẫu RAS.", kind);
     } else {
       const cleanCode = code.trim();
       if (!cleanCode || !name.trim()) return setValidation("Hãy nhập đầy đủ mã và tên.");
@@ -143,13 +154,19 @@ export function InventoryDialog({ editor, diagram, busy, error, onClose, execute
         return setValidation(isDevice ? "Số cấp tốc độ phải là số nguyên dương." : "Dung tích phải lớn hơn 0 và có tối đa 2 chữ số thập phân.");
       }
       if (isDevice) {
+        if (!item && !catalogItemId) return setValidation("Chọn thiết bị đã được quản trị hệ thống khai báo.");
         saved = await execute(id => rasService.saveEquipment(id, node.id, item?.id, {
           code: cleanCode, name: name.trim(), type, speedLevels: number,
+          catalogItemId: catalogItemId || null,
         }), item ? "Đã cập nhật thiết bị." : "Đã thêm thiết bị vào " + nodeName(node) + ".", kind);
       } else {
-        saved = await execute(id => rasService.addNode(id, {
-          nodeCode: cleanCode, displayLabel: name.trim(), type, capacity: number,
-        }), "Đã thêm thành phần vào hệ thống tuần hoàn.", kind);
+        saved = item
+          ? await execute(id => rasService.updateNode(id, item.id, {
+              displayLabel: name.trim(), capacity: number, description: item.description ?? null,
+            }), "Đã cập nhật thông tin bể.", kind)
+          : await execute(id => rasService.addNode(id, {
+              nodeCode: cleanCode, displayLabel: name.trim(), type, capacity: number,
+            }), "Đã thêm thành phần vào hệ thống tuần hoàn.", kind);
       }
     }
     if (saved) onClose();
@@ -173,9 +190,24 @@ export function InventoryDialog({ editor, diagram, busy, error, onClose, execute
       </div>
       <form noValidate className="space-y-4" onSubmit={submit}>
         {preview ? <TemplatePreview template={diagram.simulationTemplate} occupied={occupied} /> : <>
+          {isDevice && <label className="block font-medium">Thiết bị trong danh mục
+            <select className={field} value={catalogItemId} onChange={event => {
+              const id = event.target.value;
+              setCatalogItemId(id);
+              const selected = catalog.find(entry => entry.id === id);
+              if (selected) { setType(selected.type); setValue(selected.speedLevels?.toString() ?? "");
+                if (!item) { setCode(selected.code); setName(selected.name); } }
+            }}>
+              <option value="">{item ? "Thiết bị cũ chưa liên kết danh mục" : "Chọn thiết bị"}</option>
+              {catalog.filter(entry => (entry.isActive && !entry.isAssigned) || entry.id === catalogItemId).map(entry =>
+                <option key={entry.id} value={entry.id}>{entry.code} · {entry.name}</option>)}
+            </select>
+            {!catalog.some(entry => entry.isActive && !entry.isAssigned) && !catalogItemId &&
+              <span className="mt-1 block text-xs font-normal text-amber-800">Chưa có thiết bị sẵn sàng. Quản trị hệ thống cần khai báo thiết bị mới trong danh mục.</span>}
+          </label>}
           <label className="block font-medium">
             {isDevice ? "Loại thiết bị" : "Loại thành phần"}
-            <select className={field} value={type} onChange={changeType}>
+            <select className={field} value={type} onChange={changeType} disabled={isDevice || !!item}>
               {types.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
@@ -187,11 +219,11 @@ export function InventoryDialog({ editor, diagram, busy, error, onClose, execute
           <div className={"grid gap-3 " + (numberField ? "sm:grid-cols-2" : "")}>
             <label className="block font-medium">
               {isDevice ? "Mã thiết bị" : "Mã thành phần"}
-              <input className={field} required maxLength={64} value={code} onChange={event => setCode(event.target.value)} />
+              <input className={field} required maxLength={64} value={code} onChange={event => setCode(event.target.value)} disabled={!isDevice && !!item} />
             </label>
             {numberField && <label className="block font-medium">
               {isDevice ? "Số cấp tốc độ" : "Dung tích (lít)"}
-              <input className={field} inputMode={isDevice ? "numeric" : "decimal"} value={value}
+              <input className={field} inputMode={isDevice ? "numeric" : "decimal"} value={value} disabled={isDevice}
                 onChange={event => setValue(event.target.value)} placeholder="Không bắt buộc" />
             </label>}
           </div>
