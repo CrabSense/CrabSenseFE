@@ -5,6 +5,7 @@ import { Activity, AlertTriangle, Cable, Clock, Cpu, List, Settings, Workflow } 
 import api from "../../services/systemAdminService";
 import { DataTable, KpiGrid, Panel, SystemPage, SystemState } from "../../components/system/SystemChrome";
 import DeviceManagement from "./DeviceManagement";
+import RasControllerAdmin from "./RasControllerAdmin";
 import "./controller-management.css";
 import { formatWhen, statusClass } from "./deviceModel";
 import { mapDeviceRows, STATUS_LABEL } from "./devices/rows";
@@ -16,6 +17,7 @@ const TABS = [
   ["monitor", "Theo dõi Controller", Activity],
   ["ports", "Cổng / I/O", Cable],
   ["bindings", "Thiết bị liên kết", Workflow],
+  ["ras", "Gán hệ RAS", Workflow],
   ["history", "Lịch sử điều khiển", Clock],
   ["events", "Cảnh báo kỹ thuật", AlertTriangle],
   ["config", "Cấu hình kỹ thuật", Settings],
@@ -606,5 +608,12 @@ export default function ControllerManagement() {
     if (id) next.set("controllerId", id);
     setParams(next);
   };
-  return <div className="controller-workspace">{tab === "list" ? <DeviceManagement kind="controller" navigation={<Tabs tab={tab} controllerId={controllerId} onChange={navigate}/>} onControllerTab={navigate}/> : <Workspace tab={tab} controllerId={controllerId} onChange={navigate}/>}</div>;
+  return <div className="controller-workspace">{tab === "list"
+    ? <DeviceManagement kind="controller" navigation={<Tabs tab={tab} controllerId={controllerId} onChange={navigate}/>} onControllerTab={navigate}/>
+    : tab === "ras"
+      ? <SystemPage title="Quản lý Controller" description="Giám sát phần cứng, ánh xạ thiết bị và gán bộ điều khiển cho hệ RAS.">
+          <Tabs tab={tab} controllerId={controllerId} onChange={navigate}/>
+          <RasControllerAdmin embedded />
+        </SystemPage>
+      : <Workspace tab={tab} controllerId={controllerId} onChange={navigate}/>}</div>;
 }

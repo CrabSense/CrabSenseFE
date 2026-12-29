@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
+import { Link } from "react-router-dom";
 import {
   Waves,
   PanelsTopLeft,
@@ -16,6 +17,7 @@ import {
   X,
   Power,
   AlertTriangle,
+  Box,
 } from "lucide-react";
 
 import rasService from "../services/rasService";
@@ -23,6 +25,7 @@ import { notifyRasChange } from "../lib/rackEvents";
 import fetchAPI from "../services/api";
 import useSelectedArea from "../hooks/useSelectedArea";
 import authService from "../services/authService";
+import systemAdminService from "../services/systemAdminService";
 import { FARM_ADMINISTRATOR_ROLE } from "../constants/roles";
 import RasLayout from "./ras/RasLayout";
 import { circulationError, commands, componentDescription, countEquipment, nodeName, stateLabel } from "./ras/circulationText.js";
@@ -119,6 +122,35 @@ export default function RasManagement() {
 
 function Circulation({ areaId, canManage }) {
   const [diagram, setDiagram] = useState(null);
+  const [kiosks, setKiosks] = useState([]);
+  const [kioskControllers, setKioskControllers] = useState([]);
+  const [eligibleControllers, setEligibleControllers] = useState([]);
+  const [selectedKioskId, setSelectedKioskId] = useState("");
+  const [selectedControllerId, setSelectedControllerId] = useState("");
+  const [controllerListError, setControllerListError] = useState("");
+  useEffect(() => {
+    const request = new AbortController();
+    setKiosks([]);
+    setKioskControllers([]);
+    setEligibleControllers([]);
+    setSelectedKioskId("");
+    setSelectedControllerId("");
+    setControllerListError("");
+    if (!areaId || !canManage) return () => request.abort();
+    Promise.all([
+      systemAdminService.getKiosks(areaId, request.signal),
+      systemAdminService.getEdgeControllers(areaId, request.signal),
+      rasService.getControllers(areaId, request.signal),
+    ]).then(([kioskRows, controllerRows, eligibleRows]) => {
+      if (request.signal.aborted) return;
+      setKiosks(kioskRows.filter(item => item.status !== "Revoked"));
+      setKioskControllers(controllerRows);
+      setEligibleControllers(eligibleRows);
+    }).catch(() => {
+      if (!request.signal.aborted) setControllerListError("Không tải được Kiosk và Controller của khu.");
+    });
+    return () => request.abort();
+  }, [areaId, canManage]);
   const [relayControllers, setRelayControllers] = useState([]);
   const [relayControllersError, setRelayControllersError] = useState("");
 
@@ -593,6 +625,7 @@ function Circulation({ areaId, canManage }) {
                 </div>
               </div>
               {canManage && <div className="flex flex-wrap gap-2">
+                <Link to="/simulation-3d" className={button}><Box size={16} />Xem mô hình 3D</Link>
                 {diagram.simulationTemplate && <button type="button"
                   className={nodes.length ? button : primaryButton} disabled={busy} onClick={() => openEditor("template")}>
                   <PanelsTopLeft size={16} />{nodes.length ? "Xem cấu hình mẫu" : "Tạo từ mẫu RAS"}
@@ -602,6 +635,41 @@ function Circulation({ areaId, canManage }) {
               </div>}
             </div>
           </section>
+          {canManage && <section className={panel}>
+            <h2 className="text-lg font-semibold">Kiosk và Controller của hệ RAS</h2>
+            <p className="mt-1 text-sm text-[#526f79]">Chọn Kiosk đã gắn trong khu, rồi chọn Controller của Kiosk đó. Gán SSR và phao vào thiết bị được cấu hình riêng.</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+              <label className="text-sm font-medium">Kiosk
+                <select className={field + " mt-1"} value={selectedKioskId} onChange={event => {
+                  setSelectedKioskId(event.target.value); setSelectedControllerId("");
+                }}>
+                  <option value="">Chọn Kiosk</option>
+                  {kiosks.map(kiosk => <option key={kiosk.id} value={kiosk.id}>{kiosk.code}{kiosk.name ? ` · ${kiosk.name}` : ""}</option>)}
+                </select>
+              </label>
+              <label className="text-sm font-medium">Device Controller
+                <select className={field + " mt-1"} value={selectedControllerId}
+                  disabled={!selectedKioskId} onChange={event => setSelectedControllerId(event.target.value)}>
+                  <option value="">Chọn Controller</option>
+                  {kioskControllers.filter(device => device.kioskId === selectedKioskId &&
+                    eligibleControllers.some(eligible => eligible.id === device.id)).map(device =>
+                    <option key={device.id} value={device.id}>{device.deviceCode}</option>)}
+                </select>
+              </label>
+              <button type="button" className={primaryButton}
+                disabled={busy || !selectedKioskId || !selectedControllerId ||
+                  selectedControllerId === diagram.controllerDeviceId}
+                onClick={() => execute(id => rasService.selectFarmController(
+                  id, selectedKioskId, selectedControllerId, diagram.controllerDeviceId ?? null),
+                "Đã gắn Controller vào hệ RAS.", "controller")}>
+                Gắn vào hệ RAS
+              </button>
+            </div>
+            {controllerListError && <p role="alert" className="mt-2 text-sm text-red-700">{controllerListError}</p>}
+            <p className="mt-2 text-sm text-[#526f79]">{diagram.controllerDeviceId
+              ? `Đang gắn: ${kioskControllers.find(device => device.id === diagram.controllerDeviceId)?.deviceCode || "Controller của khu"}`
+              : "Chưa gắn Controller cho hệ RAS."}</p>
+          </section>}
           {canManage && editor && editor.kind !== "controller" && <InventoryDialog editor={editor} diagram={diagram} busy={busy} error={error}
             onClose={() => { setEditor(null); setError(""); }} execute={execute} />}
 

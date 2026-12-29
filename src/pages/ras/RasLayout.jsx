@@ -89,7 +89,7 @@ function Editor({ area, rows, saved }) {
               updated || initial.stale ? "Chưa lưu thay đổi" : "Bố trí đề xuất"}</span></p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {!changed && <Link to="/simulation-3d" className={secondary}><Box size={16}/>Xem 3D</Link>}
+          <Link to="/simulation-3d" className={secondary}><Box size={16}/>Xem 3D</Link>
           <button className={secondary} disabled={!updated || saving} onClick={() => edit(stored || initial.plan)}>
             <RotateCcw size={15}/>Khôi phục
           </button>

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
+import PropTypes from "prop-types";
 import fetchAPI from "../../services/api";
 import rasService from "../../services/rasService";
 import PhysicalWiring from "../ras/PhysicalWiring";
 
-export default function RasControllerAdmin() {
+export default function RasControllerAdmin({ embedded = false }) {
   const [areas, setAreas] = useState([]);
   const [areaId, setAreaId] = useState("");
   const [diagram, setDiagram] = useState(null);
@@ -27,8 +28,8 @@ export default function RasControllerAdmin() {
     catch (cause) { setError(cause.message || "Không lưu được bộ điều khiển."); return false; }
     finally { setBusy(false); }
   };
-  return <main className="mx-auto max-w-5xl space-y-4 p-5 text-[#153b56]">
-    <h1 className="text-2xl font-bold">Bộ điều khiển hệ RAS</h1>
+  return <main className={`${embedded ? "" : "mx-auto p-5"} max-w-5xl space-y-4 text-[#153b56]`}>
+    <h1 className="text-2xl font-bold">Gán Controller vào hệ RAS</h1>
     <p className="text-sm text-[#526f79]">Mỗi khu dùng một hệ RAS và một Device Controller. Thiết bị chưa đấu kênh vẫn hiện trong sơ đồ.</p>
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
     <label className="grid max-w-md gap-1 text-sm">Khu nuôi
@@ -48,3 +49,4 @@ export default function RasControllerAdmin() {
     </section>}
   </main>;
 }
+RasControllerAdmin.propTypes = { embedded: PropTypes.bool };

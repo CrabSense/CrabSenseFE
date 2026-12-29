@@ -17,6 +17,12 @@ const equipmentPath = (areaId, nodeId, equipmentId) =>
   (equipmentId ? `/${encodeURIComponent(equipmentId)}` : "");
 
 const rasService = {
+  async selectFarmController(areaId, kioskId, controllerDeviceId, expectedControllerDeviceId) {
+    return unwrap(await fetchAPI(`${areaPath(areaId)}/farm-controller`, {
+      method: "PUT",
+      body: JSON.stringify({ kioskId, controllerDeviceId, expectedControllerDeviceId }),
+    }));
+  },
   async getControllers(areaId, signal) {
     return unwrap(await fetchAPI(`${areaPath(areaId)}/controllers`, { signal, cache: "no-store" }));
   },
