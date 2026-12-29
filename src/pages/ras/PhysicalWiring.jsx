@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import rasService from "../../services/rasService";
+import { suggestWiring } from "./wiringDefaults";
 
 const tanksWithFloats = new Set(["SOURCE_TANK", "SETTLING_TANK", "BIOFILTER", "CORAL_TANK", "FILTER", "DRAIN_TANK", "SKIMMER"]);
 const selectStyle = "mt-1 w-full min-w-0 rounded-lg border border-[#c9dfd9] bg-white px-3 py-2 text-sm";
@@ -44,15 +45,28 @@ export default function PhysicalWiring({ diagram, busy, execute, error }) {
 
   function chooseBoard(id) {
     setControllerId(id);
+    const selected = boards?.find(item => item.id === id);
     if (id === diagram.controllerDeviceId) {
-      setOutputs(Object.fromEntries(equipment.map(item => [item.id, item.controlPortId ?? ""])));
-      setFloats(Object.fromEntries(tanks.map(tank => [tank.id, {
+      const savedOutputs = Object.fromEntries(equipment.map(item => [item.id, item.controlPortId ?? ""]));
+      const savedFloats = Object.fromEntries(tanks.map(tank => [tank.id, {
         bottom: tank.bottomFloatPortId ?? "", top: tank.topFloatPortId ?? "",
-      }])));
+      }]));
+      const next = selected ? suggestWiring(diagram, selected, savedOutputs, savedFloats) :
+        { outputs: savedOutputs, floats: savedFloats };
+      setOutputs(next.outputs);
+      setFloats(next.floats);
     } else {
-      setOutputs({});
-      setFloats({});
+      const next = selected ? suggestWiring(diagram, selected) : { outputs: {}, floats: {} };
+      setOutputs(next.outputs);
+      setFloats(next.floats);
     }
+  }
+
+  function fillDefaults() {
+    if (!board) return;
+    const next = suggestWiring(diagram, board, outputs, floats);
+    setOutputs(next.outputs);
+    setFloats(next.floats);
   }
 
   async function save(event) {
@@ -76,7 +90,7 @@ export default function PhysicalWiring({ diagram, busy, execute, error }) {
   return <form onSubmit={save} className="mt-5 space-y-5 border-t border-[#dcebe8] pt-5 text-sm">
     <div>
       <h3 className="font-semibold">Gắn Controller, SSR và phao vào hệ RAS</h3>
-      <p className="mt-1 text-[#526f79]">Chọn một Controller cho hệ, sau đó chọn kênh SSR cho từng máy và phao đáy/mặt cho từng bể. Không cần nhập chân mạch.</p>
+      <p className="mt-1 text-[#526f79]">Khi chọn Controller, hệ tự điền SSR 1 cho bơm bể nguồn, SSR 2 cho bơm bể lắng, SSR 3 cho bơm DC9; phao 1–2 cho bể nguồn và 3–4 cho bể lắng. Bạn có thể đổi từng kênh trước khi lưu.</p>
     </div>
     {loadError && <p role="alert" className="text-red-700">{loadError} <button type="button" className="underline" onClick={() => setAttempt(n => n + 1)}>Tải lại</button></p>}
     {!boards && !loadError && <p>Đang tải Controller…</p>}
@@ -86,6 +100,10 @@ export default function PhysicalWiring({ diagram, busy, execute, error }) {
         {boards?.map(item => <option key={item.id} value={item.id}>{item.deviceCode} · {item.name || item.deviceType}</option>)}
       </select>
     </label>
+    {board && <button type="button" onClick={fillDefaults} disabled={busy}
+      className="rounded-lg border border-[#147e75] px-3 py-2 font-medium text-[#147e75] disabled:opacity-50">
+      Điền kênh theo mẫu
+    </button>}
     {board && <>
       <section>
         <h4 className="font-semibold">Thiết bị và kênh SSR ({equipment.length})</h4>
