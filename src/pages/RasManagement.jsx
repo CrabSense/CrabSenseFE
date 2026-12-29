@@ -143,7 +143,9 @@ function Circulation({ areaId, canManage }) {
       rasService.getControllers(areaId, request.signal),
     ]).then(([kioskRows, controllerRows, eligibleRows]) => {
       if (request.signal.aborted) return;
-      setKiosks(kioskRows.filter(item => item.status !== "Revoked"));
+      const eligibleIds = new Set(eligibleRows.map(item => item.id));
+      setKiosks(kioskRows.filter(item => item.status !== "Revoked" &&
+        controllerRows.some(device => device.kioskId === item.id && eligibleIds.has(device.id))));
       setKioskControllers(controllerRows);
       setEligibleControllers(eligibleRows);
     }).catch(() => {
@@ -666,6 +668,7 @@ function Circulation({ areaId, canManage }) {
               </button>
             </div>
             {controllerListError && <p role="alert" className="mt-2 text-sm text-red-700">{controllerListError}</p>}
+            {!controllerListError && kiosks.length === 0 && <p className="mt-2 text-sm text-[#526f79]">Chưa có Kiosk nào gắn Device Controller RAS trong khu này.</p>}
             <p className="mt-2 text-sm text-[#526f79]">{diagram.controllerDeviceId
               ? `Đang gắn: ${kioskControllers.find(device => device.id === diagram.controllerDeviceId)?.deviceCode || "Controller của khu"}`
               : "Chưa gắn Controller cho hệ RAS."}</p>
