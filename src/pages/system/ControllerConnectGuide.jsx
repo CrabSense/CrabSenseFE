@@ -32,7 +32,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
   const kindInfo = CONTROLLER_KINDS.find(item => item.key === kind) || CONTROLLER_KINDS[0];
   const [backend, setBackend] = useState(() => remembered("crabsense.kiosk.backend", apiOrigin()));
   const [dir, setDir] = useState(() => remembered("crabsense.kiosk.dir", DEFAULT_KIOSK_DIR));
-  const [fwDir, setFwDir] = useState(() => remembered("crabsense.firmware.dir", ""));
+  const [fwDir, setFwDir] = useState(() => remembered("crabsense.firmware.dir." + (initialKind || (reconnect && !isRailController(initialDeviceCode) ? "device" : "rail")), ""));
   const [kioskId, setKioskId] = useState(initialKioskId);
   const [deviceCode, setDeviceCode] = useState(initialDeviceCode || (initialKind === "rail" ? automaticRail : ""));
   const [controllerId, setControllerId] = useState(initialControllerId);
@@ -67,7 +67,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
   const code = liveCode(chosen);
   const backendOk = isBackendUrl(backend);
   const kioskReady = backendOk && portOk && Boolean(chosen);
-  const controllerReady = kindInfo.auto && kioskReady && Boolean(target) && wifiOk && (!needsWifi || wifiGiven);
+  const controllerReady = kindInfo.auto && kioskReady && Boolean(target || (kind === "device" && selectedProfile)) && wifiOk && (!needsWifi || wifiGiven);
   const checkText = checkScript({ kind, deviceCode: expectedCode, boardMac: target?.mac || "", boardIp, kioskId: chosen?.id, kioskCode: chosen?.code, port: onboardingPort });
   const kioskOptions = { backendUrl: backend, kioskDir: dir, code, kioskId: chosen?.id, kioskCode: chosen?.code, port: onboardingPort };
   const controllerOptions = { ...kioskOptions, deviceCode: expectedCode, wifiName: wifi.name, wifiPassword: wifi.password, kind };
@@ -167,7 +167,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
   async function copyScript(part) {
     remember("crabsense.kiosk.backend", backend.trim());
     remember("crabsense.kiosk.dir", dir.trim());
-    remember("crabsense.firmware.dir", fwDir.trim());
+    remember("crabsense.firmware.dir." + kind, fwDir.trim());
     try {
       await navigator.clipboard.writeText(scripts[part]);
       setCopied(part);
@@ -256,7 +256,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
             <p className="text-sm text-[#526f79]">{chosen ? "Kiosk tiếp nhận: " + chosen.code : "Chọn Kiosk ở Bước 1 trước khi nối mạch."}</p>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               <label className="text-sm">Loại controller
-                <select className={field + " mt-1 w-full"} value={kind} disabled={copyingOnboarding} onChange={event => { setKind(event.target.value); setDeviceCode(""); setControllerId(""); setBoardIpInput(""); }}>
+                <select className={field + " mt-1 w-full"} value={kind} disabled={copyingOnboarding} onChange={event => { setKind(event.target.value); setFwDir(remembered("crabsense.firmware.dir." + event.target.value, "")); setDeviceCode(""); setControllerId(""); setBoardIpInput(""); }}>
                   {CONTROLLER_KINDS.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
                 </select>
               </label>
@@ -287,7 +287,8 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
               </label>
             </div>
             {chosen && !registerAutomatically && !selectable.length && !prepared.length && <p role="status" className="mt-2 text-xs text-[#526f79]">Kiosk này chưa có Controller thuộc loại đã chọn.</p>}
-            {selectedProfile && !canBindProfile && <p role="status" className="mt-2 text-xs text-[#526f79]">Hồ sơ {selectedProfile.deviceCode} chưa có mã mạch thật. Sao chép lệnh cài hồ sơ hiện hỗ trợ RailCam.</p>}
+            {selectedProfile && kind === "device" && <p role="status" className="mt-2 text-xs text-[#526f79]">Hồ sơ {selectedProfile.deviceCode} chưa có MAC mạch. Lệnh bên dưới nạp firmware Device Controller và nối mạch bằng mã thật CrabSense-…; hồ sơ CTRL này chưa tự ghép với mạch.</p>}
+            {selectedProfile && kind !== "device" && !canBindProfile && <p role="status" className="mt-2 text-xs text-[#526f79]">Hồ sơ {selectedProfile.deviceCode} chưa có mã mạch thật. Luồng ghép hồ sơ tự động hiện chỉ hỗ trợ RailCam.</p>}
             {(canAssignBoard || (kind === "rail" && chosen && target?.kioskId === chosen.id)) && (
               <div className="mt-4 rounded-lg border border-[#c9dfd9] p-3">
                 <h3 className="text-sm font-semibold">{registerAutomatically ? "Nạp và đăng ký RailCam tự động" : `${canBindProfile ? "Nạp và gán mạch cho" : reconnectingBoard ? "Nạp và nối lại" : "Nạp và nối"} ${target?.deviceCode || selectedProfile?.deviceCode}`} vào {chosen.code}</h3>
@@ -318,13 +319,13 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
                 </details>}
               </div>
             )}
-            {target && kind !== "rail" && <details className="mt-3" open={!canOnboard}>
-              <summary className="cursor-pointer text-sm text-[#13796e]">Nối Controller bằng lệnh riêng</summary>
-              <details className="mt-4 rounded-lg border border-[#c9dfd9] p-3">
+            {(target || (kind === "device" && selectedProfile)) && kind !== "rail" && <details className="mt-3" open>
+              <summary className="cursor-pointer text-sm text-[#13796e]">Nạp và nối {kind === "device" ? "Device Controller" : "Controller"}</summary>
+              <details className="mt-4 rounded-lg border border-[#c9dfd9] p-3" open={kind === "device"}>
                 <summary className="cursor-pointer text-sm font-semibold text-[#1f3a44]">Nạp firmware cho mạch</summary>
                 {firmware ? (
                   <div className="mt-2">
-                    <p className="text-xs text-[#526f79]">Dán vào <b>{firmware.where}</b>, cắm cáp USB vào mạch và đóng mọi cửa sổ monitor serial. Lệnh tự tải firmware nhánh <b>{firmware.branch}</b>, build và nạp, mất vài phút. Nạp xong, lệnh tự chờ nhận mạch và tiếp tục nối Controller. Nếu chưa nhận qua USB, bấm Reset hoặc kiểm tra cáp; lệnh sẽ tiếp tục thử đến khi bạn nhấn Ctrl+C.</p>
+                    <p className="text-xs text-[#526f79]">Dán vào <b>{firmware.where}</b>, cắm cáp USB vào mạch và đóng mọi cửa sổ monitor serial. Lệnh tải firmware {firmware.name} từ nhánh <b>{firmware.branch}</b>, build và nạp. Nạp xong, chạy lệnh nối Controller bên dưới.</p>
                     <label className="mt-2 block text-sm">Thư mục firmware trên máy này (không bắt buộc)
                       <input className={field + " mt-1 w-full"} value={fwDir} placeholder={"Ví dụ E:\\CrabSense_Repos\\" + firmware.name + ". Để trống: tự tìm hoặc tải về"} onChange={event => setFwDir(event.target.value)} />
                     </label>

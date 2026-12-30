@@ -609,10 +609,13 @@ function firmwareLines({ kind = "rail", firmwareDir = "", combined = false }) {
         "  if ($LASTEXITCODE -ne 0) { [void](Need 'py' 'Python' 'Python.Python.3.12') }",
         "  $pyCmd = if (Get-Command python -ErrorAction SilentlyContinue) { 'python' } elseif (Get-Command py -ErrorAction SilentlyContinue) { 'py' } else { '' }",
         "  if (-not $pyCmd) { Say 'LOI' 'Cần Python để cài PlatformIO. Mở PowerShell mới sau khi cài Python rồi chạy lại.'; return }",
-        "  $a = Read-Host 'Máy chưa có PlatformIO. Tải và cài ngay bằng pip? (Y/N)'",
-        "  if ($a -notmatch '^[Yy]') { return }",
-        "  & $pyCmd -m pip install platformio",
-        "  if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Cài PlatformIO thất bại.'; return }",
+        "  & $pyCmd -m platformio --version 2>$null | Out-Null",
+        "  if ($LASTEXITCODE -ne 0) {",
+        "    $a = Read-Host 'Máy chưa có PlatformIO. Tải và cài ngay bằng pip? (Y/N)'",
+        "    if ($a -notmatch '^[Yy]') { return }",
+        "    & $pyCmd -m pip install platformio",
+        "    if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Cài PlatformIO thất bại.'; return }",
+        "  }",
         "  $pio = $pyCmd + ' -m platformio'",
         "}",
       ]),
@@ -633,7 +636,7 @@ function firmwareLines({ kind = "rail", firmwareDir = "", combined = false }) {
     "  $actual = $origin -replace '^https://github\\.com/', '' -replace '^git@github\\.com:', '' -replace '\\.git$', ''",
     "  return $actual -eq $expected",
     "}",
-    "if ($dir -and (Test-Path -LiteralPath $dir) -and -not (Test-FirmwareRepo $dir)) { Say 'LOI' 'Thư mục firmware đã nhập không phải kho đúng. Chọn thư mục RailCam hoặc để trống để tự tìm.'; return }",
+    "if ($dir -and (Test-Path -LiteralPath $dir) -and -not (Test-FirmwareRepo $dir)) { Say 'LOI' ('Thư mục firmware đã nhập không phải kho ' + $name + '. Chọn đúng thư mục hoặc để trống để tự tìm.'); return }",
     "$at = $null",
     "foreach ($candidate in @($dir, $firmwareLaunchDir, $home2)) {",
     "  if (Test-FirmwareRepo $candidate) { $at = $candidate; break }",
@@ -667,7 +670,7 @@ function firmwareLines({ kind = "rail", firmwareDir = "", combined = false }) {
     ...build,
     "if ($LASTEXITCODE -ne 0) { Say 'LOI' 'Nạp firmware thất bại. Kiểm tra cáp USB, cổng COM và cửa sổ monitor đang giữ cổng.'; return }",
     "Write-Host ''",
-    combined ? "Write-Host 'Nạp xong. Tiếp tục nối RailCam trong cùng cửa sổ PowerShell.'"
+    combined ? "Write-Host 'Nạp xong. Tiếp tục nối Controller trong cùng cửa sổ PowerShell.'"
       : "Write-Host 'Nạp xong. Bấm nút reset (hoặc rút rồi cắm lại USB) rồi chạy lệnh nối controller.'",
   ];
   return body;
