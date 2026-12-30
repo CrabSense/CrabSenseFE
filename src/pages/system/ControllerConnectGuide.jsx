@@ -15,12 +15,12 @@ import { Link } from "react-router-dom";
 import { Copy } from "lucide-react";
 import { Panel } from "../../components/system/SystemChrome";
 import api from "../../services/systemAdminService";
-import { CONTROLLER_KINDS, DEFAULT_KIOSK_DIR, FIRMWARE, KIOSK_PORT, checkScript, openPortScript, firmwareScript, guideSteps, isBackendUrl, isIpv4, isKioskPort, isRailController, isWifiName, isWifiPassword, liveCode, railOnboardingScript, selectGuideKiosk, selectKioskControllers, setupScript } from "./controllerGuide";
+import { CONTROLLER_KINDS, DEFAULT_KIOSK_DIR, FIRMWARE, KIOSK_PORT, checkScript, deviceOnboardingScript, openPortScript, firmwareScript, guideSteps, isBackendUrl, isIpv4, isKioskPort, isPreparedControllerCode, isRailController, isWifiName, isWifiPassword, liveCode, railOnboardingScript, selectGuideKiosk, selectKioskControllers, setupScript } from "./controllerGuide";
 
 // 2026-12-02 22:15 (+07): nhớ đường dẫn Kiosk và địa chỉ máy chủ trên trình duyệt này.
 const remembered = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
 const remember = (key, value) => { try { localStorage.setItem(key, value); } catch { /* không lưu được thì bỏ qua */ } };
-const apiOrigin = () => String(import.meta.env.VITE_API_BASE_URL || "").replace(/\/api\/?$/, "").replace(/\/+$/, "");
+const apiOrigin = () => String(import.meta.env.VITE_LOCAL_API_PROXY || import.meta.env.VITE_API_BASE_URL || "").replace(/\/api\/?$/, "").replace(/\/+$/, "");
 
 const field = "rounded-lg border border-[#c9dfd9] bg-white px-3 py-1.5 text-sm";
 const step = "rounded-lg border border-[#c9dfd9]";
@@ -57,6 +57,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
   const target = selectable.find(isSelected);
   const selectedProfile = prepared.find(isSelected)
     || (!reconnect && target?.id === initialControllerId && target?.edgeState === "Unprovisioned" ? target : undefined);
+  const deviceProfile = kind === "device" && selectedProfile && isPreparedControllerCode(selectedProfile.deviceCode) ? selectedProfile : null;
   const expectedCode = target?.deviceCode || "";
   const registerAutomatically = Boolean(chosen && kind === "rail" && deviceCode === automaticRail);
   const selectionUnavailable = Boolean(chosen && deviceCode && !registerAutomatically && !target && !selectedProfile);
@@ -67,12 +68,19 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
   const code = liveCode(chosen);
   const backendOk = isBackendUrl(backend);
   const kioskReady = backendOk && portOk && Boolean(chosen);
-  const controllerReady = kindInfo.auto && kioskReady && Boolean(target || (kind === "device" && selectedProfile)) && wifiOk && (!needsWifi || wifiGiven);
+  const controllerReady = kindInfo.auto && kioskReady && Boolean(target || deviceProfile) && wifiOk && (!needsWifi || wifiGiven) && (kind !== "device" || (wifi.password.length >= 8 && !wifi.password.includes("|")));
   const checkText = checkScript({ kind, deviceCode: expectedCode, boardMac: target?.mac || "", boardIp, kioskId: chosen?.id, kioskCode: chosen?.code, port: onboardingPort });
   const kioskOptions = { backendUrl: backend, kioskDir: dir, code, kioskId: chosen?.id, kioskCode: chosen?.code, port: onboardingPort };
   const controllerOptions = { ...kioskOptions, deviceCode: expectedCode, wifiName: wifi.name, wifiPassword: wifi.password, kind };
   const firmware = FIRMWARE[kind];
   const firmwareText = useMemo(() => firmwareScript({ kind, firmwareDir: fwDir }), [kind, fwDir]);
+  const deviceBindingUrl = backend.trim().replace(/\/+$/, "") + "/api/controllers/bind-prepared-device";
+  const deviceOptions = deviceProfile && chosen ? {
+    kioskId: chosen.id, kioskCode: chosen.code, profileCode: deviceProfile.deviceCode,
+    port: onboardingPort, firmwareDir: fwDir, backendUrl: backend,
+    wifiName: wifi.name, wifiPassword: wifi.password, bindingUrl: deviceBindingUrl,
+  } : null;
+  const devicePreview = deviceOptions && controllerReady ? deviceOnboardingScript({ ...deviceOptions, masked: true }) : "";
   const scripts = { firmware: firmwareText, kiosk: setupScript({ ...kioskOptions, part: "kiosk" }), controller: setupScript({ ...controllerOptions, part: "controller" }) };
   const previews = { kiosk: setupScript({ ...kioskOptions, part: "kiosk", masked: true }), controller: setupScript({ ...controllerOptions, part: "controller", masked: true }) };
   const openPortText = useMemo(() => openPortScript({ port: onboardingPort, kioskId: chosen?.id, kioskCode: chosen?.code }), [onboardingPort, chosen?.id, chosen?.code]);
@@ -144,6 +152,41 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
         : error.message || "Không sao chép được lệnh cài đặt.");
     } finally {
       setCopyingOnboarding(false);
+    }
+  }
+  async function copyDeviceOnboarding() {
+    setOnboardingError("");
+    setCopyingOnboarding(true);
+    try {
+      if (!deviceOptions || !controllerReady || !deviceBindingUrl.startsWith("https://"))
+        throw new Error("Điền Wi-Fi 2,4 GHz, mật khẩu và địa chỉ BE HTTPS trước khi sao chép lệnh.");
+      const issued = await api.issueDeviceBindingTicket(deviceProfile.id);
+      if (!issued?.ticket || issued.profileCode !== deviceOptions.profileCode || issued.kioskId !== deviceOptions.kioskId)
+        throw new Error("Máy chủ chưa xác nhận đúng hồ sơ Device Controller và Kiosk.");
+      const script = deviceOnboardingScript({ ...deviceOptions, ticket: issued.ticket });
+      if (!script) throw new Error("Không tạo được lệnh nạp và nối Device Controller.");
+      await navigator.clipboard.writeText(script);
+      remember("crabsense.firmware.dir.device", fwDir.trim());
+      setCopied("deviceOnboarding");
+      setTimeout(() => setCopied(""), 2000);
+    } catch (error) {
+      setOnboardingError(error.status === 404 ? "Backend chưa có API ghép hồ sơ Device Controller. Cập nhật BE rồi thử lại." : error.message || "Không sao chép được lệnh.");
+    } finally {
+      setCopyingOnboarding(false);
+    }
+  }
+  async function copyDeviceTicket() {
+    setOnboardingError("");
+    try {
+      if (!deviceOptions) throw new Error("Chọn hồ sơ Device Controller và Kiosk trước.");
+      const issued = await api.issueDeviceBindingTicket(deviceProfile.id);
+      if (!issued?.ticket || issued.profileCode !== deviceOptions.profileCode || issued.kioskId !== deviceOptions.kioskId)
+        throw new Error("Máy chủ chưa xác nhận đúng hồ sơ và Kiosk.");
+      await navigator.clipboard.writeText(issued.ticket);
+      setCopied("deviceTicket");
+      setTimeout(() => setCopied(""), 2000);
+    } catch (error) {
+      setOnboardingError(error.message || "Không sao chép được mã ghép mới.");
     }
   }
   async function copyOpenPort() {
@@ -287,7 +330,7 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
               </label>
             </div>
             {chosen && !registerAutomatically && !selectable.length && !prepared.length && <p role="status" className="mt-2 text-xs text-[#526f79]">Kiosk này chưa có Controller thuộc loại đã chọn.</p>}
-            {selectedProfile && kind === "device" && <p role="status" className="mt-2 text-xs text-[#526f79]">Hồ sơ {selectedProfile.deviceCode} chưa có MAC mạch. Lệnh bên dưới nạp firmware Device Controller và nối mạch bằng mã thật CrabSense-…; hồ sơ CTRL này chưa tự ghép với mạch.</p>}
+            {deviceProfile && <p role="status" className="mt-2 text-xs text-[#526f79]">Hồ sơ {deviceProfile.deviceCode} chưa có MAC mạch. Lệnh Bước 3 sẽ nạp, nhận mạch qua USB, ghép MAC vào hồ sơ này, cấu hình Wi-Fi/Kiosk rồi chờ tín hiệu.</p>}
             {selectedProfile && kind !== "device" && !canBindProfile && <p role="status" className="mt-2 text-xs text-[#526f79]">Hồ sơ {selectedProfile.deviceCode} chưa có mã mạch thật. Luồng ghép hồ sơ tự động hiện chỉ hỗ trợ RailCam.</p>}
             {(canAssignBoard || (kind === "rail" && chosen && target?.kioskId === chosen.id)) && (
               <div className="mt-4 rounded-lg border border-[#c9dfd9] p-3">
@@ -319,9 +362,27 @@ export default function ControllerConnectGuide({ kiosks = [], controllers = [], 
                 </details>}
               </div>
             )}
-            {(target || (kind === "device" && selectedProfile)) && kind !== "rail" && <details className="mt-3" open>
-              <summary className="cursor-pointer text-sm text-[#13796e]">Nạp và nối {kind === "device" ? "Device Controller" : "Controller"}</summary>
-              <details className="mt-4 rounded-lg border border-[#c9dfd9] p-3" open={kind === "device"}>
+            {deviceProfile && <div className="mt-4 rounded-lg border border-[#c9dfd9] p-3">
+              <h3 className="text-sm font-semibold">Một lệnh nạp và nối Device Controller vào {chosen?.code}</h3>
+              <p className="mt-1 text-xs text-[#526f79]">Cắm ESP32 vào máy chạy Kiosk. Điền Wi-Fi 2,4 GHz bên dưới; lệnh lấy firmware main, nạp qua USB, ghép MAC vào hồ sơ đang chọn rồi theo dõi tín hiệu. Nếu Kiosk chưa chạy, hoàn thành Bước 1 trước.</p>
+              <label className="mt-3 block text-sm">Thư mục firmware trên máy này (không bắt buộc)
+                <input className={field + " mt-1 w-full"} value={fwDir} placeholder="Để trống: tự tìm hoặc tải hardware-device-controller" onChange={event => setFwDir(event.target.value)} />
+              </label>
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                <label className="text-sm">Tên Wi-Fi 2,4 GHz<input className={field + " mt-1 w-full"} value={wifi.name} autoComplete="off" onChange={event => setWifi({ ...wifi, name: event.target.value })} /></label>
+                <label className="text-sm">Mật khẩu Wi-Fi<input className={field + " mt-1 w-full"} type="password" value={wifi.password} autoComplete="new-password" onChange={event => setWifi({ ...wifi, password: event.target.value })} /></label>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <button type="button" className="system-primary-button" disabled={!devicePreview || copyingOnboarding} onClick={copyDeviceOnboarding}><Copy size={14} aria-hidden="true" /> {copyingOnboarding ? "Đang tạo lệnh…" : copied === "deviceOnboarding" ? "Đã sao chép" : "Sao chép một lệnh nạp và nối"}</button>
+                <button type="button" className="system-secondary-button" disabled={!deviceOptions || copyingOnboarding} onClick={copyDeviceTicket}><Copy size={14} aria-hidden="true" /> {copied === "deviceTicket" ? "Đã sao chép mã mới" : "Sao chép mã ghép mới"}</button>
+                <span className="text-xs text-[#526f79]">Mật khẩu Wi-Fi có 8–63 ký tự và không chứa dấu |.</span>
+              </div>
+              {onboardingError && <p role="alert" className="mt-2 text-xs text-red-700">{onboardingError}</p>}
+              {devicePreview && <details className="mt-2"><summary className="cursor-pointer text-sm text-[#13796e]">Xem luồng lệnh (mã ghép và mật khẩu được che)</summary><pre className="mt-2 max-h-72 overflow-auto rounded-lg border border-[#c9dfd9] bg-[#f7fbfa] p-3 text-xs">{devicePreview}</pre></details>}
+            </div>}
+            {(target || (kind === "device" && selectedProfile)) && kind !== "rail" && <details className="mt-3">
+              <summary className="cursor-pointer text-sm text-[#13796e]">Lệnh riêng nếu cần nạp hoặc nối lại từng phần</summary>
+              <details className="mt-4 rounded-lg border border-[#c9dfd9] p-3">
                 <summary className="cursor-pointer text-sm font-semibold text-[#1f3a44]">Nạp firmware cho mạch</summary>
                 {firmware ? (
                   <div className="mt-2">
