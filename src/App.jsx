@@ -8,6 +8,7 @@ import Monitoring from "./pages/Monitoring.jsx";
 import Analytics from "./pages/Analytics.jsx";
 import Settings from "./pages/Settings.jsx";
 import FarmManagement from "./pages/FarmManagement.jsx";
+import FrozenCabinetManagement from "./pages/FrozenCabinetManagement.jsx";
 import DeviceMonitoring from "./pages/system/DeviceMonitoring.jsx";
 import WaterBenchTechnical from "./pages/system/WaterBenchTechnical.jsx";
 import StorageManagement from "./pages/system/StorageManagement.jsx";
@@ -132,6 +133,11 @@ function App() {
           <Route path="/rail-setup" element={<ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}><RailSetup /></ProtectedRoute>} />
 
           <Route path="/farm-management" element={<FarmManagement />} />
+          <Route path="/frozen-cabinets" element={
+            <ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}>
+              <FrozenCabinetManagement />
+            </ProtectedRoute>
+          } />
           <Route path="/farm-map" element={
             <ProtectedRoute allowedRoles={[FARM_ADMINISTRATOR_ROLE]}>
               <Suspense fallback={null}><FarmMap /></Suspense>

@@ -1,0 +1,268 @@
+import PropTypes from "prop-types";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { frozenCapacityNotices, markFrozenCapacityNoticeRead } from "../services/frozenCapacityNotices";
+import { Plus, Pencil, RefreshCw, Snowflake } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import PageReveal from "@/components/ui/PageReveal";
+import useSelectedArea from "../hooks/useSelectedArea";
+import fetchAPI from "../services/api";
+
+const sizes = ["XS", "S", "M", "L", "XL", "XXL", "A", "B", "C"];
+const selectStyle = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
+
+async function cabinetRequest(areaId, path = "", options = {}) {
+  const query = new URLSearchParams({ farmingAreaId: areaId });
+  const response = await fetchAPI(`/frozen-cabinets${path}?${query}`, options);
+  if (!response?.success) {
+    throw new Error(response?.message || "Không thể xử lý cấu hình tủ đông.");
+  }
+  return response.data;
+}
+
+function ConfigurationEditor({ areaId, editor, close, onSaved }) {
+  const { cabinet, bin, isBin } = editor;
+  const row = isBin ? bin : cabinet;
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const name = String(form.get("name")).trim();
+    const priority = Number(form.get("priority"));
+    const capacity = Number(form.get("capacity"));
+    const grade = form.get("grade");
+
+    if (!name || !Number.isInteger(priority) ||
+      (isBin && (!grade || !Number.isInteger(capacity) || capacity < 1))) {
+      setError("Nhập tên, thứ tự, size và sức chứa hợp lệ.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    try {
+      const parent = isBin ? `/${cabinet.id}/bins` : "";
+      await cabinetRequest(areaId, parent + (row ? `/${row.id}` : ""), {
+        method: row ? "PUT" : "POST",
+        body: JSON.stringify({
+          name,
+          priority,
+          active: form.get("active") === "on",
+          ...(isBin ? { grade, capacity } : {}),
+        }),
+      });
+      onSaved();
+    } catch (failure) {
+      setError(failure.message);
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={open => { if (!open && !saving) close(); }}>
+      <DialogContent showCloseButton={!saving} className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{isBin ? "Cấu hình ngăn đông" : "Cấu hình tủ đông"}</DialogTitle>
+          <DialogDescription>{isBin ? cabinet.name : "Thiết lập tủ đông của khu đang chọn."}</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="grid gap-4">
+          <fieldset disabled={saving} className="grid gap-4">
+            <label className="grid gap-1.5">Tên {isBin ? "ngăn" : "tủ"}
+              <Input name="name" required maxLength={80} defaultValue={row?.name} />
+            </label>
+            <label className="grid gap-1.5">Thứ tự lấp đầy
+              <Input name="priority" type="number" step="1" required defaultValue={row?.priority ?? 0} />
+            </label>
+            {isBin && (
+              <>
+                <label className="grid gap-1.5">Size cua
+                  <select name="grade" className={selectStyle} required defaultValue={bin?.grade ?? ""}>
+                    <option value="" disabled>Chọn size</option>
+                    {[...new Set([...sizes, ...(bin?.grade ? [bin.grade] : [])])].map(size => (
+                      <option key={size} value={size}>{size}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-1.5">Sức chứa (con)
+                  <Input name="capacity" type="number" min="1" step="1" required defaultValue={bin?.capacity} />
+                </label>
+              </>
+            )}
+            <label className="flex items-center gap-2">
+              <input name="active" type="checkbox" defaultChecked={row?.active ?? true} />
+              Đang sử dụng
+            </label>
+          </fieldset>
+          {error && <p role="alert" className="text-destructive">{error}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={saving} onClick={close}>Đóng</Button>
+            <Button type="submit" disabled={saving}>{saving ? "Đang lưu…" : "Lưu"}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+ConfigurationEditor.propTypes = {
+  areaId: PropTypes.string.isRequired,
+  editor: PropTypes.shape({
+    cabinet: PropTypes.shape({
+      id: PropTypes.string.isRequired,
+      name: PropTypes.string.isRequired,
+      priority: PropTypes.number.isRequired,
+      active: PropTypes.bool.isRequired,
+    }),
+    bin: PropTypes.shape({
+      id: PropTypes.string.isRequired,
+      name: PropTypes.string.isRequired,
+      priority: PropTypes.number.isRequired,
+      active: PropTypes.bool.isRequired,
+      grade: PropTypes.string.isRequired,
+      capacity: PropTypes.number.isRequired,
+    }),
+    isBin: PropTypes.bool.isRequired,
+  }).isRequired,
+  close: PropTypes.func.isRequired,
+  onSaved: PropTypes.func.isRequired,
+};
+
+function AreaCabinets({ areaId }) {
+  const [cabinetData, setCabinetData] = useState({ loading: true, rows: [], error: "" });
+  const [revision, setRevision] = useState(0);
+  const [editor, setEditor] = useState(null);
+  const [notices, setNotices] = useState([]);
+  const [noticeError, setNoticeError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    frozenCapacityNotices(controller.signal)
+      .then(rows => {
+        if (!controller.signal.aborted) setNotices(rows.filter(row => row.targetAreaId === areaId));
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setNoticeError(error.message);
+      });
+    return () => controller.abort();
+  }, [areaId, revision]);
+
+  async function markNoticeRead(id) {
+    try {
+      await markFrozenCapacityNoticeRead(id);
+      setNotices(rows => rows.filter(row => row.id !== id));
+      window.dispatchEvent(new Event("frozen-capacity-notices-changed"));
+    } catch (error) {
+      setNoticeError(error.message);
+    }
+  }
+  const reload = () => {
+    setCabinetData(current => ({ ...current, loading: true, error: "" }));
+    setRevision(value => value + 1);
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    cabinetRequest(areaId, "", { signal: controller.signal })
+      .then(data => {
+        if (!controller.signal.aborted) {
+          setCabinetData({ loading: false, rows: data.cabinets, error: "" });
+        }
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) {
+          setCabinetData({ loading: false, rows: [], error: error.message });
+        }
+      });
+    return () => controller.abort();
+  }, [areaId, revision]);
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => setEditor({ isBin: false })}><Plus aria-hidden="true" /> Thêm tủ đông</Button>
+        <Button variant="outline" disabled={cabinetData.loading} onClick={reload}><RefreshCw aria-hidden="true" /> Tải lại</Button>
+      </div>
+      {notices.map(notice => (
+        <section key={notice.id} className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-950">
+          <h2 className="font-semibold">{notice.title}</h2>
+          <p className="mt-1 text-sm">{notice.body}</p>
+          <Button variant="ghost" size="sm" onClick={() => markNoticeRead(notice.id)}>Đánh dấu đã đọc</Button>
+        </section>
+      ))}
+      {noticeError && <p role="alert" className="text-destructive">{noticeError}</p>}
+      {cabinetData.loading && <p role="status">Đang tải tủ đông…</p>}
+      {cabinetData.error && <p role="alert" className="text-destructive">{cabinetData.error}</p>}
+      {!cabinetData.loading && !cabinetData.error && !cabinetData.rows.length && <p>Khu này chưa có tủ đông.</p>}
+      {cabinetData.rows.map(cabinet => (
+        <section key={cabinet.id} className="space-y-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm">
+          <header className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold">{cabinet.name}</h2>
+              <p className="text-sm text-muted-foreground">
+                Thứ tự {cabinet.priority} · {cabinet.active ? "Đang sử dụng" : "Đã ngừng sử dụng"}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => setEditor({ cabinet, isBin: false })}><Pencil aria-hidden="true" /> Sửa tủ</Button>
+              <Button variant="outline" size="sm" onClick={() => setEditor({ cabinet, isBin: true })}><Plus aria-hidden="true" /> Thêm ngăn</Button>
+            </div>
+          </header>
+          {cabinet.bins.length === 0 ? <p className="text-sm text-muted-foreground">Tủ này chưa có ngăn.</p> : (
+            <ul className="divide-y">
+              {cabinet.bins.map(bin => (
+                <li key={bin.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                  <div>
+                    <p className="font-medium">{bin.name} · Size {bin.grade}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {bin.occupied}/{bin.capacity} chỗ đã chiếm · Thứ tự {bin.priority}
+                      {!bin.active && " · Đã ngừng sử dụng"}
+                    </p>
+                  </div>
+                  <Button variant="ghost" size="sm" onClick={() => setEditor({ cabinet, bin, isBin: true })}>Sửa ngăn</Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+      {editor && <ConfigurationEditor areaId={areaId} editor={editor}
+        close={() => setEditor(null)}
+        onSaved={() => { setEditor(null); reload(); }} />}
+    </>
+  );
+}
+
+AreaCabinets.propTypes = { areaId: PropTypes.string.isRequired };
+
+export default function FrozenCabinetManagement() {
+  const { areas, areasLoading, areasError, reloadAreas, selectedArea, setSelectedAreaId } = useSelectedArea();
+  const [search, setSearch] = useSearchParams();
+  const linkedArea = areas.find(item => item.id === search.get("area"));
+  const area = linkedArea ?? selectedArea ?? (areas.length === 1 ? areas[0] : null);
+  function changeArea(event) {
+    setSelectedAreaId(event.target.value);
+    if (search.has("area")) setSearch({}, { replace: true });
+  }
+  return (
+    <PageReveal>
+      <div className="space-y-5">
+        <h1 className="flex items-center gap-2 text-2xl font-semibold"><Snowflake aria-hidden="true" /> Quản lý tủ đông</h1>
+        <label className="grid max-w-sm gap-1.5 text-sm font-medium">
+          Khu nuôi
+          <select className={selectStyle} value={area?.id ?? ""} disabled={areasLoading || !!areasError}
+            onChange={changeArea}>
+            <option value="" disabled>Chọn khu để cấu hình</option>
+            {areas.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        {areasLoading && <p role="status">Đang tải khu nuôi…</p>}
+        {areasError && <div role="alert"><p>Không tải được khu nuôi.</p><Button variant="outline" onClick={reloadAreas}>Thử lại</Button></div>}
+        {!areasLoading && !areasError && area && <AreaCabinets key={area.id} areaId={area.id} />}
+      </div>
+    </PageReveal>
+  );
+}

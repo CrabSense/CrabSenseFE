@@ -72,6 +72,7 @@ export const translations = {
       railManagement: "Camera Rail",
       // 2026-12-01 00:29 (+07): trang này nay gồm cả thiết lập và điều khiển khung.
       railSetup: "Camera Rail",
+      frozenCabinets: "Freezer Management",
       deviceMonitoring: "Device Monitoring",
       waterBenchTechnical: "WaterBench Diagnostics",
       aiManager: "AI Service Manager",
@@ -958,6 +959,7 @@ export const translations = {
       railManagement: "Khung ray camera",
       // 2026-12-01 00:29 (+07): trang này nay gồm cả thiết lập và điều khiển khung.
       railSetup: "Khung ray camera",
+      frozenCabinets: "Quản lý tủ đông",
       deviceMonitoring: "Giám sát thiết bị",
       waterBenchTechnical: "Kỹ thuật WaterBench",
       aiManager: "Quản lý dịch vụ AI",

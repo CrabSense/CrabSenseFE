@@ -10,8 +10,9 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 
 import AccountMenu from "./AccountMenu";
+import FrozenCapacityNoticeLink from "./FrozenCapacityNoticeLink";
 import authService from "../../services/authService";
-import { isSystemAdministratorRole } from "../../constants/roles";
+import { FARM_ADMINISTRATOR_ROLE, isSystemAdministratorRole } from "../../constants/roles";
 import FarmingAreaSelector from "../filters/FarmingAreaSelector";
 import useTranslation from "../../hooks/useTranslation";
 
@@ -30,6 +31,7 @@ const PAGE_TITLE_KEYS = {
   "/simulation-3d": "nav.simulation",
   // 2026-11-30 00:25 (+07): tiêu đề trang xếp hộp khung ray.
   "/rail-setup": "nav.railSetup",
+  "/frozen-cabinets": "nav.frozenCabinets",
   "/settings": "nav.settings",
   // 2026-12-03 02:00 (+07): bổ sung tiêu đề cho các trang còn lại để header không hiện "CrabSense".
   "/alerts": "nav.alertManagement",
@@ -220,6 +222,7 @@ function AdminHeader({ onOpenSidebar }) {
           <Bell size={21} aria-hidden="true" />
         </Link>
 
+        {authService.getStoredUser()?.role === FARM_ADMINISTRATOR_ROLE && <FrozenCapacityNoticeLink />}
         <AccountMenu />
 
         {/* LOGOUT */}
