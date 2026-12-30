@@ -45,10 +45,13 @@ test("Farm Admin dashboard uses scoped RAS cards, not legacy health scores or ab
   const hook=source("../src/hooks/useDashboard.js");
   const grid=source("../src/components/monitoring/environment/EnvironmentGrid.jsx");
   assert.match(dashboard,/!areasLoading\s*&&\s*selectedArea\?\.id\s*===\s*selectedAreaId\s*\?\s*selectedAreaId\s*:\s*null/);
-  assert.match(dashboard,/useRasWater\(waterArea\)/);
-  assert.match(dashboard,/<EnvironmentGrid\s+readings=\{ras\.readings\}\s+now=\{ras\.now\}\s+areaId=\{waterArea\}\s+showDevices=\{false\}/);
+  assert.match(dashboard,/<WaterOverview\s+areaId=\{waterArea\}/);
+  const water=source("../src/components/dashboard/water/useWaterQuality.js");
+  assert.match(water,/explicitArea\(areaId\)/);
+  assert.match(water,/dashboardService\.getWaterQuality\(areaId, range, signal\)/);
+  assert.doesNotMatch(dashboard,/EnvironmentGrid|useRasWater/);
   assert.doesNotMatch(dashboard,/FarmHealthCard|HealthBreakdown|waterQualityScore/);
-  assert.match(hook,/dashboardService\.getOverview\(\s*areaId,\s*periodRange,\s*crabLotId\s*\)/);
+  assert.match(hook,/dashboardService\.getOverview\(\s*areaId,\s*periodRange,\s*crabLotId,\s*signal\s*\)/);
   assert.doesNotMatch(hook,/getMetrics\(|setMetrics\(/);
   assert.match(grid,/showDevices=true/);
   assert.match(grid,/\{showDevices && <EnvironmentCard/);

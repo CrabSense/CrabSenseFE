@@ -1,0 +1,75 @@
+.header {
+  container-type: inline-size;
+  background: #fff;
+  border: 1px solid #d6e9e6;
+  border-radius: 17px;
+  padding: 15px 20px;
+  color: #173955;
+}
+.bar, .info, .badge, .stamp, .period, .warning {
+  display: flex;
+  align-items: center;
+}
+.bar { gap: 16px; flex-wrap: wrap; }
+.bar h1 {
+  font-size: clamp(20px, 2.35cqi, 26px);
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -.035em;
+  margin-right: auto;
+}
+.info { gap: 16px; flex-wrap: wrap; color: #38566d; font-size: 14px; }
+.badge {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 13px;
+  border-radius: 99px;
+  gap: 8px;
+  line-height: 1.35;
+  color: #087740;
+  background-color: #e4f9eb;
+}
+.badge > span { height: 9px; width: 9px; background-color: #09ae55; border-radius: 50%; }
+.badge[data-state="partial"], .warning[data-state="partial"] { color: #95500b; background: #fff6e4; }
+.badge[data-state="partial"] > span { background: #ef8c11; }
+.badge[data-state="offline"], .warning[data-state="offline"] { color: #b42030; background: #fff0f1; }
+.badge[data-state="offline"] > span { background: #dc2844; }
+.badge[data-state="loading"] { background: #eef4f6; color: #49667b; }
+.badge[data-state="loading"] > span { background: #7496a8; }
+.period, .stamp { gap: 7px; padding-left: 16px; border-left: 1px solid #c4d9dc; line-height: 1.35; }
+.period svg, .stamp svg { color: #008678; }
+.stamp time { font-variant-numeric: tabular-nums; font-weight: 610; color: #123450; }
+.header .action {
+  gap: 7px;
+  padding: 0 16px;
+  height: 38px;
+  border-radius: 11px;
+  background: #008477;
+  color: #fff;
+  font-weight: 570;
+}
+.header .action:hover { background: #066f65; }
+.warning { margin-top: 11px; gap: 7px; border-radius: 9px; padding: 8px 11px; font-size: 13px; }
+.warning svg { flex: none; }
+@container (min-width: 861px) and (max-width: 970px) {
+  .info { gap: 10px; font-size: 13px; }
+  .stamp, .period { padding-left: 10px; }
+  .badge { padding: 7px 10px; }
+  .bar { gap: 12px; }
+}
+@container (max-width: 860px) {
+  .info { order: 3; width: 100%; font-size: 13px; gap: 10px; }
+  .bar { gap: 10px; }
+  .stamp, .period { padding-left: 10px; }
+}
+@container (max-width: 580px) {
+  .info { gap: 9px 14px; font-size: 12px; }
+  .badge { font-size: 12px; padding: 5px 9px; }
+  .stamp, .period { padding-left: 0; border-left: none; gap: 5px; }
+  .stamp { order: 3; }
+  .bar h1 { font-size: 18px; }
+  .header .action { font-size: 13px; height: 34px; padding: 0 11px; }
+}
+@media (max-width: 560px) {
+  .header { padding: 12px; }
+}

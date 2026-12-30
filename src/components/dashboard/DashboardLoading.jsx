@@ -6,7 +6,6 @@ export default function DashboardLoading() {
   const { t } = useTranslation();
   return (
     <div role="status" aria-label={t("dashboard.loading")}>
-      <Skeleton className="h-16 w-full rounded-2xl bg-white" />
       <div className={styles.overview}>
         {[0, 1].map((row) => (
           <div key={row} className="mt-4">

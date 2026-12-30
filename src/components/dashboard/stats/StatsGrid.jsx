@@ -1,13 +1,17 @@
-import { Activity, CalendarDays, CircleCheck, Layers } from "lucide-react";
+import { useState } from "react";
+import { Activity, Box, CalendarDays, CircleCheck, FileText, Info, Layers, Scale, TriangleAlert } from "lucide-react";
+import ProductionTodayDrawer from "../production-today/ProductionTodayDrawer";
 import PropTypes from "prop-types";
 import useTranslation from "@/hooks/useTranslation";
 import StatCard from "./StatCard";
+import DeviceDetails from "./DeviceDetails";
+import useDeviceCard from "./useDeviceCard";
 import { cardFormat, known } from "./dashboardCards";
 import styles from "./StatsGrid.module.css";
 
-function Line({ label, value, dot, icon: Icon }) {
+function Line({ label, value, dot, icon: Icon, warn }) {
   return (
-    <div className={styles.line} data-dot={dot}>
+    <div className={styles.line} data-dot={dot} data-warn={warn}>
       {Icon && <Icon aria-hidden="true" />}
       <span>{label}</span>
       {value != null && <strong>{value}</strong>}
@@ -20,6 +24,7 @@ Line.propTypes = {
   value: PropTypes.string,
   dot: PropTypes.string,
   icon: PropTypes.elementType,
+  warn: PropTypes.bool,
 };
 
 function Occupancy({ rate }) {
@@ -37,33 +42,33 @@ function Occupancy({ rate }) {
   );
 }
 
-function Signal({ rate }) {
-  if (!known(rate)) return null;
-  return (
-    <div className={styles.signal} aria-hidden="true">
-      {Array.from({ length: 6 }, (_, i) => (
-        <i key={i} style={{ height: (30 + i * 14) + "%",
-          background: i < Math.round(rate * 6 / 100) ? "#0aab5c" : "#cfe6dc" }} />
-      ))}
-    </div>
-  );
-}
-
 Occupancy.propTypes = { rate: PropTypes.number };
-Signal.propTypes = { rate: PropTypes.number };
 
-export default function StatsGrid({ overview }) {
+export default function StatsGrid({ overview, alertsExpanded, onToggleAlerts, areaId, areas, readOnly, reload }) {
   const { t, language } = useTranslation();
+  const [selection, select] = useState(null);
+  const devices = useDeviceCard(areaId);
   if (!overview) return null;
   const d = overview;
   const { number, percent, date, kg } = cardFormat(language);
+  const tr = (vi, en) => language === "en" ? en : vi;
   const text = (key) => t("dashboard.cards." + key);
   const crabs = (count) => text(count === 1 ? "oneCrab" : "crabUnit");
-  const deviceRate = d.totalDevices > 0 ? d.iotOnlinePercentage : null;
-  const alertTone = d.criticalAlerts > 0 ? "critical" : d.openAlerts > 0 ? "warning" : undefined;
+  const totals = devices.open && !devices.readOnly && devices.data?.deviceTotals
+    && Date.parse(devices.data.asOfUtc) >= Date.parse(d.lastUpdated) ? devices.data.deviceTotals : d;
+  const hasDevices = totals.totalDevices > 0;
+  const deviceRate = hasDevices ? totals.iotOnlinePercentage : null;
+  const open = d.operationalOpenAlerts ?? d.openAlerts;
+  const critical = d.operationalCriticalAlerts ?? d.criticalAlerts;
+  const alertTone = critical > 0 ? "critical" : open > 0 ? "warning" : undefined;
+  const today = (card, count) => ({
+    card, value: number(count), unit: known(count) ? crabs(count) : undefined, onDetail: select,
+    expanded: selection?.card === card, disabled: readOnly || !known(count),
+  });
+  const empty = (count, vi, en) => <Line icon={Info} label={count === 0 ? tr(vi, en) : text("failed")} />;
 
   return (
-    <section className={styles.overview} aria-label={t("dashboard.kpiAria")}>
+    <section className={styles.overview} aria-label={t("dashboard.kpiAria")} data-today-open={!!selection}>
       <h2 className={styles.title}><Activity aria-hidden="true" />{text("current")}</h2>
       <div className={styles.grid}>
         <StatCard card="crabs" value={number(d.livingCrabs)} unit={crabs(d.livingCrabs)}>
@@ -75,15 +80,25 @@ export default function StatsGrid({ overview }) {
           <Line label={text("occupancy")} value={percent(d.occupancyRate)} />
           <Line label={text("available")} value={number(d.availableBoxes)} />
         </StatCard>
-        <StatCard card="alerts" value={number(d.openAlerts)} unit={text("open")} tone={alertTone}>
-          <Line dot="red" label={text("critical")} value={number(d.criticalAlerts)} />
+        <StatCard card="alerts" value={number(open)} unit={text("open")} tone={alertTone}
+          expanded={alertsExpanded} onToggle={onToggleAlerts}>
+          <Line dot="red" label={text("critical")} value={number(critical)} />
           <Line dot="amber" label={text("toReceive")} value={number(d.acknowledgeableAlerts)} />
         </StatCard>
-        <StatCard card="devices" value={number(d.onlineDevices)} unit={"/ " + number(d.totalDevices)}
-          visual={<Signal rate={deviceRate} />}>
-          <Line dot="green" label={text("online")} value={percent(deviceRate)} />
-          <Line dot="red" label={text("offline")} value={number(d.offlineDevices)} />
+        <StatCard card="devices" value={hasDevices ? number(totals.onlineDevices) : "—"}
+          unit={hasDevices ? "/ " + number(totals.totalDevices) + " " + text("online").toLowerCase() : undefined}
+          expanded={devices.open} onToggle={devices.toggle}
+          visual={hasDevices && <b className={styles.rate}>{percent(deviceRate)}</b>}>
+          {hasDevices ? <>
+            <Line dot="red" label={text("offline")} value={number(totals.offlineDevices)} />
+            <Line dot="gray" label={text("unknown")} value={number(totals.unknownDevices)} />
+            {totals.maintenanceDevices > 0 && <Line dot="amber" label={text("maintenance")} value={number(totals.maintenanceDevices)} />}
+            {totals.errorDevices > 0 && <Line dot="purple" label={text("error")} value={number(totals.errorDevices)} />}
+          </> : <Line label={totals.totalDevices === 0 ? t("monitoring.noRegisteredDevices") : text("failed")} />}
         </StatCard>
+      </div>
+      <div id="dashboard-devices" hidden={!devices.open}>
+        {devices.open && <DeviceDetails control={devices} areaId={areaId} areas={areas} />}
       </div>
 
       <h2 className={styles.title}>
@@ -91,22 +106,42 @@ export default function StatsGrid({ overview }) {
         <span>{date(d.lastUpdated)}</span>
       </h2>
       <div className={styles.grid}>
-        <StatCard card="stocking" value={number(d.stockedToday)} unit={crabs(d.stockedToday)}>
-          <Line icon={Layers} label={number(d.stockedLotsToday) + " " + text(d.stockedLotsToday === 1 ? "lot" : "lots")} />
+        <StatCard {...today("stocking", d.stockedToday)}>
+          {d.stockedToday > 0 ? <>
+            <Line icon={Layers} label={number(d.stockedLotsToday) + " " + text(d.stockedLotsToday === 1 ? "lot" : "lots")} />
+            <Line icon={Box} label={number(d.stockedBoxesToday) + tr(" hộp được thả", " boxes stocked")} />
+          </> : empty(d.stockedToday, "Chưa có lượt thả", "No stocking yet")}
         </StatCard>
-        <StatCard card="molting" value={number(d.moltedToday)} unit={crabs(d.moltedToday)}>
-          <Line icon={CircleCheck} label={known(d.moltedToday) ? text("recorded") : "—"} />
+        <StatCard {...today("molting", d.moltedToday)}>
+          {d.moltedToday > 0 ? <>
+            <Line icon={CircleCheck} label={d.moltedAtHarvestToday > 0
+              ? number(d.moltedAtHarvestToday) + tr(" từ thu hoạch", " at harvest") : text("recorded")} />
+            {d.moltsToReviewToday > 0 && <Line icon={TriangleAlert} warn
+              label={number(d.moltsToReviewToday) + tr(" cần đối soát", " to review")} />}
+          </> : empty(d.moltedToday, "Chưa ghi nhận lột", "No molts yet")}
         </StatCard>
-        <StatCard card="harvest" value={number(d.harvestedToday)} unit={crabs(d.harvestedToday)}>
-          <Line label={text("weight")} value={kg(d.harvestWeightTodayKg)} />
+        <StatCard {...today("harvest", d.harvestedToday)}>
+          {known(d.harvestedToday) ? <>
+            <Line icon={Scale} label={d.missingWeightCount > 0 ? tr("Thiếu số cân", "Missing weight") : kg(d.harvestWeightTodayKg)}
+              warn={d.missingWeightCount > 0} />
+            {d.harvestedToday > 0 && <Line icon={FileText} label={d.harvestVouchersToday > 0
+              ? number(d.harvestVouchersToday) + tr(" phiếu", d.harvestVouchersToday === 1 ? " voucher" : " vouchers")
+              : tr("Chưa xác minh phiếu", "Unverified voucher")} />}
+          </> : empty(null)}
         </StatCard>
-        <StatCard card="mortality" value={number(d.deathsToday)} unit={crabs(d.deathsToday)}
-          tone={d.deathsToday > 0 ? "critical" : undefined}>
-          <Line icon={CircleCheck} label={known(d.deathsToday) ? text("confirmed") : "—"} />
+        <StatCard {...today("mortality", d.deathsToday)} tone={d.deathsToday > 0 ? "critical" : undefined}>
+          {d.deathsToday > 0 ? <>
+            <Line icon={CircleCheck} label={number(d.deathsToday) + tr(" đã xác nhận", " confirmed")} />
+            {d.unknownCauseDeathsToday > 0 && <Line icon={Info} label={number(d.unknownCauseDeathsToday)
+              + tr(" chưa rõ nguyên nhân", " unknown cause")} />}
+          </> : empty(d.deathsToday, "Chưa ghi nhận cua chết", "No deaths recorded")}
         </StatCard>
       </div>
+      {selection && <ProductionTodayDrawer {...{ areaId, areas, selection, overview, readOnly, reload }}
+        onClose={() => select(null)} />}
     </section>
   );
 }
 
-StatsGrid.propTypes = { overview: PropTypes.object };
+StatsGrid.propTypes = { areaId: PropTypes.string, areas: PropTypes.array, overview: PropTypes.object,
+  alertsExpanded: PropTypes.bool, onToggleAlerts: PropTypes.func, readOnly: PropTypes.bool, reload: PropTypes.func };

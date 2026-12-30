@@ -1,10 +1,13 @@
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import LotComparison from "../components/analytics/LotComparison";
+import { kpiPath } from "../components/dashboard/stats/productionKpis";
 
 import useAnalytics from "../hooks/useAnalytics";
 import useSelectedArea from "../hooks/useSelectedArea";
 import useTranslation from "../hooks/useTranslation";
-import dashboardService from "../services/dashboardService";
+import useDashboardLots from "../hooks/useDashboardLots";
 
 import PageReveal from "../components/ui/PageReveal";
 
@@ -49,41 +52,36 @@ function getToday() {
 // ============================================
 
 function Analytics() {
-  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  return params.get("view") === "compare-lots" ? <LotComparison /> : <AnalyticsOverview />;
+}
+
+function AnalyticsOverview() {
+  const { t, language } = useTranslation();
 
   const { selectedAreaId } = useSelectedArea();
 
-  const [fromDate, setFromDate] = useState(getDefaultFromDate);
-
-  const [toDate, setToDate] = useState(getToday);
-  const [crabLotId, setCrabLotId] = useState("");
-  const [crabLots, setCrabLots] = useState([]);
-  const [crabLotsError, setCrabLotsError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    dashboardService.getCrabLots()
-      .then((lots) => {
-        if (active) setCrabLots(lots);
-      })
-      .catch((error) => {
-        if (active) setCrabLotsError(error?.message || "Unable to load crab lots.");
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const availableCrabLots = useMemo(
-    () => crabLots.filter((lot) =>
-      !selectedAreaId || lot.farmingAreaIds?.includes(selectedAreaId)
-    ),
-    [crabLots, selectedAreaId],
-  );
+  const { state } = useLocation();
+  const [params, updateParams] = useSearchParams();
+  const from = params.get("fromDate"), to = params.get("toDate");
+  const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+  const range = validDate(from) && validDate(to) && from <= to
+    ? { fromDate: from, toDate: to } : state?.productionRange;
+  const [fromDate, setFromDate] = useState(() => range?.fromDate ?? (params.get("periodType") === "all" ? "" : getDefaultFromDate()));
+  const [toDate, setToDate] = useState(() => range?.toDate ?? getToday());
+  const crabLotId = params.get("lot") ?? state?.crabLotId ?? "";
+  const setCrabLotId = value => {
+    const next = new URLSearchParams(params);
+    next.set("lot", value);
+    updateParams(next, { replace: true });
+  };
+  const { data: availableCrabLots = [], loading: lotsLoading, failed: crabLotsError,
+    reload: reloadLots } = useDashboardLots(selectedAreaId);
   const effectiveCrabLotId = availableCrabLots.some(
     (lot) => lot.id === crabLotId
   ) ? crabLotId : "";
+  const blockedLot = !!crabLotId && !effectiveCrabLotId;
 
   const {
     harvest,
@@ -99,10 +97,11 @@ function Analytics() {
     fromDate,
     toDate,
     crabLotId: effectiveCrabLotId,
+    enabled: !blockedLot,
   });
 
   // INITIAL LOADING
-  if (loading) {
+  if (loading || (blockedLot && lotsLoading)) {
     return (
       <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#153b56]">
         <AnalyticsLoading />
@@ -111,6 +110,11 @@ function Analytics() {
   }
 
   // API ERROR
+  if (blockedLot) return <div role="alert" className="rounded-xl bg-white p-5 text-amber-900">
+    {language === "en" ? "Lot unavailable for this area." : "Lô chưa được xác minh trong khu nuôi này."}
+    <button className="ml-3 text-teal-700" type="button" onClick={reloadLots}>{t("dashboard.refresh")}</button>
+    <button className="ml-3 text-teal-700" type="button" onClick={() => setCrabLotId("")}>{t("dashboard.allCrabLots")}</button>
+  </div>;
   if (error) {
     return (
       <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#153b56]">
@@ -146,7 +150,7 @@ function Analytics() {
             <select
               value={effectiveCrabLotId}
               onChange={(event) => setCrabLotId(event.target.value)}
-              disabled={Boolean(crabLotsError)}
+              disabled={crabLotsError || lotsLoading}
               className="h-10 rounded-lg border border-[#c9dfd9] bg-white px-3 text-sm text-[#153b56] disabled:opacity-60"
             >
               <option value="">{t("dashboard.allCrabLots")}</option>
@@ -158,13 +162,18 @@ function Analytics() {
             </select>
           </label>
 
+          <Link to={kpiPath(selectedAreaId, effectiveCrabLotId, params.get("periodType") || state?.periodType || "month",
+            params.get("period") || state?.periodValue, null, true)} className="py-2 font-medium text-[#007665] hover:underline">
+            {language === "en" ? "Compare lots" : "So sánh lô cua"} →
+          </Link>
+
           <p className="max-w-md text-xs leading-relaxed text-[#526f79]">
             {t("analytics.dateRangeNote")}
           </p>
         </div>
         {crabLotsError && (
           <p role="alert" className="mb-4 text-xs text-red-700">
-            {t("dashboard.crabLotsUnavailable")}: {crabLotsError}
+            {t("dashboard.crabLotsUnavailable")} <button type="button" onClick={reloadLots}>{t("dashboard.refresh")}</button>
           </p>
         )}
       </PageReveal>

@@ -1,14 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {deviceInventory,validCount} from "../src/services/monitoringInventory.js";
+import {deviceInventory,validCount,validDevicePage} from "../src/services/monitoringInventory.js";
+const inventory = (totalCount, onlineCount, offlineCount) => ({
+  totalCount, onlineCount, offlineCount, isOnline: onlineCount > 0,
+  unknownCount: totalCount - onlineCount - offlineCount, maintenanceCount: 0, errorCount: 0,
+});
 test("device inventory distinguishes empty, offline, partial and online",()=>{
   assert.equal(deviceInventory({totalCount:0,onlineCount:0,isOnline:false}).kind,"empty");
   assert.equal(deviceInventory({totalCount:0,onlineCount:0,isOnline:false}).isOnline,null);
-  assert.equal(deviceInventory({totalCount:2,onlineCount:0,isOnline:false}).kind,"offline");
-  assert.equal(deviceInventory({totalCount:2,onlineCount:0,isOnline:false}).percentage,0);
-  assert.equal(deviceInventory({totalCount:2,onlineCount:1,isOnline:true}).percentage,50);
-  assert.equal(deviceInventory({totalCount:2,onlineCount:2,isOnline:true}).kind,"normal");
+  assert.equal(deviceInventory(inventory(2,0,2)).kind,"offline");
+  assert.equal(deviceInventory(inventory(2,0,2)).percentage,0);
+  assert.equal(deviceInventory(inventory(2,1,1)).percentage,50);
+  assert.equal(deviceInventory(inventory(2,2,0)).kind,"normal");
 });
 test("invalid inventory and absent KPI never become a real zero",()=>{
   for(const v of [null,undefined,"",false,"0",NaN,-1,1.5])assert.equal(validCount(v),false);
@@ -20,7 +24,7 @@ test("invalid inventory and absent KPI never become a real zero",()=>{
 test("monitoring uses the same inventory policy for row, filter and scoped header",()=>{
   const src=p=>readFileSync(new URL(p,import.meta.url),"utf8");
   assert.match(src("../src/pages/Monitoring.jsx"),/data\?\.farmingAreaId === waterArea && waterArea/);
-  assert.match(src("../src/components/monitoring/boxes/BoxMonitoringRow.jsx"),/deviceInventory\(box\.devices\)\.isOnline/);
+  assert.match(src("../src/components/monitoring/boxes/BoxMonitoringRow.jsx"),/deviceInventory\(box\.devices\)/);
   assert.match(src("../src/components/monitoring/boxes/BoxMonitoringSection.jsx"),/deviceInventory\(box\.devices\)\.isOnline === false/);
   assert.match(src("../src/components/monitoring/summary/MonitoringSummaryCard.jsx"),/hasValidValue \? value : "—"/);
 });
@@ -31,14 +35,41 @@ test("legacy and nullable assessments never determine operational status or offl
   assert.equal(operationalBoxStatus({status:"maintenance",health:null}),"operationalMaintenance");
   assert.equal(hasRecordedAlerts({alertCount:null}),false);
   assert.equal(hasRecordedAlerts({alertCount:1}),true);
-  const offline={devices:{totalCount:1,onlineCount:0,isOnline:false}};
-  const online={devices:{totalCount:1,onlineCount:1,isOnline:true}};
+  const offline={devices:inventory(1,0,1)};
+  const online={devices:inventory(1,1,0)};
   const unknown={devices:{totalCount:0,onlineCount:0,isOnline:false}};
   assert.equal(offlineBoxCount([offline,online],true,2),1);
   assert.equal(offlineBoxCount([online],true,1),0);
   assert.equal(offlineBoxCount([offline,unknown],true,2),null);
   assert.equal(offlineBoxCount([offline],false,1),null);
   assert.equal(offlineBoxCount([offline],true,2),null);
+});
+test("mixed evidence, error and maintenance do not prove a whole-area outage", () => {
+  const devices = inventory(4, 0, 3);
+  const area = deviceInventory(devices);
+  assert.equal(area.offline, 3);
+  assert.equal(area.unknown, 1);
+  assert.equal(area.percentage, 0);
+  assert.equal(area.isOnline, null);
+  assert.equal(offlineBoxCount([{ devices }], true, 1), null);
+  for (const field of ["errorCount", "maintenanceCount"]) {
+    assert.equal(deviceInventory({ ...devices, [field]: 1, unknownCount: 0 }).isOnline, null);
+  }
+  assert.equal(deviceInventory({ totalCount: 4, onlineCount: 0, isOnline: false }).isOnline, null);
+  assert.equal(deviceInventory({ ...devices, offlineCount: 4 }).kind, "unknown");
+  assert.equal(deviceInventory(inventory(3, 1, 2)).percentage, 33.3);
+});
+
+test("a filtered IoT page must match area, totals and status", () => {
+  const page = { asOfUtc: new Date().toISOString(), page: 1, hasMore: false,
+    deviceTotals: { totalDevices: 4, onlineDevices: 0, offlineDevices: 3, unknownDevices: 1,
+      errorDevices: 0, maintenanceDevices: 0, iotOnlinePercentage: 0 },
+    items: [{ id: "camera", areaId: "a", code: "cam", state: "unknown" }] };
+  assert.equal(validDevicePage(page, "a", 1, "unknown"), true);
+  assert.equal(validDevicePage(page, "b", 1, "unknown"), false);
+  assert.equal(validDevicePage(page, "a", 1, "offline"), false);
+  assert.equal(validDevicePage(page, "a", 1, ""), false);
+  assert.equal(validDevicePage({ ...page, hasMore: true }, "a", 1, "unknown"), false);
 });
 test("monitoring no longer renders legacy score or uses assessment filters",()=>{
   const src=p=>readFileSync(new URL(p,import.meta.url),"utf8");
