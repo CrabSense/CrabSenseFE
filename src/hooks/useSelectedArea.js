@@ -1,5 +1,6 @@
-import { useContext } from "react";
-import { AreaContext } from "../context/AreaContext";
+import { createContext, useContext } from "react";
+
+export const AreaContext = createContext(null);
 
 export default function useSelectedArea() {
   const context = useContext(AreaContext);

@@ -1,4 +1,5 @@
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
+import PropTypes from "prop-types";
 import { useEffect, useRef, useState } from "react";
 
 import { AlertTriangle, Wifi, WifiOff, CircleHelp } from "lucide-react";
@@ -89,7 +90,8 @@ function BoxMonitoringRow({
   // DEVICE AND ALERTS
   // ==========================================
 
-  const deviceOnline = deviceInventory(box.devices).isOnline;
+  const inventory = deviceInventory(box.devices);
+  const deviceOnline = inventory.isOnline;
 
   const alertCount = validCount(box.alertCount) ? box.alertCount : null;
 
@@ -157,17 +159,17 @@ function BoxMonitoringRow({
         {deviceOnline === true ? (
           <div className="flex items-center gap-2 text-xs font-medium text-[#147e75]">
             <Wifi size={15} aria-hidden="true" />
-            {t("monitoring.online")}
+            {inventory.online}/{inventory.total} {t("monitoring.online")}
           </div>
         ) : deviceOnline === false ? (
-          <div className="flex items-center gap-2 text-xs font-medium text-[#526f79]">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#b93838]">
             <WifiOff size={15} aria-hidden="true" />
-            {t("monitoring.offline")}
+            {t("dashboard.cards.offline")}
           </div>
         ) : (
           <div className="flex items-center gap-2 text-xs text-[#526f79]">
             <CircleHelp size={15} aria-hidden="true" />
-            {t("monitoring.unknown")}
+            {inventory.kind === "empty" ? "—" : t("dashboard.cards.unknown")}
           </div>
         )}
       </TableCell>
@@ -190,5 +192,16 @@ function BoxMonitoringRow({
     </TableRow>
   );
 }
+
+BoxMonitoringRow.propTypes = {
+  box: PropTypes.shape({
+    devices: PropTypes.object, alertCount: PropTypes.number, code: PropTypes.string,
+    areaName: PropTypes.string, farmName: PropTypes.string, rowName: PropTypes.string,
+  }).isRequired,
+  rowId: PropTypes.string.isRequired,
+  index: PropTypes.number,
+  alreadyRevealed: PropTypes.bool,
+  onRevealed: PropTypes.func,
+};
 
 export default BoxMonitoringRow;

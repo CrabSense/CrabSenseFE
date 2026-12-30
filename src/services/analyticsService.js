@@ -42,6 +42,8 @@ const buildDateParams = ({
   crabLotId,
 } = {}) => {
   const params = new URLSearchParams();
+  // YYYY-MM-DD values are Vietnam calendar labels shared with the production charts.
+  if (fromDate || toDate) params.set("farmCalendar", "true");
 
   if (areaId) {
     params.set("areaId", areaId);

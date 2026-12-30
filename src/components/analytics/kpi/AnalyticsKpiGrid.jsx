@@ -1,9 +1,11 @@
 import { Activity, PackageCheck, Shell, TrendingUp } from "lucide-react";
+import PropTypes from "prop-types";
 
 import AnalyticsKpiCard from "./AnalyticsKpiCard";
 
 import useTranslation from "../../../hooks/useTranslation";
 import { efficiencyRate } from "../../../services/efficiencyContract.js";
+import { cardFormat } from "../../dashboard/stats/dashboardCards.js";
 
 // ============================================
 // FORMAT DECIMAL METRICS
@@ -41,6 +43,7 @@ function formatCount(value, language) {
 
 function AnalyticsKpiGrid({ survival, harvest, molting, efficiency }) {
   const { t, language } = useTranslation();
+  const { number: formatWeight } = cardFormat(language);
 
   return (
     <section
@@ -78,14 +81,14 @@ function AnalyticsKpiGrid({ survival, harvest, molting, efficiency }) {
         index={1}
         icon={PackageCheck}
         label={t("analytics.harvestWeight")}
-        value={formatMetric(harvest?.totalWeightKg)}
+        value={formatWeight(harvest?.totalWeightKg)}
         numericValue={harvest?.totalWeightKg}
-        formatValue={formatMetric}
+        formatValue={formatWeight}
         suffix="kg"
-        description={`${formatCount(
-          harvest?.totalQuantity,
-          language,
-        )} ${t("analytics.harvestedCrabs")}`}
+        description={harvest?.missingWeightCount > 0
+          ? (language === "en" ? `${harvest.missingWeightCount} missing weights`
+            : `Thiếu cân nặng của ${harvest.missingWeightCount} con`)
+          : `${formatCount(harvest?.totalQuantity, language)} ${t("analytics.harvestedCrabs")}`}
         tone="default"
       />
 
@@ -126,5 +129,13 @@ function AnalyticsKpiGrid({ survival, harvest, molting, efficiency }) {
     </section>
   );
 }
+
+AnalyticsKpiGrid.propTypes = {
+  survival: PropTypes.shape({ survivalRate: PropTypes.number, survivalCrabs: PropTypes.number }),
+  harvest: PropTypes.shape({ totalWeightKg: PropTypes.number, totalQuantity: PropTypes.number,
+    missingWeightCount: PropTypes.number }),
+  molting: PropTypes.shape({ moltingRate: PropTypes.number, moltedCrabs: PropTypes.number }),
+  efficiency: PropTypes.shape({ harvestRate: PropTypes.number }),
+};
 
 export default AnalyticsKpiGrid;

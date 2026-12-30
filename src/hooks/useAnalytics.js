@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import analyticsService from "../services/analyticsService";
 
 export default function useAnalytics({
+  enabled = true,
   farmingAreaId = null,
   fromDate = null,
   toDate = null,
@@ -98,9 +99,10 @@ export default function useAnalytics({
   );
 
   useEffect(() => {
+    if (!enabled) return;
     loadAnalytics(false);
     return () => { generation.current += 1; };
-  }, [loadAnalytics]);
+  }, [loadAnalytics, enabled]);
 
   return {
     harvest: loadedScope === scopeKey ? harvest : null,
@@ -109,7 +111,7 @@ export default function useAnalytics({
     molting: loadedScope === scopeKey ? molting : null,
     efficiency: loadedScope === scopeKey ? efficiency : null,
 
-    loading,
+    loading: enabled && loading,
     refreshing,
     error,
 

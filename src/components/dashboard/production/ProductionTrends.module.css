@@ -1,0 +1,116 @@
+.layout { container: production-layout / inline-size; margin: 1.5rem 0; min-width: 0; }
+.panel {
+  container: production / inline-size;
+  border: 1px solid #cae2e3;
+  border-radius: 1.05rem;
+  padding: 1.25rem;
+  background: white;
+  color: #102f4e;
+  font-size: .94rem;
+  font-variant-numeric: tabular-nums;
+  --teal: #007f71;
+  --line: #d6e5ea;
+}
+.panel svg { flex-shrink: 0; }
+.panel :is(a,button):focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+.panel button { cursor: pointer; }
+.panel button:disabled { cursor: default; }
+.heading { display: grid; grid-template-columns: 1fr auto; gap: 1rem; margin-bottom: 1.1rem; align-items: center; }
+.heading h2, .heading a, .ranges, .card h3, .dates, .mean, .legend, .legend button, .empty,
+.detailLink, .tooltip div { display: flex; align-items: center; gap: .5rem; }
+.heading h2, .card h3 { font-size: 1.24rem; line-height: 1.35; letter-spacing: -.023em; font-weight: 630; gap: .65rem; }
+.heading h2 { font-size: 1.45rem; flex-wrap: wrap; }
+.heading h2 svg, .card h3 svg, .mean svg { color: var(--teal); }
+.heading h2 svg { width: 1.8rem; height: 1.8rem; }
+.scope { color: #007765; background: #def8ef; font-size: .9rem; padding: .35rem .65rem; border-radius: .55rem; letter-spacing: 0; }
+.heading a, .detailLink { color: var(--teal); font-weight: 590; gap: .25rem; margin-left: auto; }
+.heading a { grid-column: 2; grid-row: 1; }
+.heading a:hover, .detailLink:not(:disabled):hover { text-decoration: underline; }
+.dates { color: #345369; font-weight: 500; grid-row: 2; }
+.ranges { gap: 0; border: 1px solid #c5dae0; border-radius: .65rem; grid-column: 2; grid-row: 2; }
+.ranges button { min-width: 5.7rem; padding: .48rem .9rem; font-weight: 530; border-radius: .55rem; }
+.ranges button:hover { background: #eaf9f5; }
+.ranges button[aria-pressed="true"] { background: var(--teal); color: white; font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .9rem; }
+.card { display: flex; flex-direction: column; border: 1px solid #cbdee5; border-radius: .9rem;
+  padding: 1.05rem clamp(.85rem,1.5cqi,1.4rem) .9rem; min-width: 0; }
+.card h3 { padding-bottom: .85rem; }
+.metrics, .yield { border-block: 1px solid var(--line); display: grid; min-height: 5.5rem; align-items: center;
+  grid-template-columns: repeat(2, minmax(0,1fr)); margin-bottom: .55rem; }
+.metrics { grid-template-columns: 1.25fr 1fr .94fr; }
+.metrics button, .yield button { display: grid; padding: .18rem; min-height: 3.2rem; gap: .22rem;
+  text-align: center; align-items: center; font-size: clamp(.81rem,1.45cqi,.92rem); font-weight: 520; }
+.metrics button + button, .yield button + button { border-left: 1px solid var(--line); }
+.metrics strong, .yield strong { font-size: clamp(1.18rem,2.25cqi,1.66rem); letter-spacing: -.025em; line-height: 1.18; font-weight: 660; }
+.yield button:first-child strong { color: var(--teal); }
+.metrics button:not(:disabled):hover, .yield button:not(:disabled):hover { background: #f3fbfa; }
+.plot { width: 100%; height: clamp(14rem,30dvh,17rem); min-width: 0; position: relative; margin: 1.45rem 0 .5rem; }
+.plot > span { position: absolute; top: -1.25rem; left: .38rem; font-size: .85rem; }
+.plot :global(.recharts-wrapper):focus-visible { outline: 2px solid #028777; border-radius: .5rem; }
+.tooltip {
+  padding: .6rem .8rem; background: #fff; border: 1px solid #c8d6df; border-radius: .72rem;
+  box-shadow: 0 4px 14px #1230471b; font-size: .82rem; line-height: 1.5;
+}
+.tooltip strong { font-size: .89rem; font-weight: 650; }
+.tooltip div { margin-top: .12rem; }
+.tooltip i { border-radius: 50%; width: .65rem; height: .65rem; }
+.tooltip b { margin-left: auto; padding-left: .55rem; font-weight: 550; }
+.legend, .empty { justify-content: center; text-align: center; }
+.legend { flex: 1; gap: .16rem .85rem; padding: .32rem 0; font-size: .85rem; }
+.legend button { padding-block: .36rem; gap: .4rem; }
+.legend button:disabled { cursor: default; }
+.legend button[aria-pressed="false"] { color: #667886; text-decoration: line-through; }
+.legend button[aria-pressed="false"] i { opacity: .36; }
+.legend i { display: inline-block; width: .95rem; height: .78rem; background: #00ad8a; border-radius: .18rem; }
+.legend button i { width: 1.65rem; height: 0; position: relative; border-top: 2px solid; background: none; }
+.legend button i::after {
+  content: ""; position: absolute; background: white; border: 2px solid;
+  width: .62rem; height: .62rem; border-radius: 50%; left: 50%; top: -1px; transform: translate(-50%,-50%);
+}
+.legend i[data-kind="harvestedCount"] { border-top-style: dashed; }
+.legend i[data-kind="harvestedCount"]::after { background: currentColor; }
+.legend i[data-kind="deathCount"]::after { border-radius: 1px; transform: translate(-50%,-50%) rotate(45deg); }
+
+.plot[data-interactive="true"] :global(.recharts-wrapper) { cursor: pointer; }
+.tooltip small { display: block; color: var(--teal); margin-top: .45rem; }
+.legend { flex-wrap: wrap; }
+.mean { font-size: .9rem; padding-block: .46rem; border-top: 1px solid var(--line); }
+.mean strong { font-weight: 590; margin-left: auto; text-align: right; }
+.detailLink { margin-top: .85rem; font-size: .93rem; }
+.detailLink:disabled { opacity: .45; }
+.warning { font-size: .85rem; color: #915312; padding: .25rem 0 .6rem; }
+.empty { flex: 1; min-height: 10rem; color: #50697d; padding: 1rem; flex-direction: column; }
+.empty svg { color: #7ea49e; }
+@container production-layout (min-width: 69rem) {
+  .layout[data-open="true"] > .panel { margin-right: clamp(26rem, 33vw, 35rem); }
+}
+@container production (max-width: 870px) {
+  .grid { gap: .72rem; }
+  .legend { font-size: .78rem; column-gap: .55rem; }
+  .legend button i { width: 1.15rem; }
+  .card h3 { font-size: 1.1rem; }
+  .mean { font-size: .85rem; }
+}
+@container production (max-width: 735px) {
+  .grid { grid-template-columns: minmax(0,1fr); }
+  .ranges button { min-width: 4.4rem; padding-inline: .6rem; }
+}
+@container production (max-width: 540px) {
+  .heading { gap: .8rem .4rem; }
+  .heading h2 { grid-column: 1 / -1; font-size: 1.22rem; gap: .45rem; }
+  .heading a { grid-row: 2; font-size: .84rem; }
+  .dates { font-size: .8rem; gap: .25rem; }
+  .scope { font-size: .78rem; }
+  .ranges { grid-row: 3; grid-column: 1 / -1; }
+  .ranges button { flex: 1; padding: .55rem .25rem; font-size: .84rem; }
+  .metrics button, .yield button { font-size: .78rem; line-height: 1.2; }
+  .plot { height: 12.8rem; }
+  .card { padding-inline: .65rem; }
+}
+@container production (max-width: 310px) {
+  .dates, .heading a { grid-column: 1 / -1; }
+  .heading a { grid-row: 3; margin: 0; }
+  .ranges { grid-row: 4; }
+  .metrics strong, .yield strong { font-size: 1rem; }
+}
+@media (max-width: 600px) { .panel { padding: .85rem; } }

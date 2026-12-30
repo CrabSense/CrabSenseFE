@@ -24,3 +24,11 @@ export function cardFormat(language) {
       : "—";
   return { number, percent, kg, date };
 }
+
+export function displayName(row) {
+  // Use the physical identifier, never a page-dependent index for two similar boards.
+  const board = /^waterbench-(master|slave)-([a-f0-9]{12})$/i.exec(row.code);
+  if (!board) return row.deviceKind === "camera" ? row.code : row.deviceName || row.code;
+  const model = board[1].toLowerCase() === "master" ? "Master" : "Slave";
+  return "WaterBench " + model + " · " + board[2].slice(-4).toUpperCase();
+}

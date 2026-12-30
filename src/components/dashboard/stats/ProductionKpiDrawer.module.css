@@ -1,0 +1,36 @@
+.lot { color: var(--muted); margin-top: .16rem; }
+.drawer header img { width: 86%; mix-blend-mode: multiply; }
+.drawer:focus { outline: none; }
+@media (min-width: 481px) and (min-height: 900px) {
+  .drawer.drawer { font-size: 1rem; }
+  .drawer.drawer header h2 { font-size: 1.52rem; }
+  .drawer.drawer .warning { font-size: 1rem; }
+  .drawer.drawer .warning strong { font-size: 1.3rem; }
+  .drawer.drawer .stats strong { font-size: 1.34rem; }
+  .drawer.drawer [role="group"] { margin-block: 1.45rem 1rem; }
+  .drawer.drawer [role="group"] button { font-size: .95rem; padding: .56rem .3rem; }
+  .drawer.drawer summary { padding-block: 1rem; }
+  .drawer.drawer summary strong { font-size: 1.06rem; }
+}
+.warning { display: flex; align-items: flex-start; gap: .68rem; background: #fff9ed; border: 1px solid #f5d296;
+  border-radius: .9rem; padding: .92rem; font-size: .92rem; }
+.warning svg, .warning strong, .stats[data-review="true"] div:last-child strong { color: #a45a04; }
+.warning strong { display: block; font-size: 1.16rem; line-height: 1.25; font-weight: 640; margin-bottom: .3rem; }
+.explain { color: var(--muted); font-size: .88rem; padding-top: .66rem; }
+.stats { display: flex; padding: .85rem 0; border: 1px solid #cbdfe8; border-radius: .9rem; margin-top: .8rem; }
+.stats div { flex: 1; min-width: 0; padding-inline: .85rem; font-size: .9rem; }
+.stats div + div { border-left: 1px solid var(--line); }
+.stats strong { display: block; font-size: 1.18rem; font-weight: 660; margin-top: .12rem; }
+.late, .label { display: inline-flex; gap: .3rem; align-items: center; font-size: .85rem; font-weight: 590; }
+.late { color: #95510c; background: #fff4d9; border-radius: 2rem; padding: .32rem .58rem; }
+.label { color: #007465; text-align: right; max-width: 36%; }
+.label[data-status="dead"] { color: #cd253a; }
+.label:is([data-status="missing"],[data-status="unweighed"],[data-status="unrecorded"]) { color: #93510d; }
+@media(max-width: 480px) {
+  .warning { font-size: .86rem; padding: .68rem; }
+  .warning strong { font-size: 1.04rem; }
+  .stats div { padding-inline: .48rem; font-size: .78rem; }
+  .stats strong { font-size: .96rem; }
+  .late { font-size: .75rem; padding: .24rem .38rem; gap: .2rem; }
+  .label { font-size: .78rem; }
+}
