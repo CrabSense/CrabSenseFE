@@ -16,6 +16,9 @@ const sources = {
   "harvest-assignment": ["Phân công thu hoạch", "Harvest assignment"],
 };
 const reasons = {
+  waterbench_camera_failed: ["Không xác minh được ảnh", "Image verification failed"],
+  waterbench_camera_stale: ["Quá hạn kiểm tra camera", "Camera check overdue"],
+  waterbench_camera_unverified: ["Chưa có ảnh xác minh", "No verified image yet"],
   heartbeat_timeout: ["Quá hạn tín hiệu kết nối", "Heartbeat timeout"],
   status_changed: ["Thay đổi trạng thái kết nối", "Connection status changed"],
   upstream_kiosk_offline: ["Kiosk mất kết nối", "Kiosk offline"],

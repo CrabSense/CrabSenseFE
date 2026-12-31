@@ -1,7 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { cardFormat, cardIcons } from "../src/components/dashboard/stats/dashboardCards.js";
+import { cardFormat, cardIcons, devicePresentation } from "../src/components/dashboard/stats/dashboardCards.js";
+
+test("only verified WaterBench images are labeled as live camera evidence", () => {
+  const at = "2026-12-31T10:00:00Z";
+  const row = { code: "CAM_WATER_BEND", deviceKind: "camera", state: "online", occurredAt: at, cameraProbedAt: at };
+  assert.equal(devicePresentation(row).note, "cameraVerified");
+  assert.equal(devicePresentation({ ...row, cameraProbedAt: null }).note, null);
+  assert.equal(devicePresentation({ ...row, deviceKind: "controller" }).note, null);
+  assert.equal(devicePresentation({ ...row, code: "OTHER" }).note, null);
+  assert.equal(devicePresentation({ ...row, state: "offline", reasonCode: "waterbench_camera_stale" }).note,
+    "waterbench_camera_stale");
+  const failure = devicePresentation({ ...row, state: "error", reasonCode: "waterbench_camera_failed" });
+  assert.equal(failure.status, "cameraError");
+  assert.equal(failure.note, "waterbench_camera_failed");
+});
 
 test("all eight overview cards have their own SVG in public/icons", () => {
   const icons = Object.values(cardIcons);
