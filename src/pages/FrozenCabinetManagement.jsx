@@ -10,7 +10,6 @@ import PageReveal from "@/components/ui/PageReveal";
 import useSelectedArea from "../hooks/useSelectedArea";
 import fetchAPI from "../services/api";
 
-const sizes = ["XS", "S", "M", "L", "XL", "XXL", "A", "B", "C"];
 const selectStyle = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
 
 async function cabinetRequest(areaId, path = "", options = {}) {
@@ -34,11 +33,12 @@ function ConfigurationEditor({ areaId, editor, close, onSaved }) {
     const name = String(form.get("name")).trim();
     const priority = Number(form.get("priority"));
     const capacity = Number(form.get("capacity"));
-    const grade = form.get("grade");
+    const binCount = Number(form.get("binCount"));
 
     if (!name || !Number.isInteger(priority) ||
-      (isBin && (!grade || !Number.isInteger(capacity) || capacity < 1))) {
-      setError("Nhập tên, thứ tự, size và sức chứa hợp lệ.");
+      ((isBin || !row) && (!Number.isInteger(capacity) || capacity < 1)) ||
+      (!isBin && !row && (!Number.isInteger(binCount) || binCount < 1 || binCount > 1000))) {
+      setError("Kiểm tra tên, thứ tự, số ngăn và sức chứa.");
       return;
     }
 
@@ -52,7 +52,7 @@ function ConfigurationEditor({ areaId, editor, close, onSaved }) {
           name,
           priority,
           active: form.get("active") === "on",
-          ...(isBin ? { grade, capacity } : {}),
+          ...(isBin ? { capacity } : row ? {} : { binCount, binCapacity: capacity }),
         }),
       });
       onSaved();
@@ -77,19 +77,17 @@ function ConfigurationEditor({ areaId, editor, close, onSaved }) {
             <label className="grid gap-1.5">Thứ tự lấp đầy
               <Input name="priority" type="number" step="1" required defaultValue={row?.priority ?? 0} />
             </label>
-            {isBin && (
+            {!isBin && !row && (
+              <label className="grid gap-1.5">Số lượng ngăn
+                <Input name="binCount" type="number" min="1" max="1000" step="1" required />
+              </label>
+            )}
+            {(isBin || !row) && (
               <>
-                <label className="grid gap-1.5">Size cua
-                  <select name="grade" className={selectStyle} required defaultValue={bin?.grade ?? ""}>
-                    <option value="" disabled>Chọn size</option>
-                    {[...new Set([...sizes, ...(bin?.grade ? [bin.grade] : [])])].map(size => (
-                      <option key={size} value={size}>{size}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="grid gap-1.5">Sức chứa (con)
+                <label className="grid gap-1.5">{isBin ? "Sức chứa (con)" : "Sức chứa mỗi ngăn (con)"}
                   <Input name="capacity" type="number" min="1" step="1" required defaultValue={bin?.capacity} />
                 </label>
+                <p className="text-sm text-muted-foreground">Hệ thống tự phân theo lô, loại và size cua. Ngăn đã trống có thể nhận nhóm cua khác.</p>
               </>
             )}
             <label className="flex items-center gap-2">
@@ -122,7 +120,7 @@ ConfigurationEditor.propTypes = {
       name: PropTypes.string.isRequired,
       priority: PropTypes.number.isRequired,
       active: PropTypes.bool.isRequired,
-      grade: PropTypes.string.isRequired,
+      grade: PropTypes.string,
       capacity: PropTypes.number.isRequired,
     }),
     isBin: PropTypes.bool.isRequired,
@@ -204,6 +202,8 @@ function AreaCabinets({ areaId }) {
               <h2 className="text-lg font-semibold">{cabinet.name}</h2>
               <p className="text-sm text-muted-foreground">
                 Thứ tự {cabinet.priority} · {cabinet.active ? "Đang sử dụng" : "Đã ngừng sử dụng"}
+                {" · "}{cabinet.bins.length} ngăn · {cabinet.bins.reduce((sum, bin) => sum + bin.occupied, 0)}/
+                {cabinet.bins.reduce((sum, bin) => sum + bin.capacity, 0)} chỗ đã chiếm
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -216,7 +216,10 @@ function AreaCabinets({ areaId }) {
               {cabinet.bins.map(bin => (
                 <li key={bin.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                   <div>
-                    <p className="font-medium">{bin.name} · Size {bin.grade}</p>
+                    <p className="font-medium">{bin.name} · {bin.occupied === 0 ? "Trống" : [
+                      bin.isSoftshell == null ? null : bin.isSoftshell ? "Cua lột" : "Cua thịt",
+                      bin.grade && "Size " + bin.grade, bin.lotCode,
+                    ].filter(Boolean).join(" · ")}</p>
                     <p className="text-sm text-muted-foreground">
                       {bin.occupied}/{bin.capacity} chỗ đã chiếm · Thứ tự {bin.priority}
                       {!bin.active && " · Đã ngừng sử dụng"}
