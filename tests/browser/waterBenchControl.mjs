@@ -23,7 +23,7 @@ try{
  const captureHash=createHash("sha256").update(jpeg).digest("hex");
  page.on("pageerror",e=>errors.push(e.message));
  await page.addInitScript(({area})=>{
-  localStorage.setItem("crabsense:selectedFarmingAreaId",area);
+  localStorage.setItem("crabsense:selectedFarmingAreaId:"+area,area);
   localStorage.setItem("crabsense-settings",JSON.stringify({language:"en",refreshInterval:30,alertsEnabled:true}));
  },{area});
  await page.route("**/api/**",async route=>{

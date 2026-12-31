@@ -1,5 +1,6 @@
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { Activity, Waves, Inbox } from "lucide-react";
+import PropTypes from "prop-types";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -119,7 +120,10 @@ function MoltingPanel({ report }) {
         {
           key: "moltingAmongHarvestedRate",
           value: data.moltingAmongHarvestedRate,
-          formatValue: formatPrecisePercentage,
+          formatValue: data.pendingReconciliationCount > 0
+            ? () => language === "en" ? `${data.pendingReconciliationCount} to review`
+              : `${data.pendingReconciliationCount} con cần đối soát`
+            : formatPrecisePercentage,
         },
       ]
     : [];
@@ -252,4 +256,9 @@ function MoltingPanel({ report }) {
   );
 }
 
+MoltingStatItem.propTypes = {
+  label: PropTypes.string, value: PropTypes.number, language: PropTypes.string,
+  index: PropTypes.number, formatValue: PropTypes.func,
+};
+MoltingPanel.propTypes = { report: PropTypes.shape({ byAreas: PropTypes.array }) };
 export default MoltingPanel;

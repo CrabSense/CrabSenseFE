@@ -28,7 +28,7 @@ function estimateFixture(batch,analyte="NO2",unit="mg/L NO2"){
 const no2=estimateFixture(batch),nh3=estimateFixture(batch,"NH3","mg/L TAN-N");
 let invalidEvidence=false,corruptImage=false,uploadedImage=null,uploadBody=null,partial=false,remainder=null;
 
-const base="http://127.0.0.1:5173";
+const base=process.env.WB_TEST_BASE||"http://127.0.0.1:5173";
 let sent=null,calibration=null,ammonia=null,review=null,publication=null,recoveryReads=0;
 let page,diagnosticPage;
 let releaseCalibration;
@@ -50,7 +50,7 @@ try{
  page.on("pageerror",e=>pageErrors.push(e.message));
  page.on("requestfailed",r=>{if(r.failure()?.errorText!=="net::ERR_ABORTED")requestFailures.push({url:r.url(),error:r.failure()?.errorText});});
  await page.addInitScript(({area})=>{
-   localStorage.setItem("crabsense:selectedFarmingAreaId",area);
+   localStorage.setItem("crabsense:selectedFarmingAreaId:"+area,area);
    localStorage.setItem("crabsense-settings",JSON.stringify({language:"en",refreshInterval:30,alertsEnabled:true}));
    sessionStorage.clear();
  },{area});
@@ -310,7 +310,7 @@ try{
  const forbiddenFarmRequests=[];
  farm.on("request",r=>{if(new URL(r.url()).pathname.startsWith("/api/system/water-bench"))forbiddenFarmRequests.push(r.method()+" "+r.url());});
  await farm.addInitScript(({area})=>{
-   localStorage.setItem("crabsense:selectedFarmingAreaId",area);
+   localStorage.setItem("crabsense:selectedFarmingAreaId:"+area,area);
    localStorage.setItem("crabsense-settings",JSON.stringify({language:"en",refreshInterval:30,alertsEnabled:true}));
  },{area});
  await farm.route("**/api/**",route=>{

@@ -2,7 +2,7 @@ import PropTypes from "prop-types";
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 import { useEffect,useMemo,useState } from "react";
 import { Box,FlaskConical,RefreshCw } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import useSelectedArea from "../hooks/useSelectedArea";
 import useTranslation from "../hooks/useTranslation";
 import authService from "../services/authService";
@@ -39,6 +39,9 @@ function ScopeWorkspace({areaId,language}) {
   const [stationRevision,setStationRevision]=useState(0);
   const [batchRevision,setBatchRevision]=useState(0);
   const [overview,setOverview]=useState({loading:true,batches:[],station:null,error:null});
+  const [params]=useSearchParams();
+  const target=params.get("farmingAreaId")===areaId ? params.get("waterBatch") : null;
+  const analyte=target ? params.get("analyte") : null;
   const [selected,setSelected]=useState("");
   const [detail,setDetail]=useState({loading:false,error:null,data:null});
   const batch=useMemo(()=>{
@@ -54,10 +57,18 @@ function ScopeWorkspace({areaId,language}) {
       if(!active)return;
       if(!Array.isArray(batches))throw new Error("Invalid batch list");
       setOverview({loading:false,refreshing:false,station,batches,error:null,loadedRevision:stationRevision});
-      setSelected(previous=>batches.some(b=>batchKey(b)===previous)?previous:(batches.length?batchKey(batches[0]):""));
+      setSelected(previous=>{
+        const requested=previous||target;
+        if(requested&&batches.some(b=>batchKey(b)===requested))return requested;
+        return !target&&batches.length?batchKey(batches[0]):"";
+      });
     }).catch(error=>{if(active)setOverview(previous=>({...previous,loading:false,refreshing:false,error:error.message}));});
     return ()=>{active=false;controller.abort();};
-  },[areaId,stationRevision]);
+  },[areaId,stationRevision,target]);
+  useEffect(()=>{
+    if(target&&selected===target&&!overview.loading)
+      document.getElementById("bench-batch")?.scrollIntoView({block:"center"});
+  },[target,selected,overview.loading]);
   useEffect(()=>{
     const controller=new AbortController();
     let active=true;
@@ -105,6 +116,7 @@ function ScopeWorkspace({areaId,language}) {
         <label className="block font-semibold" htmlFor="bench-batch">{tr("Phiên phân tích","Analysis batch")}</label>
         {overview.batches.length===0?<p className="mt-2">{tr("Chưa có phiên.","No batches.")}</p>:
           <select id="bench-batch" className={field+" mt-3 w-full"} value={selected} onChange={e=>setSelected(e.target.value)}>
+            {!selected&&<option value="">{tr("Không tìm thấy phiên đã chọn","Selected batch unavailable")}</option>}
             {overview.batches.map(b=><option key={batchKey(b)} value={batchKey(b)}>{b.firmwareBatchId} · {b.start?.mode??"—"} · {new Date(b.createdAt).toLocaleString(en?"en-GB":"vi-VN")}</option>)}
           </select>}
       </section>
@@ -118,7 +130,7 @@ function ScopeWorkspace({areaId,language}) {
           <p className="mt-2 text-sm">{tr("Biên nhận","Receipts")}: {display(data.receipts?.total)} · {tr("Ảnh","Images")}: {display(data.receipts?.mediaCount)}</p>
         </section>
         <div className="grid gap-3 lg:grid-cols-3">
-          {channels(data.results,data.readiness,data.retry,data.reviews).map(c=><section key={c.analyte} className={panel}>
+          {channels(data.results,data.readiness,data.retry,data.reviews).map(c=><section key={c.analyte} className={panel+(selected===target&&analyte===c.analyte?" ring-2 ring-teal-600":"")}>
             <h3 className="text-xl font-semibold">{c.analyte}</h3>
             <p className="mt-3 text-2xl font-semibold">{display(c.estimate)} {c.unit??""}</p>
             {c.estimate!=null&&<p className="mt-2 text-sm text-amber-800">{tr("Ước tính, chưa xác thực hóa học.","Estimate, not chemically validated.")}</p>}
@@ -138,6 +150,7 @@ function ScopeWorkspace({areaId,language}) {
 }
 export default function WaterBenchWorkspace() {
   const {areas,selectedAreaId,setSelectedAreaId,areasLoading,areasError}=useSelectedArea();
+  const [params]=useSearchParams();
   const {language}=useTranslation();
   const en=language==="en";
   const area=areas.find(x=>x.id===selectedAreaId);
@@ -154,7 +167,7 @@ export default function WaterBenchWorkspace() {
       {areas.map(a=><option key={a.id} value={a.id}>{a.name??a.code??a.id}</option>)}
     </select>
     {areasError&&<p role="alert" className="text-red-300">{String(areasError)}</p>}
-    {area&&<ScopeWorkspace key={area.id} areaId={area.id} language={language}/>}
+    {area&&<ScopeWorkspace key={area.id+":"+(params.get("waterBatch")||"")} areaId={area.id} language={language}/>}
   </div>;
 }
 

@@ -1,99 +1,79 @@
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import useSelectedArea from "../hooks/useSelectedArea";
+import { useDashboardRefresh } from "../hooks/useDashboardRefresh";
 import useDashboard from "../hooks/useDashboard";
-import useRasWater from "../hooks/useRasWater";
-import dashboardService from "../services/dashboardService";
-import {
-  currentDashboardPeriodValue,
-  getDashboardPeriodRange,
-} from "../utils/dashboardPeriod";
+import { currentDashboardPeriodValue } from "../utils/dashboardPeriod";
 
 import PageReveal from "../components/ui/PageReveal";
 
 import DashboardHeader from "../components/dashboard/DashboardHeader";
+import DashboardAlerts from "../components/dashboard/DashboardAlerts";
+import MoltingReviewPanel from "../components/dashboard/molting-review/MoltingReviewPanel";
+import AreaStatusPanel from "../components/dashboard/area-status/AreaStatusPanel";
+import ProductionTrendsPanel from "../components/dashboard/production/ProductionTrendsPanel";
+import SectionState from "../components/dashboard/states/SectionState";
+import states from "../components/dashboard/states/SectionState.module.css";
 import DashboardLoading from "../components/dashboard/DashboardLoading";
 import DashboardError from "../components/dashboard/DashboardError";
 
 import StatsGrid from "../components/dashboard/stats/StatsGrid";
 import KpiSummary from "../components/dashboard/stats/KpiSummary";
+import RecentActivities from "../components/dashboard/activities/RecentActivities";
 
-import EnvironmentGrid from "../components/monitoring/environment/EnvironmentGrid";
+import WaterOverview from "../components/dashboard/water/WaterOverview";
+import RasEquipmentOverview from "../components/dashboard/ras-equipment/RasEquipmentOverview";
 
 function Dashboard() {
-  // Mặc định hiển thị toàn bộ dữ liệu; tuần/tháng chỉ áp dụng khi người dùng chọn.
-  const [periodType, setPeriodType] = useState("all");
-  const [periodValue, setPeriodValue] = useState("");
-  const [crabLotId, setCrabLotId] = useState("");
-  const [crabLots, setCrabLots] = useState([]);
-  const [crabLotsLoading, setCrabLotsLoading] = useState(true);
-  const [crabLotsError, setCrabLotsError] = useState(null);
-  useEffect(() => {
-    let active = true;
-    dashboardService.getCrabLots()
-      .then((lots) => {
-        if (active) setCrabLots(lots);
-      })
-      .catch((err) => {
-        if (active) setCrabLotsError(err?.message || "Unable to load crab lots.");
-      })
-      .finally(() => {
-        if (active) setCrabLotsLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-  const { selectedAreaId, selectedArea, areasLoading } = useSelectedArea();
-  const availableCrabLots = crabLots.filter((lot) =>
-    !selectedAreaId || lot.farmingAreaIds?.includes(selectedAreaId)
-  );
-  const effectiveCrabLotId = availableCrabLots.some(
-    (lot) => lot.id === crabLotId
-  ) ? crabLotId : "";
+  const [alertsExpanded, setAlertsExpanded] = useState(true);
+  const [params, setParams] = useSearchParams();
+  const periodType = ["week", "all"].includes(params.get("periodType")) ? params.get("periodType") : "month";
+  const productionRange = ["7d", "12m"].includes(params.get("range")) ? params.get("range") : "30d";
+  const periodValue = periodType === "all" ? "" : params.get("period") ?? currentDashboardPeriodValue(periodType);
+  const crabLotId = params.get("lot") || "";
+  const { selectedAreaId, selectedArea, setSelectedAreaId, areasLoading, areas } = useSelectedArea();
+  const { refresh, denied } = useDashboardRefresh();
+  const returnToStatus = useRef(false);
   const waterArea = !areasLoading && selectedArea?.id === selectedAreaId ? selectedAreaId : null;
-  const ras = useRasWater(waterArea);
-  const periodRange = useMemo(
-    () => periodType === "all"
-      ? null
-      : getDashboardPeriodRange(periodType, periodValue),
-    [periodType, periodValue]
-  );
 
-  const {
-    overview,
-    loading,
-    refreshing,
-    error,
-    reload,
-  } = useDashboard(selectedAreaId, periodRange, effectiveCrabLotId);
+  const query = useDashboard(selectedAreaId);
+  const { overview, loading, refreshing } = query;
+  const refreshAll = () => refresh();
+  const refreshAlerts = () => refresh(["overview", "areas", "areaDetail", "molting", "moltDetail", "activities", "notifications", "water", "ras", "devices"]);
 
-  function changePeriodType(nextType) {
-    setPeriodType(nextType);
-    setPeriodValue(
-      nextType === "all"
-        ? ""
-        : currentDashboardPeriodValue(nextType)
-    );
+  useEffect(() => {
+    if (!returnToStatus.current || loading || !overview) return;
+    const frame = requestAnimationFrame(() => {
+      const panel = document.getElementById("dashboard-area-status");
+      panel?.focus({ preventScroll: true });
+      panel?.scrollIntoView({ block: "start" });
+      returnToStatus.current = false;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loading, overview]);
+
+  function changeAreaFromStatus(id) {
+    returnToStatus.current = true;
+    setSelectedAreaId(id);
   }
 
-  if (loading) {
-    return (
-      <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#153b56]">
-        <DashboardLoading />
-      </main>
-    );
+  function changeFilters(changes) {
+    const next = new URLSearchParams(params);
+    next.set("farmingAreaId", selectedAreaId || "all");
+    for (const [key, value] of Object.entries(changes)) {
+      if (value == null) next.delete(key);
+      else next.set(key, value);
+    }
+    setParams(next, { replace: true });
   }
 
-  if (error) {
+  if (denied) {
     return (
       <main className="mx-auto w-full min-w-0 max-w-[1600px] text-[#153b56]">
-        <DashboardError
-          message={error}
-          onRetry={reload}
-        />
+        <DashboardHeader onRefresh={refreshAll} />
+        <DashboardError onRetry={refreshAll} />
       </main>
     );
   }
@@ -103,43 +83,69 @@ function Dashboard() {
       {/* 1. DASHBOARD HEADER */}
       <PageReveal delay={0}>
         <DashboardHeader
-          lastUpdated={overview?.lastUpdated}
-          onRefresh={reload}
-          refreshing={refreshing}
+          lastUpdated={overview?.asOfUtc ?? overview?.lastUpdated}
+          unavailable={overview?.unavailableSections} loading={loading}
+          onRefresh={refreshAll}
         />
       </PageReveal>
 
-      {/* 2. OVERVIEW KPI */}
       <PageReveal delay={90}>
-        <StatsGrid overview={overview} />
+        <SectionState query={query}><DashboardLoading /></SectionState>
+        {overview && <StatsGrid key={selectedAreaId || "all"} overview={overview} areaId={selectedAreaId} areas={areas}
+          readOnly={query.readOnly} reload={query.reload}
+          alertsExpanded={alertsExpanded}
+          onToggleAlerts={() => setAlertsExpanded(current => !current)} />}
+        <div className={states.pair}>
+          {overview && <div id="dashboard-alerts" hidden={!alertsExpanded}>
+            <DashboardAlerts key={selectedAreaId || "all"} overview={overview}
+              refreshing={refreshing || query.readOnly} reload={refreshAlerts} />
+          </div>}
+          {!loading && <MoltingReviewPanel key={"molting-" + (selectedAreaId || "all")}
+            initial={overview?.moltingReview} initialReceived={query.received}
+            areaId={selectedAreaId} livingCrabs={overview?.livingCrabs} />}
+        </div>
+      </PageReveal>
+
+      <PageReveal delay={95}>
+        <WaterOverview areaId={waterArea} areaCode={waterArea ? selectedArea.code : null}
+          areasLoading={areasLoading} />
+      </PageReveal>
+      <PageReveal delay={100}>
+        <RasEquipmentOverview areaId={waterArea} areaCode={waterArea ? selectedArea.code : null}
+          areasLoading={areasLoading} />
+      </PageReveal>
+      <PageReveal delay={110} preload>
+        <AreaStatusPanel key={selectedAreaId || "all"}
+          areaId={selectedAreaId} onChangeArea={changeAreaFromStatus} />
+      </PageReveal>
+
+      <PageReveal delay={120} preload>
+        <ProductionTrendsPanel key={`${selectedAreaId || "all"}/${productionRange}`}
+          areaId={selectedAreaId} areaCode={selectedArea?.code} range={productionRange}
+          onRangeChange={range => changeFilters({ range })} />
       </PageReveal>
 
       {/* 3. KPI SUMMARY FROM BACKEND */}
-      <PageReveal delay={130}>
+      <PageReveal delay={130} preload>
         <KpiSummary
-          summary={overview?.kpiSummary}
+          areaCode={selectedArea?.code}
+          areaId={selectedAreaId}
           periodType={periodType}
           periodValue={periodValue}
           periodMaxValue={periodType === "all"
             ? ""
             : currentDashboardPeriodValue(periodType)}
-          crabLots={availableCrabLots}
-          crabLotId={effectiveCrabLotId}
-          crabLotsLoading={crabLotsLoading}
-          crabLotsError={crabLotsError}
-          onPeriodTypeChange={changePeriodType}
-          onPeriodValueChange={setPeriodValue}
-          onCrabLotChange={setCrabLotId}
+          crabLotId={crabLotId}
+          onPeriodTypeChange={periodType => changeFilters({ periodType, period: null })}
+          onPeriodValueChange={period => changeFilters({ period })}
+          onCrabLotChange={lot => changeFilters({ lot: lot || null })}
         />
       </PageReveal>
 
-      {/* Actual scoped readings, never the legacy operational health score. */}
-      <PageReveal delay={170}>
-        <EnvironmentGrid readings={ras.readings} now={ras.now} areaId={waterArea} showDevices={false} />
-        <p className="mb-5 text-xs text-[#526f79]">
-          Điểm sức khỏe tổng hợp tạm không hiển thị vì chưa có hợp đồng xác minh chất lượng nước.
-        </p>
+      <PageReveal delay={150}>
+        <RecentActivities key={selectedAreaId || "all"} areaId={selectedAreaId} areaCode={selectedArea?.code} />
       </PageReveal>
+
     </main>
   );
 }

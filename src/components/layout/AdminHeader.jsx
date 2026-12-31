@@ -3,16 +3,19 @@
 import PropTypes from "prop-types";
 import { useState } from "react";
 
-import { Bell, LogOut, Menu } from "lucide-react";
+import { ChevronRight, LogOut, Menu } from "lucide-react";
 
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { cardFromPath, dashboardPath } from "../dashboard/details/navigation";
+import useSelectedArea from "../../hooks/useSelectedArea";
 
 import { Button } from "@/components/ui/button";
 
+import NotificationBell from "../notifications/NotificationBell";
 import AccountMenu from "./AccountMenu";
 import FrozenCapacityNoticeLink from "./FrozenCapacityNoticeLink";
 import authService from "../../services/authService";
-import { FARM_ADMINISTRATOR_ROLE, isSystemAdministratorRole } from "../../constants/roles";
+import { FARM_ADMINISTRATOR_ROLE, isFarmPortalRole, isSystemAdministratorRole } from "../../constants/roles";
 import FarmingAreaSelector from "../filters/FarmingAreaSelector";
 import useTranslation from "../../hooks/useTranslation";
 
@@ -56,11 +59,19 @@ function AdminHeader({ onOpenSidebar }) {
 
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const isSystemAdmin = isSystemAdministratorRole(authService.getStoredUser()?.role);
+  const user = authService.getStoredUser();
+  const isSystemAdmin = isSystemAdministratorRole(user?.role);
 
   const titleKey = PAGE_TITLE_KEYS[location.pathname];
 
-  const pageTitle = titleKey ? t(titleKey) : "CrabSense";
+  const { selectedAreaId } = useSelectedArea();
+  const card = cardFromPath(location.pathname);
+  const pageTitle = card ? <span className="flex items-center gap-2 text-base xl:text-xl">
+    <Link className="hidden font-medium text-[#587185] hover:text-[#008475] min-[1100px]:inline"
+      to={dashboardPath(selectedAreaId, location.state?.dashboardSearch)}>{t("nav.dashboard")}</Link>
+    <ChevronRight className="hidden text-[#6b8795] min-[1100px]:inline" size={17} aria-hidden="true" />
+    <span aria-current="page">{t("dashboard.cards." + card)}</span>
+  </span> : titleKey ? t(titleKey) : "CrabSense";
 
   // ==========================================
   // LOGOUT
@@ -213,16 +224,9 @@ function AdminHeader({ onOpenSidebar }) {
           "items-center gap-3",
         ].join(" ")}
       >
-        <Link
-          to="/alerts"
-          aria-label={t("nav.alertManagement")}
-          title={t("nav.alertManagement")}
-          className="rounded-xl p-2 text-[#167d83] hover:bg-[#e5f3ef]"
-        >
-          <Bell size={21} aria-hidden="true" />
-        </Link>
+        {isFarmPortalRole(user?.role) && !loggingOut && <NotificationBell key={user?.id} />}
 
-        {authService.getStoredUser()?.role === FARM_ADMINISTRATOR_ROLE && <FrozenCapacityNoticeLink />}
+        {user?.role === FARM_ADMINISTRATOR_ROLE && !loggingOut && <FrozenCapacityNoticeLink key={user.id} />}
         <AccountMenu />
 
         {/* LOGOUT */}

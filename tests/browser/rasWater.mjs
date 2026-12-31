@@ -4,11 +4,13 @@ import assert from "node:assert/strict";
 import {mkdir,writeFile} from "node:fs/promises";
 const guid=n=>"00000000-0000-0000-0000-"+String(n).padStart(12,"0");
 const a=guid(1),b=guid(2),outside=guid(3),actor=guid(4);
-const base="http://127.0.0.1:5173";
+const base=process.env.WB_TEST_BASE||"http://127.0.0.1:5173";
 const browser=await chromium.launch({headless:true});
 const context=await browser.newContext({viewport:{width:1440,height:1000}});
 const page=await context.newPage();
-const errors=[],requests=[],routeErrors=[];
+const errors=[],requests=[],routeErrors=[],overviewRequests=[];
+const areas=[{id:a,name:"RAS Area Alpha",code:"RAS-A"},{id:b,name:"RAS Area Beta",code:"RAS-B"}]
+  .map(area=>({...area,status:"Active",isActive:true,boxCount:2}));
 let blockA=false,heldA=false,releaseA,blockNew=false,heldNew=false,releaseNew,deny=false;
 const aGate=new Promise(r=>{releaseA=r;});
 const newGate=new Promise(r=>{releaseNew=r;});
@@ -28,14 +30,14 @@ const cards=page.getByTestId("ras-sensor");
 const has=code=>cards.filter({hasText:code}).count().then(n=>n===1);
 const none=()=>cards.count().then(n=>n===0);
 const selected=async name=>{
-  await page.getByRole("button",{name:"FARMING AREA",exact:true}).click();
-  await page.getByRole("button",{name:new RegExp(name)}).click();
+  await page.locator("#farm-area-selector").click();
+  await page.getByRole("dialog").getByRole("button",{name:new RegExp(name,"i")}).click();
 };
 try{
-  await page.addInitScript(a=>{
-    localStorage.setItem("crabsense:selectedFarmingAreaId",a);
+  await page.addInitScript(({actor,a})=>{
+    localStorage.setItem("crabsense:selectedFarmingAreaId:"+actor,a);
     localStorage.setItem("crabsense-settings",JSON.stringify({language:"en",refreshInterval:300,alertsEnabled:true}));
-  },a);
+  },{actor,a});
   await page.route("**/api/**",async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname;
     if(path==="/api/iot/live"){
@@ -58,21 +60,47 @@ try{
     }
     let data=[];
     if(path==="/api/auth/me")data={id:actor,role:"FarmAdministrator",fullName:"RAS CI"};
-    else if(path==="/api/farming-areas")data=[{id:a,name:"RAS Area Alpha",boxCount:2},{id:b,name:"RAS Area Beta",boxCount:2}];
+    else if(path==="/api/farming-areas")data=areas;
+    else if(path==="/api/dashboard/area-scope")data={areas,totalAreas:2,totalBoxes:4,scopeVersion:"all:ci",asOfUtc:new Date().toISOString()};
+    else if(path==="/api/dashboard/water-quality"){
+      const area=url.searchParams.get("farmingAreaId"),range=url.searchParams.get("range");
+      overviewRequests.push(area);
+      const now=Date.now(),at=ms=>new Date(now+ms).toISOString();
+      const current=area===a?0:24;
+      data={farmingAreaId:area,scopeVersion:"area:"+area,range,fromUtc:at(-86400000),toUtc:at(0),stationStatus:"connected",freshUntilUtc:at(12000),
+        metrics:["temperature","ph","tds"].map((kind,i)=>({
+          kind,unit:["°C","pH","ppm"][i],source:"waterbench",status:"live",current:i?7:current,
+          measuredAt:at(-1000),points:[{at:at(-1000),value:i?7:current}]})),
+        samples:["NO2","NO3","NH3"].map(analyte=>({analyte,status:"missing"}))};
+    }
     else if(path==="/api/dashboard/overview")data={totalBoxes:2,totalCrabs:1,activeBoxes:1,openAlerts:0,iotOnlinePercentage:100,lastUpdated:new Date().toISOString()};
     else if(path==="/api/boxes/overview")data={items:[],summary:null,areaDevices:{totalCount:1,onlineCount:1},areaWater:{salinity:999},syncedAt:new Date().toISOString()};
     await route.fulfill({json:{success:true,data}});
   });
   await mockWebSession(page, {id:actor,role:"FarmAdministrator",fullName:"RAS CI"}, () => blockNew ? "synthetic-new" : "synthetic-old");
   await page.goto(base+"/dashboard");
-  await wait(()=>has("RAS-A-IN"),"Dashboard did not show area A");
+  await page.locator("#water-title").scrollIntoViewIfNeeded();
+  const temperature=page.locator('article[data-kind="temperature"] b').first();
+  await wait(async()=>await temperature.count() && /^0\s*°C/.test(await temperature.innerText()),"Dashboard did not show zero in area A");
+  await selected("RAS-B");
+  await wait(async()=>await temperature.count() && /^24\s*°C/.test(await temperature.innerText()),"Dashboard did not switch to area B");
+  assert.ok(overviewRequests.includes(a) && overviewRequests.includes(b));
+  await selected("All Farming Areas");
+  await page.getByText("Select a farming area to view RAS readings and WaterBench results.",{exact:false}).waitFor();
+  assert.equal(await temperature.count(),0);
+  assert.ok(overviewRequests.every(id=>id===a||id===b));
+  console.log("PASS dashboard scopes water overview, preserves zero, hides readings for all areas");
+
+  // Individual RAS cards and their credential-sensitive polling live in Monitoring.
+  await page.goto(base+"/monitoring");
+  await wait(()=>has("RAS-A-IN"),"Monitoring did not show area A");
   assert.equal(await cards.count(),2);
   assert.match(await cards.filter({hasText:"RAS-A-IN"}).innerText(),/0 ppt/);
   assert.equal(await cards.filter({hasText:/WRONG-AREA|CHEMISTRY|MISSING-READING/}).count(),0);
-  console.log("PASS RAS dashboard separate sensors, actual zero, wrong-scope and chemistry excluded");
+  console.log("PASS RAS separate sensors, actual zero, wrong-scope and chemistry excluded");
   blockA=true;
   await wait(()=>heldA,"No delayed area A request observed");
-  await selected("RAS Area Beta");
+  await selected("RAS-B");
   await wait(()=>has("RAS-B"),"Area B did not render during delayed A");
   releaseA();blockA=false;
   await page.waitForTimeout(1200);
@@ -84,7 +112,7 @@ try{
   const count=requests.length;
   await page.waitForTimeout(5500);
   assert.equal(requests.length,count,"All areas must not request live water");
-  await selected("RAS Area Beta");
+  await selected("RAS-B");
   await wait(()=>has("RAS-B"),"Area B did not restore");
   console.log("PASS RAS All Areas shows no aggregate or live query");
   await context.setOffline(true);
@@ -109,7 +137,7 @@ try{
   await page.goto(base+"/monitoring");
   await wait(()=>has("RAS-A-IN"),"Monitoring did not render area A");
   assert.equal(await cards.count(),2);
-  await selected("RAS Area Beta");
+  await selected("RAS-B");
   await wait(()=>has("RAS-B"),"Monitoring did not switch area");
   assert.equal(await cards.count(),1);
   await selected("All Farming Areas");

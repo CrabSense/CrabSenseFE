@@ -12,6 +12,7 @@ function unwrap(response) {
 const alertService = {
   async getAll({
     activeOnly = true,
+    sourceKind, incidentStatus, rowId, operationalOnly,
     page, pageSize,
     farmingAreaId = null,
     boxId = null,
@@ -21,6 +22,10 @@ const alertService = {
     if (pageSize) params.set("pageSize", String(pageSize));
 
     params.set("activeOnly", String(activeOnly));
+    if (sourceKind) params.set("sourceKind", sourceKind);
+    if (incidentStatus) params.set("incidentStatus", incidentStatus);
+    if (rowId) params.set("rowId", rowId);
+    if (operationalOnly) params.set("operationalOnly", "true");
 
     if (farmingAreaId) {
       params.set("farmingAreaId", farmingAreaId);
@@ -30,7 +35,7 @@ const alertService = {
       params.set("boxId", boxId);
     }
 
-    const response = await fetchAPI(`/alerts?${params}`);
+    const response = await fetchAPI(`/alerts?${params}`, { cache: "no-store" });
     const data = unwrap(response);
 
     if (!Array.isArray(data)) {
@@ -68,9 +73,9 @@ const alertService = {
     return data;
   },
 
-  async getById(id) {
+  async getById(id, signal) {
     return unwrap(
-      await fetchAPI(`/alerts/${encodeURIComponent(id)}`)
+      await fetchAPI(`/alerts/${encodeURIComponent(id)}`, { signal, cache: "no-store" })
     );
   },
 

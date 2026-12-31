@@ -1,19 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import monitoringService from "../services/monitoringService";
-import { useSettings } from "../context/SettingsContext";
+import useRefreshSeconds from "./useRefreshSeconds";
 
 export default function useMonitoring(farmingAreaId = null) {
-  const { settings } = useSettings();
-
-  const refreshInterval = Number(settings.refreshInterval);
-
-  const refreshSeconds =
-    Number.isInteger(refreshInterval) &&
-    refreshInterval >= 5 &&
-    refreshInterval <= 300
-      ? refreshInterval
-      : 30;
+  const refreshSeconds = useRefreshSeconds();
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);

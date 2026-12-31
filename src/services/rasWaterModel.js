@@ -2,7 +2,7 @@
 const guid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const explicitArea=id=>typeof id==="string" && guid.test(id) && id!=="00000000-0000-0000-0000-000000000000";
 const specs={
-  temperature:["Nhiệt độ",["°C"]],
+  temperature:["Nhiệt độ",["°C","C"]],
   ph:["pH",["pH"]],
   do:["Oxy hòa tan",["mg/L"]],
   dissolvedoxygen:["Oxy hòa tan",["mg/L"]],
@@ -34,7 +34,7 @@ export function qualifiedAreaReadings(area,rows,now=Date.now()){
     const valid=(lo==null||finite(lo))&&(hi==null||finite(hi))&&(lo==null||hi==null||lo<hi);
     out.push({id:r.sensorId,areaId:area,label,kind,code:typeof r.sensorCode==="string"&&r.sensorCode.trim()?r.sensorCode:r.sensorId,
       location:typeof r.locationName==="string"?r.locationName:null,
-      value:r.latestValue,unit:r.unit,measuredAt:r.latestMeasuredAt,receivedAt:r.lastReceivedAt,
+      value:r.latestValue,unit:kind==="temperature"&&r.unit==="C"?"°C":r.unit,measuredAt:r.latestMeasuredAt,receivedAt:r.lastReceivedAt,
       measured,received,min:valid?lo??null:null,max:valid?hi??null:null,
       status:r.status,alarm:typeof r.alarm==="string"&&r.alarm.trim().length>0});
   }
@@ -43,7 +43,7 @@ export function qualifiedAreaReadings(area,rows,now=Date.now()){
   return out.filter(r=>counts.get(r.id)===1).sort((a,b)=>a.kind.localeCompare(b.kind)||a.id.localeCompare(b.id));
 }
 export function readingAssessment(r,now=Date.now()){
-  if(now-r.measured>300000||now-r.received>300000||r.measured>now+1000||r.received>now+1000)
+  if(now-r.measured>=300000||now-r.received>=300000||r.measured>now+1000||r.received>now+1000)
     return "Dữ liệu cũ / chưa xác minh";
   if(r.status!=="Online")return "Chưa xác minh hiện trạng";
   if(r.alarm||(r.min!==null&&r.value<r.min)||(r.max!==null&&r.value>r.max))return "Cảnh báo từ cấu hình";

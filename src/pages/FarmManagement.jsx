@@ -1,6 +1,7 @@
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useSearchParams } from "react-router-dom";
 import useSelectedArea from "../hooks/useSelectedArea";
 import useFarmManagement from "../hooks/useFarmManagement";
 
@@ -21,6 +22,10 @@ import ArchivedRowList from "../components/farm-management/archive/ArchivedRowLi
 
 function FarmManagement() {
   const { selectedAreaId } = useSelectedArea();
+  const [params] = useSearchParams();
+  const targetRow = params.get("rowId");
+  const openedRow = useRef(null);
+  const boxSearch = (params.get("search") || "").slice(0, 80);
 
   // Currently selected farming row
   const [selectedRowId, setSelectedRowId] = useState(null);
@@ -61,6 +66,17 @@ function FarmManagement() {
       setSelectedRowId((current) => current ?? rows[0].id);
     }
   }, [rows, selectedAreaId]);
+
+  // Resolve dashboard links only against rows that were loaded for this area.
+  useEffect(() => {
+    if (!targetRow) { openedRow.current = null; return; }
+    if (openedRow.current === targetRow || loading ||
+        !rows.some(r => r.id === targetRow && r.farmingAreaId === selectedAreaId)) return;
+    openedRow.current = targetRow;
+    setSelectedRowId(targetRow);
+    const frame = requestAnimationFrame(() => document.getElementById("farm-boxes")?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, [targetRow, loading, rows, selectedAreaId]);
 
   // Called after deactivating an area
   const handleAreaDeactivated = useCallback(
@@ -158,12 +174,15 @@ function FarmManagement() {
 
       {/* ACTIVE FARMING BOXES */}
       {!failed.length && (<PageReveal delay={0}>
-        <BoxTable
-          key={selectedRowId ?? "unselected"}
-          rows={rows}
-          selectedRowId={selectedRowId}
-          onBoxesChanged={reload}
-        />
+        <div id="farm-boxes" className="scroll-mt-24">
+          <BoxTable
+            initialSearch={targetRow && selectedRowId === targetRow ? boxSearch : ""}
+            key={selectedRowId ?? "unselected"}
+            rows={rows}
+            selectedRowId={selectedRowId}
+            onBoxesChanged={reload}
+          />
+        </div>
       </PageReveal>)}
 
       {/* ARCHIVED AREAS */}

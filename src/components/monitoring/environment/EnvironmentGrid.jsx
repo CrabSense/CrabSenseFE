@@ -1,4 +1,5 @@
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
+import PropTypes from "prop-types";
 import { Wifi } from "lucide-react";
 import { deviceInventory } from "../../../services/monitoringInventory";
 import { readingAssessment } from "../../../services/rasWaterModel";
@@ -13,9 +14,13 @@ function EnvironmentGrid({ readings=[], now, areaId, devices, showDevices=true }
   const inventory = deviceInventory(areaId ? devices : null);
   const devicePercentage=inventory.percentage;
   const deviceStatus=inventory.kind==="empty"?"unknown":inventory.kind;
-  const deviceCountDescription=inventory.kind==="unknown"?t("monitoring.unknown"):
-    inventory.kind==="empty"?t("monitoring.noRegisteredDevices"):
-    t("monitoring.devicesOnlineCount").replace("{online}",String(inventory.online)).replace("{total}",String(inventory.total));
+  const breakdown = ["offline", "unknown", "maintenance", "error"]
+    .filter(key => inventory[key] > 0)
+    .map(key => t("dashboard.cards." + key) + " " + inventory[key]);
+  const deviceCountDescription = inventory.total == null ? t("monitoring.unknown") :
+    inventory.kind === "empty" ? t("monitoring.noRegisteredDevices") :
+    [t("monitoring.devicesOnlineCount").replace("{online}", String(inventory.online))
+      .replace("{total}", String(inventory.total)), ...breakdown].join(" · ");
 
   return (
     <section
@@ -52,12 +57,20 @@ function EnvironmentGrid({ readings=[], now, areaId, devices, showDevices=true }
         value={devicePercentage === null ? null : `${devicePercentage}%`}
         numericValue={devicePercentage}
         suffix="%"
-        decimals={0}
+        decimals={Number.isInteger(devicePercentage) ? 0 : 1}
         description={deviceCountDescription}
         status={deviceStatus}
       />}
     </section>
   );
 }
+
+EnvironmentGrid.propTypes = {
+  readings: PropTypes.arrayOf(PropTypes.object),
+  now: PropTypes.number,
+  areaId: PropTypes.string,
+  devices: PropTypes.object,
+  showDevices: PropTypes.bool,
+};
 
 export default EnvironmentGrid;

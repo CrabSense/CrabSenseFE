@@ -1,22 +1,30 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, ChevronUp } from "lucide-react";
 import PropTypes from "prop-types";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import useSelectedArea from "../../../hooks/useSelectedArea";
+import { cardPath } from "../details/navigation";
 import useTranslation from "@/hooks/useTranslation";
 import { cardIcons } from "./dashboardCards";
 import styles from "./StatsGrid.module.css";
 
-export default function StatCard({ card, value, unit, visual, tone, children }) {
-  const { t } = useTranslation();
+export default function StatCard({ card, value, unit, visual, tone, children, expanded, onToggle, onDetail, disabled }) {
+  const { t, language } = useTranslation();
+  const { selectedAreaId } = useSelectedArea();
+  const { search } = useLocation();
   const label = t("dashboard.cards." + card);
-  const target = card === "alerts" ? "/alerts" : "/dashboard/cards/" + card;
+  const ToggleIcon = expanded ? ChevronUp : ChevronDown;
+  const toggleLabel = language === "en" ? (expanded ? "Collapse " : "Preview ") : (expanded ? "Thu gọn " : "Xem nhanh ");
 
   return (
-    <Link to={target} data-card={card} className={styles.card} data-tone={tone}>
+    <div data-card={card} className={styles.card} data-tone={tone} data-expanded={expanded}>
       <div className={styles.heading}>
         <img src={import.meta.env.BASE_URL + "icons/" + cardIcons[card] + ".svg"}
           width="40" height="40" alt="" />
-        <h3>{label}</h3>
-        <ArrowUpRight className={styles.arrow} aria-hidden="true" />
+        <h3>{onDetail ? label : <Link className={styles.detailLink} to={cardPath(card, selectedAreaId)}
+          state={{ dashboardSearch: search }}>{label}</Link>}</h3>
+        {onToggle ? <button className={styles.toggle} type="button" aria-label={toggleLabel + label}
+          aria-controls={"dashboard-" + card} aria-expanded={expanded} onClick={onToggle}>
+          <ToggleIcon size={18} aria-hidden="true" /></button> : <ArrowUpRight className={styles.arrow} aria-hidden="true" />}
       </div>
       <div className={styles.value} data-length={value.length}>
         <strong>{value}</strong>
@@ -24,7 +32,13 @@ export default function StatCard({ card, value, unit, visual, tone, children }) 
         {visual}
       </div>
       <div className={styles.meta}>{children}</div>
-    </Link>
+      {onDetail && <button type="button" className={styles.detailLink + " " + styles.openDaily}
+        aria-haspopup="dialog" aria-expanded={expanded} disabled={disabled}
+        aria-label={(language === "en" ? "View details " : "Xem chi tiết ") + label}
+        onClick={e => onDetail({ card, trigger: e.currentTarget })}>
+        {language === "en" ? "View details" : "Xem chi tiết"} <ArrowRight size={16} aria-hidden="true" />
+      </button>}
+    </div>
   );
 }
 
@@ -33,6 +47,10 @@ StatCard.propTypes = {
   value: PropTypes.string.isRequired,
   unit: PropTypes.string,
   visual: PropTypes.node,
+  expanded: PropTypes.bool,
+  onToggle: PropTypes.func,
+  onDetail: PropTypes.func,
+  disabled: PropTypes.bool,
   tone: PropTypes.oneOf(["warning", "critical"]),
   children: PropTypes.node,
 };

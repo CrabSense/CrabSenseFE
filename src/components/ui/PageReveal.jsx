@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import PropTypes from "prop-types";
+import { SectionReady } from "../../hooks/sectionReady";
 
 const RevealContext = createContext(true);
 
@@ -7,9 +9,22 @@ export function useRevealActive() {
   return useContext(RevealContext);
 }
 
-function PageReveal({ children, delay = 0, className = "", threshold = 0.08 }) {
+function PageReveal({ children, delay = 0, className = "", threshold = 0.08, preload = false }) {
   const elementRef = useRef(null);
   const [isVisible, setIsVisible] = useState(false);
+  const [near, setNear] = useState(false);
+
+  useEffect(() => {
+    if (!preload || isVisible || !("IntersectionObserver" in window)) return;
+    const ahead = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setNear(true);
+        ahead.disconnect();
+      }
+    }, { rootMargin: "600px 0px" });
+    ahead.observe(elementRef.current);
+    return () => ahead.disconnect();
+  }, [preload, isVisible]);
 
   useEffect(() => {
     const element = elementRef.current;
@@ -54,10 +69,16 @@ function PageReveal({ children, delay = 0, className = "", threshold = 0.08 }) {
           "--reveal-delay": `${delay}ms`,
         }}
       >
-        {children}
+        <SectionReady.Provider value={!preload || near || isVisible}>
+          {children}
+        </SectionReady.Provider>
       </div>
     </RevealContext.Provider>
   );
 }
 
+PageReveal.propTypes = {
+  children: PropTypes.node, delay: PropTypes.number, className: PropTypes.string,
+  threshold: PropTypes.number, preload: PropTypes.bool,
+};
 export default PageReveal;

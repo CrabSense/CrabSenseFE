@@ -37,6 +37,7 @@ import BoxFormModal from "./BoxFormModal";
 import ConfirmActionModal from "../common/ConfirmActionModal";
 
 function BoxTable({
+  initialSearch = "",
   rows = [],
   selectedRowId,
   onBoxesChanged,
@@ -60,7 +61,7 @@ function BoxTable({
   // ============================
   // SEARCH STATE
   // ============================
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
 
   // ============================
   // CREATE / EDIT STATE
@@ -581,6 +582,7 @@ function BoxTable({
 export default BoxTable;
 
 BoxTable.propTypes = {
+  initialSearch: PropTypes.string,
   rows: PropTypes.array,
   selectedRowId: PropTypes.string,
   onBoxesChanged: PropTypes.func,
