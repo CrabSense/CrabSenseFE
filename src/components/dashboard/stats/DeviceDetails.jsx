@@ -3,7 +3,7 @@ import { Camera, ChevronUp, Cpu, RefreshCw } from "lucide-react";
 import PropTypes from "prop-types";
 import useTranslation from "../../../hooks/useTranslation";
 import { deviceStates } from "../../../services/monitoringInventory";
-import { cardFormat, displayName } from "./dashboardCards";
+import { cardFormat, devicePresentation, displayName } from "./dashboardCards";
 import styles from "./DeviceDetails.module.css";
 
 export default function DeviceDetails({ control, areaId, areas = [], standalone = false }) {
@@ -44,14 +44,15 @@ export default function DeviceDetails({ control, areaId, areas = [], standalone 
             <thead><tr>{columns.map(key => <th key={key} scope="col">{text(key)}</th>)}</tr></thead>
             <tbody>{data.items.map(row => {
               const Icon = row.deviceKind === "camera" ? Camera : Cpu;
+              const device = devicePresentation(row);
               return <tr key={row.id}>
                 <th scope="row"><span className={styles.device} title={row.code}>
                   <Icon size={18} aria-hidden="true" />{displayName(row)}
                 </span></th>
                 {!areaId && <td data-label={text("area")}>{areaLabel(row.areaId)}</td>}
-                <td data-label={text("status")}><span className={styles.pill} data-state={row.state}>{text(row.state)}</span></td>
-                <td data-label={text("lastSignal")}>{lastSignal(row.occurredAt)}</td>
-                <td data-label={text("notes")}>{row.reasonCode ? text(row.reasonCode) : "—"}</td>
+                <td data-label={text("status")}><span className={styles.pill} data-state={row.state}>{text(device.status)}</span></td>
+                <td data-label={text(device.camera ? "lastVerifiedFrame" : "lastSignal")}>{lastSignal(row.occurredAt)}</td>
+                <td data-label={text("notes")}>{device.note ? text(device.note) : "—"}</td>
               </tr>;
             })}</tbody>
           </table>

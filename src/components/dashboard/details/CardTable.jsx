@@ -1,7 +1,7 @@
 import PropTypes from "prop-types";
 import { Dialog } from "radix-ui";
 import { ArrowDown, ArrowUp, Box, Camera, ChevronLeft, ChevronRight, Cpu, X } from "lucide-react";
-import { cardFormat, displayName } from "../stats/dashboardCards";
+import { cardFormat, devicePresentation, displayName } from "../stats/dashboardCards";
 import useTranslation from "../../../hooks/useTranslation";
 import { isDaily, pageSizes, sortable, visiblePages } from "./navigation";
 import styles from "./CardDetails.module.css";
@@ -54,7 +54,8 @@ export default function CardTable({ card, data, areas, sort, onSort, itemId, onD
       </tr></thead>
       <tbody>{data.items.map(item => {
         const area = areas.find(a => a.id === item.areaId);
-        const reason = item.reasonCode ? text(item.reasonCode) : null;
+        const device = devicePresentation(item);
+        const reason = device.note ? text(device.note) : null;
         const Icon = item.deviceKind === "camera" ? Camera : Cpu;
         const values = {
           boxCode: <span className={styles.code}><Box size={19} />{item.code}</span>,
@@ -62,13 +63,15 @@ export default function CardTable({ card, data, areas, sort, onSort, itemId, onD
           row: item.rowName || item.rowCode, rowCode: item.rowCode, lotCode: item.lotCode,
           position: item.tierNumber == null && item.columnNumber == null ? (language === "en" ? "Position not configured" : "Chưa thiết lập vị trí") :
             (item.tierNumber ?? "—") + " / " + (item.columnNumber ?? "—"),
-          status: item.state && <span className={styles.pill} data-state={item.state}>{text(item.state)}</span>,
+          status: item.state && <span className={styles.pill} data-state={item.state}>{text(device.status)}</span>,
           time: moment(item.occurredAt), mass: item.weightGram == null ? "—" : number(item.weightGram) + " g",
           device: card === "devices" && <span className={styles.code}><Icon size={18} />{displayName(item)}</span>,
           lastSignal: moment(item.occurredAt), notes: reason, reason,
         };
         const details = [
-          ...columns.map(key => [key, key === "area" ? [area?.code, area?.name].filter(Boolean).join(" · ") : values[key]]),
+          ...columns.map(key => [device.camera && key === "lastSignal" ? "lastVerifiedFrame" : key,
+            key === "area" ? [area?.code, area?.name].filter(Boolean).join(" · ") : values[key]]),
+          ...(device.camera ? [["lastCameraCheck", moment(item.cameraProbedAt)]] : []),
           ...(card !== "boxes" && card !== "devices" ? [["row", values.row], ["position", values.position]] : []),
           ...(item.rowCode && item.rowCode !== values.row ? [["rowCode", item.rowCode]] : []),
           ...(card === "boxes" && reason ? [["reason", reason]] : []),

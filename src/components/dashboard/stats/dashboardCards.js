@@ -32,3 +32,15 @@ export function displayName(row) {
   const model = board[1].toLowerCase() === "master" ? "Master" : "Slave";
   return "WaterBench " + model + " · " + board[2].slice(-4).toUpperCase();
 }
+
+export function devicePresentation(row) {
+  const camera = row.deviceKind === "camera" && row.code === "CAM_WATER_BEND";
+  const verified = camera && row.state === "online" && row.occurredAt &&
+    Number.isFinite(Date.parse(row.occurredAt)) &&
+    Date.parse(row.cameraProbedAt) === Date.parse(row.occurredAt);
+  return {
+    camera,
+    status: camera && row.state === "error" ? "cameraError" : row.state,
+    note: row.reasonCode || (verified ? "cameraVerified" : null),
+  };
+}
