@@ -13,8 +13,9 @@ import { Button } from "@/components/ui/button";
 
 import NotificationBell from "../notifications/NotificationBell";
 import AccountMenu from "./AccountMenu";
+import FrozenCapacityNoticeLink from "./FrozenCapacityNoticeLink";
 import authService from "../../services/authService";
-import { isFarmPortalRole, isSystemAdministratorRole } from "../../constants/roles";
+import { FARM_ADMINISTRATOR_ROLE, isFarmPortalRole, isSystemAdministratorRole } from "../../constants/roles";
 import FarmingAreaSelector from "../filters/FarmingAreaSelector";
 import useTranslation from "../../hooks/useTranslation";
 
@@ -33,6 +34,7 @@ const PAGE_TITLE_KEYS = {
   "/simulation-3d": "nav.simulation",
   // 2026-11-30 00:25 (+07): tiêu đề trang xếp hộp khung ray.
   "/rail-setup": "nav.railSetup",
+  "/frozen-cabinets": "nav.frozenCabinets",
   "/settings": "nav.settings",
   // 2026-12-03 02:00 (+07): bổ sung tiêu đề cho các trang còn lại để header không hiện "CrabSense".
   "/alerts": "nav.alertManagement",
@@ -224,6 +226,7 @@ function AdminHeader({ onOpenSidebar }) {
       >
         {isFarmPortalRole(user?.role) && !loggingOut && <NotificationBell key={user?.id} />}
 
+        {user?.role === FARM_ADMINISTRATOR_ROLE && !loggingOut && <FrozenCapacityNoticeLink key={user.id} />}
         <AccountMenu />
 
         {/* LOGOUT */}
