@@ -19,6 +19,9 @@ page.setDefaultTimeout(8000);
 const errors=[], requests=[];
 let modern=true;
 page.on("pageerror", e => errors.push(e.message));
+page.on("console", message => {
+  if(message.type()==="error" && message.text().startsWith("Warning:")) errors.push(message.text());
+});
 try {
   await page.addInitScript(({user,area}) => {
     localStorage.setItem("crabsense:selectedFarmingAreaId:"+user.id,area.id);
@@ -40,6 +43,7 @@ try {
     if(path==="auth/me") data=user;
     if(path==="notifications/unread/count") data={unreadCount:0};
     if(path==="farming-areas") data=[area];
+    if(path==="areas/"+area.id+"/water-bench/station") return route.fulfill({json:{success:true}});
     if(path==="dashboard/area-scope") data={areas:[area],totalAreas:1,totalBoxes:10,scopeVersion:"all:ci",
       asOfUtc:at(0),supportsFarmMonitoring:modern};
     if(["monitoring/overview","dashboard/overview"].includes(path)) data={...scope,totalBoxes:10,occupiedBoxes:0,

@@ -224,9 +224,9 @@ function AdminHeader({ onOpenSidebar }) {
           "items-center gap-3",
         ].join(" ")}
       >
-        {isFarmPortalRole(user?.role) && !loggingOut && <NotificationBell key={user?.id} />}
+        {isFarmPortalRole(user?.role) && !loggingOut && <NotificationBell key={"notifications-" + user?.id} />}
 
-        {user?.role === FARM_ADMINISTRATOR_ROLE && !loggingOut && <FrozenCapacityNoticeLink key={user.id} />}
+        {user?.role === FARM_ADMINISTRATOR_ROLE && !loggingOut && <FrozenCapacityNoticeLink key={"capacity-" + user.id} />}
         <AccountMenu />
 
         {/* LOGOUT */}
