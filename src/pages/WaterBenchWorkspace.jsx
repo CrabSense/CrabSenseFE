@@ -11,6 +11,7 @@ import { batchKey,channels,loadReviews,verifySnapshot,verifyEstimates } from "..
 import { StationOperations, BatchOperations } from "./waterBench/Operations";
 import SensorDiagnosticPanel from "./waterBench/SensorDiagnosticPanel";
 import ControlPanel from "./waterBench/ControlPanel";
+import SensorHistory from "./waterBench/SensorHistory";
 
 const panel="rounded-xl border border-[#dcebe8] bg-[#ffffff] p-5";
 const field="rounded-lg border border-[#c9dfd9] bg-[#edf6f5] px-3 py-2 text-sm text-[#153b56]";
@@ -154,6 +155,7 @@ export default function WaterBenchWorkspace() {
   const {language}=useTranslation();
   const en=language==="en";
   const area=areas.find(x=>x.id===selectedAreaId);
+  const metric=params.get("farmingAreaId")===area?.id ? params.get("waterMetric") : null;
   return <div className="space-y-5 text-[#244b60]">
     <header className="flex flex-wrap items-center gap-3"><FlaskConical className="text-[#147e75]"/><h1 className="text-2xl font-semibold">{en?"Water analysis":"Phân tích nước"}</h1>
       <Link to="/water-bench/twin" className="ml-auto flex items-center gap-2 rounded-lg bg-[#147e75] px-4 py-2 text-sm font-semibold text-white">
@@ -167,6 +169,8 @@ export default function WaterBenchWorkspace() {
       {areas.map(a=><option key={a.id} value={a.id}>{a.name??a.code??a.id}</option>)}
     </select>
     {areasError&&<p role="alert" className="text-red-300">{String(areasError)}</p>}
+    {area && ["temperature","ph","tds"].includes(metric) &&
+      <SensorHistory key={area.id+metric} areaId={area.id} kind={metric} language={language}/>}
     {area&&<ScopeWorkspace key={area.id+":"+(params.get("waterBatch")||"")} areaId={area.id} language={language}/>}
   </div>;
 }

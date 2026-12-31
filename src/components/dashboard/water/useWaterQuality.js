@@ -4,7 +4,7 @@ import { explicitArea } from "../../../services/rasWaterModel";
 import { useRevealActive } from "../../ui/PageReveal";
 import { expireWater, validWater } from "./waterQuality";
 
-function evaluateWater(data, elapsed) {
+export function evaluateWater(data, elapsed) {
   const fresh = expireWater(data, elapsed);
   const deadlines = fresh.metrics.filter(m => m.source === "ras" && m.current != null)
     .map(m => Date.parse(m.freshUntilUtc) || Date.parse(m.measuredAt) + 300000);

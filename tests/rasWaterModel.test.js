@@ -43,7 +43,7 @@ test("Farm Admin dashboard uses scoped RAS cards, not legacy health scores or ab
   const source=path=>readFileSync(new URL(path,import.meta.url),"utf8");
   const dashboard=source("../src/pages/Dashboard.jsx");
   const hook=source("../src/hooks/useDashboard.js");
-  const grid=source("../src/components/monitoring/environment/EnvironmentGrid.jsx");
+  const grid=source("../src/components/monitoring/LiveOverview.jsx");
   assert.match(dashboard,/!areasLoading\s*&&\s*selectedArea\?\.id\s*===\s*selectedAreaId\s*\?\s*selectedAreaId\s*:\s*null/);
   assert.match(dashboard,/<WaterOverview\s+areaId=\{waterArea\}/);
   const water=source("../src/components/dashboard/water/useWaterQuality.js");
@@ -53,6 +53,7 @@ test("Farm Admin dashboard uses scoped RAS cards, not legacy health scores or ab
   assert.doesNotMatch(dashboard,/FarmHealthCard|HealthBreakdown|waterQualityScore/);
   assert.match(hook,/dashboardService\.getOverview\(\s*areaId,\s*periodRange,\s*crabLotId,\s*signal\s*\)/);
   assert.doesNotMatch(hook,/getMetrics\(|setMetrics\(/);
-  assert.match(grid,/showDevices=true/);
-  assert.match(grid,/\{showDevices && <EnvironmentCard/);
+  assert.match(grid,/useRasWater\(areaId\)/);
+  assert.match(grid,/data-testid="ras-sensor"/);
+  assert.doesNotMatch(grid,/box\.areaWater|box\.devices/);
 });

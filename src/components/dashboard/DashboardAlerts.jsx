@@ -23,14 +23,15 @@ const icons = {
 const groupKey = group => [group.areaId, group.kind].join("/");
 const iconFor = kind => Object.hasOwn(icons, kind) ? icons[kind] : TriangleAlert;
 
-export default function DashboardAlerts({ overview, reload, refreshing }) {
+export default function DashboardAlerts({ overview, reload, refreshing, renderPreview }) {
   const { language } = useTranslation();
   const { areas, selectedAreaId } = useSelectedArea();
   const schedule = useRefreshSchedule();
   const { search } = useLocation();
   const dashboardParams = new URLSearchParams(search);
   dashboardParams.set("farmingAreaId", selectedAreaId || "all");
-  const returnState = { dashboardSearch: "?" + dashboardParams };
+  const returnState = { dashboardSearch: "?" + dashboardParams,
+    ...(renderPreview && { monitoringAreaId: selectedAreaId || "all" }) };
   const tr = (vi, en) => language === "en" ? en : vi;
   const { number } = cardFormat(language);
   const [selected, setSelected] = useState(null);
@@ -90,7 +91,12 @@ export default function DashboardAlerts({ overview, reload, refreshing }) {
   }
 
   return (
-    <section className={styles.panel} aria-labelledby="attention-heading">
+    <section className={renderPreview ? undefined : styles.panel}
+      aria-labelledby={renderPreview && valid ? "monitor-heading" : "attention-heading"}>
+      {renderPreview && valid ? renderPreview(groups, (event, group) => {
+        trigger.current = event.currentTarget;
+        select(groupKey(group), group.items[0].id);
+      }) : <>
       <div className={styles.header}>
         <h2 id="attention-heading"><Bell aria-hidden="true" />{tr("Cảnh báo cần chú ý", "Alerts requiring attention")}</h2>
         <Link to={cardPath("alerts", selectedAreaId)} state={returnState}>
@@ -133,6 +139,8 @@ export default function DashboardAlerts({ overview, reload, refreshing }) {
           </article>;
         })}
       </>}
+      </>}
+      {renderPreview && lostSelection && <p role="status">{tr("Cảnh báo đã thay đổi.", "Alert changed.")}</p>}
       {item && <AlertDetailDrawer group={group} area={areas.find(a => a.id === group.areaId)} item={item}
         icon={iconFor(group.kind)} asOf={overview.asOfUtc ?? overview.lastUpdated} trigger={trigger.current}
         onClose={() => select(null, null)} onSelect={id => select(groupKey(group), id)}
@@ -143,5 +151,6 @@ export default function DashboardAlerts({ overview, reload, refreshing }) {
 }
 
 DashboardAlerts.propTypes = {
+  renderPreview: PropTypes.func,
   overview: PropTypes.object.isRequired, reload: PropTypes.func.isRequired, refreshing: PropTypes.bool,
 };

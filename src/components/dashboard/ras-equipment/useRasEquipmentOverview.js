@@ -9,12 +9,12 @@ function evaluateEquipment(data, elapsed) {
   return { data: snapshot, next: snapshot.nextExpiry };
 }
 
-export default function useRasEquipmentOverview(areaId, refreshKey) {
+export default function useRasEquipmentOverview(areaId, refreshKey, interval = 15000) {
   const visible = useRevealActive();
   const result = useDashboardQuery("ras", [areaId, refreshKey], async signal => {
     const data = await dashboardService.getRasEquipment(areaId, signal);
     return equipmentSnapshot(data, areaId, 0);
-  }, { enabled: visible && explicitArea(areaId), interval: 15000, timeout: 12000 });
+  }, { enabled: visible && explicitArea(areaId), interval, timeout: 12000 });
   const data = useExpiringSnapshot(result.data, result.started, evaluateEquipment);
   // Keep the same panel mounted when a refresh replaces the snapshot. The layout
   // effect applies elapsed time to the new response before the browser paints.

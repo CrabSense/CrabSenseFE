@@ -6,10 +6,10 @@ const sampleUnits = { NO2: ["mg/L NO2"], NO3: ["mg/L NO3"], NH3: ["mg/L NH3", "m
 const finite = Number.isFinite;
 const utc = value => typeof value === "string" && /(?:Z|\+00:00)$/.test(value) ? Date.parse(value) : NaN;
 
-export function validWater(data, areaId, range) {
+export function validWater(data, areaId, range, liveOnly = false) {
   if (!explicitArea(areaId) || data?.farmingAreaId !== areaId || data.range !== range ||
       !Object.hasOwn(ranges, range) || !Array.isArray(data.metrics) || data.metrics.length !== 3 ||
-      !Array.isArray(data.samples) || data.samples.length !== 3) return false;
+      !Array.isArray(data.samples) || data.samples.length !== (liveOnly ? 0 : 3)) return false;
   const start = utc(data.fromUtc), end = utc(data.toUtc);
   if (end - start !== ranges[range] * 3600000) return false;
   if (data.stationStatus === "connected" && !(utc(data.freshUntilUtc) >= end)) return false;
@@ -37,7 +37,7 @@ export function validWater(data, areaId, range) {
       last = at;
       return true;
     });
-  }) && Object.keys(sampleUnits).every((kind, index) => {
+  }) && (liveOnly || Object.keys(sampleUnits).every((kind, index) => {
     const sample = data.samples[index];
     const publication = p => sampleUnits[kind].includes(p.unit) && finite(p.value) && p.value >= 0 &&
       utc(p.publishedAt) <= end;
@@ -46,7 +46,7 @@ export function validWater(data, areaId, range) {
     return sample.status === "published"
       ? publication(sample) && utc(sample.receivedAt ?? sample.sampleAt) <= utc(sample.publishedAt)
       : sample.value == null;
-  });
+  }));
 }
 
 export function waterFormat(language) {

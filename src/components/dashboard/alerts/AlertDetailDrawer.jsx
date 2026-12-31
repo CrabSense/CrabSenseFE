@@ -27,7 +27,9 @@ export default function AlertDetailDrawer({ group, area, item, icon: Icon, asOf,
   const lastSeen = source.lastSeenAt ?? item.lastSeenAt;
   const isBoard = group.kind === "waterbench";
   const scopeId = group.areaId || new URLSearchParams(returnState.dashboardSearch).get("farmingAreaId") || "all";
-  const listParams = new URLSearchParams({ from: "dashboard", farmingAreaId: scopeId, sourceKind: group.kind });
+  const from = returnState.monitoringAreaId ? "monitoring" : "dashboard";
+  const listParams = new URLSearchParams({ from, farmingAreaId: scopeId, sourceKind: group.kind });
+  if (from === "monitoring") listParams.set("operationalOnly", "true");
   const station = source.stationLinked === true
     ? <span data-state="Online"><Check size={18} />{tr("Đã liên kết", "Linked")}</span>
     : source.stationLinked === false
@@ -99,9 +101,9 @@ export default function AlertDetailDrawer({ group, area, item, icon: Icon, asOf,
             <CircleCheck size={18} />{busy ? tr("Đang gửi…", "Sending…") : tr("Tiếp nhận cảnh báo", "Acknowledge alert")}
           </button>}
           <div>
-            {canMonitor(item) && <Link to={incidentPath(item, true)} state={returnState}>
+            {from !== "monitoring" && canMonitor(item) && <Link to={incidentPath(item, true)} state={returnState}>
               {tr("Xem giám sát", "View monitoring")} <ArrowUpRight size={17} /></Link>}
-            <Link to={incidentPath(item, false, scopeId)} state={returnState}>
+            <Link to={incidentPath(item, false, scopeId, from)} state={returnState}>
               {tr("Xem cảnh báo", "View alert")} <ArrowUpRight size={17} /></Link>
           </div>
         </footer>
