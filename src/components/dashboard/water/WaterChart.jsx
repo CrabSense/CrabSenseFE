@@ -94,7 +94,7 @@ export default function WaterChart({ metric, data, format, onOpen, selected }) {
     <p className={styles.meta}>{source} · {at ? (metric.current == null ? tr("Gần nhất ", "Last ") : "") + stamp(at)
       : tr("Chưa có số đo hợp lệ", "No valid reading")}</p>
     <Chart metric={metric} data={data} format={format} />
-    <p className={styles.limit}>{thresholdText(metric, format)}</p>
+    {!metric.isFieldEstimate && <p className={styles.limit}>{thresholdText(metric, format)}</p>}
   </article>;
 }
 

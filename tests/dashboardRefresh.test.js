@@ -38,6 +38,74 @@ function setup(t) {
   };
 }
 
+test("the eight cards start before analytics and refresh never exceeds four simultaneous reads", async t => {
+  const { job, schedule, tick } = setup(t);
+  const started = [], release = [];
+  for (const name of ["lots", "trends", "kpis", "areas", "notifications", "overview"]) {
+    job(name, () => new Promise(resolve => { started.push(name); release.push(resolve); }));
+  }
+  const refresh = schedule.refresh();
+  await tick(0);
+  assert.deepEqual(started, ["overview", "notifications", "areas", "lots"]);
+  release.shift()();
+  await settle();
+  assert.equal(started.length, 5);
+  while (release.length) { release.shift()(); await settle(); }
+  await refresh;
+  assert.equal(new Set(started).size, 6);
+  assert.equal(schedule.snapshot().busy, false);
+});
+
+test("one successful batch only publishes two busy transitions", async t => {
+  const { job, schedule } = setup(t);
+  const changes = [];
+  const unsubscribe = schedule.subscribe(() => changes.push(schedule.snapshot().busy));
+  for (const name of ["overview", "water", "areas", "ras", "scope", "notifications"]) {
+    job(name, () => name);
+  }
+  await schedule.refresh();
+  unsubscribe();
+  assert.deepEqual(changes, [true, false]);
+});
+
+test("queued analytics are discarded on area change even during a manual update", async t => {
+  const { job, schedule, tick } = setup(t);
+  const running = ["overview", "areas", "notifications", "water"].map(name => job(name, () => new Promise(() => {})));
+  let calls = 0;
+  const queued = job("trends", () => ++calls);
+  const refresh = schedule.refresh();
+  await tick(0);
+  queued.remove();
+  running.forEach(r => r.remove());
+  await refresh;
+  assert.equal(calls, 0);
+});
+
+test("switching analytical filters reuses only the same recent result, refresh always rechecks", async t => {
+  const { schedule, tick } = setup(t);
+  let reads = 0;
+  const open = key => schedule.register({
+    name: "trends", reuseKey: key, interval: () => 300000, timeout: 5000,
+    update() {}, load: () => ({ range: key, count: ++reads }),
+  });
+  const month = open("30d");
+  await tick(0);
+  month.remove();
+  const week = open("7d");
+  await tick(20);
+  week.remove();
+  const back = open("30d");
+  await tick(20);
+  assert.equal(reads, 2);
+  await schedule.refresh();
+  assert.equal(reads, 3);
+  back.remove();
+  await tick(61000);
+  open("30d");
+  await tick(0);
+  assert.equal(reads, 4);
+});
+
 test("the operator interval does not restart analytics or equipment schedules", async t => {
   const { job, tick, schedule } = setup(t);
   let overview = 0, trends = 0, ras = 0;

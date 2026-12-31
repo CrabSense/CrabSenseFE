@@ -1,5 +1,13 @@
 export const ANALYTICS_MS = 300_000;
 export const VIETNAM_DAY_MS = 86_400_000;
+const MAX_ACTIVE_READS = 4;
+
+function priority({ name }) {
+  if (name === "overview") return 0;
+  if (name === "notifications" || name === "scope") return 1;
+  if (name === "lots" || name === "trends" || name === "kpis") return 3;
+  return 2;
+}
 
 export function nextFarmDay(now) {
   return VIETNAM_DAY_MS - (now + 7 * 3600_000) % VIETNAM_DAY_MS;
@@ -15,6 +23,10 @@ export function responseScope(data, areaId) {
 // scheduling are monotonic, except the boundary of the farm's calendar day.
 export function createRefreshSchedule({ areaId, scopeVersion, isCurrent, onDenied, now = () => performance.now() }) {
   const jobs = new Set();
+  const queue = new Set();
+  // Owned by this account + authorized scope only. No live data or drawer pages.
+  const recent = new Map();
+  let running = 0;
   const listeners = new Set();
   let online = navigator.onLine !== false;
   let denied = false;
@@ -22,7 +34,7 @@ export function createRefreshSchedule({ areaId, scopeVersion, isCurrent, onDenie
   let timer;
   let status = { online, denied, busy: false, failures: [], disconnected: !online };
 
-  function publish() {
+  function publish(force = false) {
     const failures = new Set();
     let busy = false;
     let unreachable = 0;
@@ -31,8 +43,12 @@ export function createRefreshSchedule({ areaId, scopeVersion, isCurrent, onDenie
       if (job.failure === "network") unreachable++;
       if (job.pending) busy = true;
     }
-    status = { online, denied, busy, failures: [...failures],
-      disconnected: !online || (jobs.size > 0 && unreachable === jobs.size) };
+    // Only changes to the shared status should rerender every subscriber.
+    const disconnected = !online || (jobs.size > 0 && unreachable === jobs.size);
+    if (!force && status.online === online && status.denied === denied &&
+        status.busy === busy && status.disconnected === disconnected &&
+        status.failures.length === failures.size && status.failures.every(name => failures.has(name))) return;
+    status = { online, denied, busy, failures: [...failures], disconnected };
     for (const listener of listeners) listener();
   }
 
@@ -50,8 +66,12 @@ export function createRefreshSchedule({ areaId, scopeVersion, isCurrent, onDenie
 
   function cancel(job) {
     if (!job.pending) return;
-    clearTimeout(job.deadline);
-    job.controller.abort();
+    if (queue.delete(job)) {
+      job.resolve();
+    } else {
+      clearTimeout(job.deadline);
+      job.controller.abort();
+    }
     job.pending = null;
     job.due = 0;
   }
@@ -65,7 +85,7 @@ export function createRefreshSchedule({ areaId, scopeVersion, isCurrent, onDenie
       job.stale = time >= staleAt || time >= dayEnd;
       const next = Math.min(time < staleAt ? staleAt : Infinity, dayEnd);
       if (next > time && Number.isFinite(next)) job.ageTimer = setTimeout(tick, Math.ceil(next - time));
-      if (job.stale) publish();
+      if (job.stale) publish(true); // Day boundaries must also expire already stale data.
     }
     tick();
   }
@@ -73,6 +93,7 @@ export function createRefreshSchedule({ areaId, scopeVersion, isCurrent, onDenie
   function revoke(reason = "denied") {
     if (denied) return;
     denied = true;
+    recent.clear();
     clearTimeout(timer);
     for (const job of jobs) {
       cancel(job);
@@ -88,6 +109,32 @@ export function createRefreshSchedule({ areaId, scopeVersion, isCurrent, onDenie
     if (!isCurrent()) { revoke(); return; }
     if (!canRun() || !jobs.has(job)) return;
     if (job.pending) return job.pending;
+    job.pending = new Promise(resolve => { job.resolve = resolve; });
+    queue.add(job);
+    // Batch registrations within one render before assigning the available slots.
+    if (queue.size === 1) queueMicrotask(drain);
+    publish();
+    return job.pending;
+  }
+
+  function drain() {
+    if (!isCurrent()) { revoke(); return; }
+    if (!canRun()) return;
+    for (const next of [...queue].sort((a, b) => priority(a) - priority(b))) {
+      if (running >= MAX_ACTIVE_READS) break;
+      if (!queue.delete(next)) continue;
+      running++;
+      const resolve = next.resolve;
+      execute(next).finally(() => {
+        running--;
+        resolve();
+        drain();
+      });
+    }
+  }
+
+  // Timeouts and snapshot ages start when the transport actually starts.
+  function execute(job) {
     const controller = new AbortController();
     const { signal } = controller;
     job.controller = controller;
@@ -111,6 +158,7 @@ export function createRefreshSchedule({ areaId, scopeVersion, isCurrent, onDenie
       }
       job.pending = null;
       job.failure = failure;
+      if (job.reuseKey) recent.delete(job.reuseKey);
       const delay = job.interval(result);
       // Slow requests must finish before their next cycle can start.
       const page = Array.isArray(result) ? result[0] : result;
@@ -125,8 +173,13 @@ export function createRefreshSchedule({ areaId, scopeVersion, isCurrent, onDenie
         const staleAt = received + 2 * delay;
         job.partial = Boolean(page?.unavailableSections?.length);
         watchSnapshot(job, staleAt, nextDay);
-        job.update({ data: result, failed: false, pending: false, started: start, received,
-          staleAt, dayEnd: nextDay, fetchedAt: new Date(snapshotTime).toISOString() });
+        const snapshot = { data: result, failed: false, pending: false, started: start, received,
+          staleAt, dayEnd: nextDay, fetchedAt: new Date(snapshotTime).toISOString() };
+        if (job.reuseKey && !job.partial) {
+          if (recent.size >= 12) recent.delete(recent.keys().next().value);
+          recent.set(job.reuseKey, { snapshot, due: Math.min(job.due, received + 60000) });
+        }
+        job.update(snapshot);
       }
       publish();
       plan();
@@ -135,9 +188,10 @@ export function createRefreshSchedule({ areaId, scopeVersion, isCurrent, onDenie
       controller.abort();
       finish(null, "network");
     }, job.timeout);
-    const work = Promise.resolve().then(() => {
+    async function load() {
       if (!signal.aborted) return job.load(signal);
-    }).then(result => {
+    }
+    const work = load().then(result => {
       if (!signal.aborted) finish(result, null);
     }).catch(error => {
       if (signal.aborted) return;
@@ -148,9 +202,7 @@ export function createRefreshSchedule({ areaId, scopeVersion, isCurrent, onDenie
     });
     // Let a manual refresh settle even when a transport ignores cancellation.
     const aborted = new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
-    job.pending = Promise.race([work, aborted]);
-    publish();
-    return job.pending;
+    return Promise.race([work, aborted]);
   }
 
   function runDue() {
@@ -175,6 +227,7 @@ export function createRefreshSchedule({ areaId, scopeVersion, isCurrent, onDenie
     const reconnect = !online && navigator.onLine !== false;
     online = navigator.onLine !== false;
     if (reconnect || event.type === "online") {
+      recent.clear();
       for (const job of jobs) job.due = 0;
     }
     if (!canRun()) { pause(); return; }
@@ -194,6 +247,7 @@ export function createRefreshSchedule({ areaId, scopeVersion, isCurrent, onDenie
       plan();
       return () => {
         active = false;
+        recent.clear();
         document.removeEventListener("visibilitychange", resume);
         window.removeEventListener("online", resume);
         window.removeEventListener("offline", resume);
@@ -208,6 +262,12 @@ export function createRefreshSchedule({ areaId, scopeVersion, isCurrent, onDenie
     register(options) {
       const job = { ...options, due: options.initialDelay ? now() + options.initialDelay : 0 };
       jobs.add(job);
+      const saved = job.reuseKey && recent.get(job.reuseKey);
+      if (saved && canRun() && saved.due > now() && saved.snapshot.dayEnd > now()) {
+        job.due = saved.due;
+        watchSnapshot(job, saved.snapshot.staleAt, saved.snapshot.dayEnd);
+        job.update(saved.snapshot);
+      }
       if (denied) job.update({ denied: true, failed: true, pending: false });
       publish();
       plan();
@@ -223,6 +283,7 @@ export function createRefreshSchedule({ areaId, scopeVersion, isCurrent, onDenie
       };
     },
     refresh(names) {
+      recent.clear();
       if (denied && isCurrent()) {
         denied = false;
         for (const job of jobs) job.failure = null;

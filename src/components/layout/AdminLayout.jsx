@@ -1,6 +1,6 @@
 // 2026-12-03 01:46 (+07): nội dung trang cùng khung System Admin (mx-auto max-w-[1800px], px-4/sm:px-6, pt-5).
 // 2026-12-03 00:40 (+07): đổi màu sang nền sáng + xanh ngọc đồng bộ System Admin.
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
 import { useDashboardRefresh } from "../../hooks/useDashboardRefresh";
@@ -18,7 +18,7 @@ function AreaContent() {
   const { t, language } = useTranslation();
   const { online } = useDashboardRefresh();
   if (areaState === "ready" || (!reporting && areaState !== "choose" && areaState !== "loading")) {
-    return <Outlet key={scopeVersion} />;
+    return <Suspense fallback={null}><Outlet key={scopeVersion} /></Suspense>;
   }
   const text = { loading: "loading", error: "loadError", empty: "empty", choose: "chooseAgain" };
   return <section role={areaState === "error" ? "alert" : "status"}

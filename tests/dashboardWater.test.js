@@ -3,6 +3,15 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { assessment, thresholdText, waterPath, expireWater, plotData, ranges, validWater, waterFormat } from "../src/components/dashboard/water/waterQuality.js";
 
+test("single-point field readings expire and cannot trigger limit assessments", () => {
+  const data = overview();
+  for (const m of data.metrics) Object.assign(m, {isFieldEstimate:true,lower:3,upper:4,thresholdStatus:"configured"});
+  assert.equal(validWater(data,data.farmingAreaId,data.range),true);
+  assert.equal(expireWater(data,500).outOfRangeCount,null);
+  assert.equal(expireWater(data,12000).validMetricCount,0);
+  assert.equal(thresholdText(data.metrics[1],waterFormat("vi")),"");
+});
+
 function overview(range = "24h") {
   const end = Date.UTC(2026, 11, 26, 11, 30);
   const at = offset => new Date(end + offset).toISOString();

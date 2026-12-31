@@ -8,5 +8,5 @@ export default function useProductionTrends(areaId, range, refreshKey) {
     const data = await dashboardService.getProductionTrends(areaId, range, signal);
     if (!validTrends(data, areaId, range)) throw new Error("Invalid production trends");
     return data;
-  }, { interval: ANALYTICS_MS, daily: true });
+  }, { interval: ANALYTICS_MS, daily: true, reuse: true });
 }

@@ -7,7 +7,7 @@ import { isDaily, pageSizes, sortable, visiblePages } from "./navigation";
 import styles from "./CardDetails.module.css";
 
 function fields(card) {
-  if (card === "boxes") return ["boxCode", "area", "row", "position", "status"];
+  if (card === "boxes") return ["boxCode", "area", "row", "position", "crabCode", "status"];
   if (card === "devices") return ["device", "area", "status", "lastSignal", "notes"];
   return ["crabCode", "area", "box", "lotCode", isDaily(card) ? "time" : "status",
     ...(card === "harvest" ? ["mass"] : [])];
@@ -33,7 +33,7 @@ function Detail({ title, values, text, autoOpen }) {
 }
 Detail.propTypes = { title: PropTypes.string, values: PropTypes.array, text: PropTypes.func, autoOpen: PropTypes.bool };
 
-export default function CardTable({ card, data, areas, sort, onSort, itemId, onDaily, locked }) {
+export default function CardTable({ card, data, areas, sort, onSort, itemId, onDetail, locked }) {
   const { t, language } = useTranslation();
   const { number, date } = cardFormat(language);
   const text = key => t("dashboard.cards." + key);
@@ -58,9 +58,9 @@ export default function CardTable({ card, data, areas, sort, onSort, itemId, onD
         const Icon = item.deviceKind === "camera" ? Camera : Cpu;
         const values = {
           boxCode: <span className={styles.code}><Box size={19} />{item.code}</span>,
-          crabCode: item.code, area: area?.code || area?.name, box: item.boxCode,
+          crabCode: card === "boxes" ? item.currentCrab?.code : item.code, area: area?.code || area?.name, box: item.boxCode,
           row: item.rowName || item.rowCode, rowCode: item.rowCode, lotCode: item.lotCode,
-          position: item.tierNumber == null && item.columnNumber == null ? "—" :
+          position: item.tierNumber == null && item.columnNumber == null ? (language === "en" ? "Position not configured" : "Chưa thiết lập vị trí") :
             (item.tierNumber ?? "—") + " / " + (item.columnNumber ?? "—"),
           status: item.state && <span className={styles.pill} data-state={item.state}>{text(item.state)}</span>,
           time: moment(item.occurredAt), mass: item.weightGram == null ? "—" : number(item.weightGram) + " g",
@@ -78,9 +78,9 @@ export default function CardTable({ card, data, areas, sort, onSort, itemId, onD
           {columns.map((key, index) => index === 0
             ? <th scope="row" key={key}>{values[key]}</th>
             : <td key={key} data-label={text(key)}>{values[key] || "—"}</td>)}
-          <td>{onDaily ? <button type="button" className={styles.action} disabled={locked}
+          <td>{onDetail ? <button type="button" className={styles.action} disabled={locked}
             aria-haspopup="dialog" aria-label={text("details") + " " + item.code}
-            onClick={e => onDaily({ card, code: item.code, eventId: item.eventId, trigger: e.currentTarget })}>
+            onClick={e => onDetail({ card, id: item.id, code: item.code, eventId: item.eventId, trigger: e.currentTarget })}>
             {text("details")} <ChevronRight size={17} aria-hidden="true" /></button>
             : <Detail title={item.code} text={text} values={details} autoOpen={itemId === item.id} />}</td>
         </tr>;
@@ -89,7 +89,7 @@ export default function CardTable({ card, data, areas, sort, onSort, itemId, onD
   </div>;
 }
 CardTable.propTypes = {
-  onDaily: PropTypes.func, locked: PropTypes.bool,
+  onDetail: PropTypes.func, locked: PropTypes.bool,
   itemId: PropTypes.string,
   card: PropTypes.string.isRequired, data: PropTypes.object.isRequired, areas: PropTypes.array.isRequired,
   sort: PropTypes.string, onSort: PropTypes.func.isRequired,

@@ -4,10 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import useSelectedArea from "../hooks/useSelectedArea";
 import { useDashboardRefresh } from "../hooks/useDashboardRefresh";
-import useDashboardLots from "../hooks/useDashboardLots";
 import useDashboard from "../hooks/useDashboard";
 import { currentDashboardPeriodValue } from "../utils/dashboardPeriod";
-import { eligibleLots } from "../components/dashboard/stats/productionKpis";
 
 import PageReveal from "../components/ui/PageReveal";
 
@@ -37,10 +35,7 @@ function Dashboard() {
   const crabLotId = params.get("lot") || "";
   const { selectedAreaId, selectedArea, setSelectedAreaId, areasLoading, areas } = useSelectedArea();
   const { refresh, denied } = useDashboardRefresh();
-  const lots = useDashboardLots(selectedAreaId);
-  const crabLots = lots.data ?? [];
   const returnToStatus = useRef(false);
-  const availableCrabLots = eligibleLots(crabLots, selectedAreaId);
   const waterArea = !areasLoading && selectedArea?.id === selectedAreaId ? selectedAreaId : null;
 
   const query = useDashboard(selectedAreaId);
@@ -119,21 +114,20 @@ function Dashboard() {
         <RasEquipmentOverview areaId={waterArea} areaCode={waterArea ? selectedArea.code : null}
           areasLoading={areasLoading} />
       </PageReveal>
-      <PageReveal delay={110}>
+      <PageReveal delay={110} preload>
         <AreaStatusPanel key={selectedAreaId || "all"}
           areaId={selectedAreaId} onChangeArea={changeAreaFromStatus} />
       </PageReveal>
 
-      <PageReveal delay={120}>
+      <PageReveal delay={120} preload>
         <ProductionTrendsPanel key={`${selectedAreaId || "all"}/${productionRange}`}
           areaId={selectedAreaId} areaCode={selectedArea?.code} range={productionRange}
           onRangeChange={range => changeFilters({ range })} />
       </PageReveal>
 
       {/* 3. KPI SUMMARY FROM BACKEND */}
-      <PageReveal delay={130}>
+      <PageReveal delay={130} preload>
         <KpiSummary
-          key={JSON.stringify([selectedAreaId, periodType, periodValue, crabLotId])}
           areaCode={selectedArea?.code}
           areaId={selectedAreaId}
           periodType={periodType}
@@ -141,9 +135,7 @@ function Dashboard() {
           periodMaxValue={periodType === "all"
             ? ""
             : currentDashboardPeriodValue(periodType)}
-          crabLots={availableCrabLots}
           crabLotId={crabLotId}
-          lotsQuery={lots}
           onPeriodTypeChange={periodType => changeFilters({ periodType, period: null })}
           onPeriodValueChange={period => changeFilters({ period })}
           onCrabLotChange={lot => changeFilters({ lot: lot || null })}

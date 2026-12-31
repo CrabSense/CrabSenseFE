@@ -18,15 +18,16 @@ function Summary({ data, format }) {
   const { stationStatus, validMetricCount, outOfRangeCount, evaluatedMetricCount } = data;
   const Signal = stationStatus === "connected" ? Wifi : stationStatus === "stale" ? Clock3 : WifiOff;
   const hasBench = stationStatus !== "not_configured";
+  const field = data.metrics[0]?.isFieldEstimate;
   return <div className={styles.station} data-status={stationStatus}>
-    <span><Signal size={19} /><strong>WaterBench</strong><WaterStatus tr={tr} status={stationStatus} /></span>
-    <span>{!hasBench && "RAS · "}{validMetricCount}/3 {tr("chỉ số hợp lệ", "valid readings")}</span>
-    <span className={outOfRangeCount > 0 ? styles.danger : ""}>
+    <span><Signal size={19} /><strong>{field ? "WaterBench · Slave" : "WaterBench"}</strong><WaterStatus tr={tr} status={stationStatus} /></span>
+    {!field && <span>{!hasBench && "RAS · "}{validMetricCount}/3 {tr("chỉ số hợp lệ", "valid readings")}</span>}
+    {!field && <span className={outOfRangeCount > 0 ? styles.danger : ""}>
       {outOfRangeCount > 0 && <TriangleAlert size={17} />}
       {outOfRangeCount == null ? tr("Chưa thể đánh giá", "Cannot assess yet")
         : outOfRangeCount + tr(" vượt ngưỡng", " outside limits") +
           (evaluatedMetricCount < 3 ? tr(" · Đã xét ", " · Checked ") + evaluatedMetricCount + "/3" : "")}
-    </span>
+    </span>}
     {data.lastContactUtc && <time dateTime={data.lastContactUtc}><Clock3 size={15} />
       {tr("Nhận ", "Received ")}{precise(data.lastContactUtc)}</time>}
   </div>;

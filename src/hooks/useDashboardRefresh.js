@@ -3,6 +3,7 @@ import { currentSessionId } from "../services/api";
 import { createRefreshSchedule } from "./refreshSchedule";
 import { displayState } from "../utils/dashboardDataState";
 import useRefreshSeconds from "./useRefreshSeconds";
+import { SectionReady } from "./sectionReady";
 
 export const DashboardRefreshContext = createContext(null);
 
@@ -28,6 +29,7 @@ export function useDashboardRefresh() {
 // Query identity includes every filter that changes which rows may be displayed.
 // A timer tick is never part of that identity.
 export function useDashboardQuery(name, filters, load, options = {}) {
+  const ready = useContext(SectionReady);
   const schedule = useRefreshSchedule();
   const seconds = useRefreshSeconds();
   const key = JSON.stringify(filters);
@@ -39,9 +41,10 @@ export function useDashboardQuery(name, filters, load, options = {}) {
   useLayoutEffect(() => { latest.current = { load, interval }; });
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !ready) return;
     const handle = schedule.register({
       name, timeout, daily,
+      reuseKey: options.reuse ? JSON.stringify([name, key]) : null,
       scoped,
       load: signal => latest.current.load(signal),
       interval(data) {
@@ -60,7 +63,7 @@ export function useDashboardQuery(name, filters, load, options = {}) {
       handle.remove();
       job.current = null;
     };
-  }, [enabled, name, key, schedule, seconds, timeout, daily, pageLimit, scoped]);
+  }, [enabled, ready, name, key, schedule, seconds, timeout, daily, pageLimit, scoped, options.reuse]);
 
   const reload = useCallback(() => job.current?.read(), []);
   const current = enabled && result?.key === key && result.schedule === schedule ? result : null;

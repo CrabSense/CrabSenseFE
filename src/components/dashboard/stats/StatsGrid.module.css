@@ -195,6 +195,19 @@
   display: flex; align-items: center; align-self: end; gap: .45rem; margin-top: .65rem;
   font-weight: 570; color: #007d70; font-size: .85rem; cursor: pointer;
 }
+.card:is([data-card="crabs"],[data-card="boxes"]) .openDaily { margin-top: auto; padding-top: .42rem; }
+.grid:has([data-card="crabs"]) .value { flex: none; }
+.card:is([data-card="crabs"],[data-card="boxes"]) .openDaily:focus-visible { outline: none; }
+.card[data-card="boxes"] .ring { width: clamp(2.5rem, 21cqi, 3rem); }
+@media (min-height: 801px) {
+  .grid:has([data-card="crabs"]) .card { padding-block: .7rem; }
+  .grid:has([data-card="crabs"]) .value { min-height: 3.25rem; padding-block: .22rem; }
+}
+.card[data-expanded="true"] .openDaily { color: #096ecc; }
+@container (width < 175px) {
+  .card[data-card="boxes"] .ring { display: block; width: 2rem; }
+  .line span { overflow-wrap: anywhere; }
+}
 .openDaily:disabled { color: #758999; cursor: default; }
 .line[data-warn="true"], .line[data-warn="true"] svg { color: #a35205; font-weight: 540; }
 .card[data-expanded="true"]:has(.openDaily) {

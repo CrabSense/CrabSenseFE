@@ -3,47 +3,9 @@ import { lazy, Suspense } from "react";
 
 import Login from "./pages/Login.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
-import DashboardCardDetails from "./pages/DashboardCardDetails.jsx";
-import Monitoring from "./pages/Monitoring.jsx";
-import Analytics from "./pages/Analytics.jsx";
-import Settings from "./pages/Settings.jsx";
-import FarmManagement from "./pages/FarmManagement.jsx";
-import FrozenCabinetManagement from "./pages/FrozenCabinetManagement.jsx";
-import DeviceMonitoring from "./pages/system/DeviceMonitoring.jsx";
-import WaterBenchTechnical from "./pages/system/WaterBenchTechnical.jsx";
-import StorageManagement from "./pages/system/StorageManagement.jsx";
-import SystemOverview from "./pages/system/SystemOverview.jsx";
-import DeviceManagement from "./pages/system/DeviceManagement.jsx";
-import SensorManagement from "./pages/system/SensorManagement.jsx";
-import ControllerManagement from "./pages/system/ControllerManagement.jsx";
-import RasEquipmentCatalog from "./pages/system/RasEquipmentCatalog.jsx";
-import KioskManagement from "./pages/system/ControllerProvisioning.jsx";
-import CameraRecording from "./pages/system/CameraRecording.jsx";
-import CameraManagement from "./pages/system/CameraManagement.jsx";
-import AiServices from "./pages/system/AiServices.jsx";
-import StorageBackup from "./pages/system/StorageBackup.jsx";
-import SystemUsers from "./pages/system/SystemUsers.jsx";
-import SecurityAccess from "./pages/system/SecurityAccess.jsx";
-import SystemLogs from "./pages/system/SystemLogs.jsx";
-// 2026-11-30 00:25 (+07): màn khung ray camera.
-import RailList from "./pages/system/RailList.jsx";
-import RailSetup from "./pages/RailSetup.jsx";
-//Trang khi quét QR hộp cua, khách tham quan sẽ thấy trang này.
-import PublicBoxVisit from "./pages/PublicBoxVisit.jsx";
-// Khách quét barcode xem truy xuất nguồn gốc cua đông.
-import PublicFrozenCrabTraceability from "./pages/PublicFrozenCrabTraceability.jsx";
-import MoltingSetup from "./pages/system/MoltingSetup.jsx"; // 2026-12-04 14:10 (+07): hướng dẫn nối dịch vụ AI cua lột
-import TrainingCapture from "./pages/system/TrainingCapture.jsx"; // 2026-12-03 19:15 (+07): chụp ảnh huấn luyện AI (System Admin)
-
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import AdminLayout from "./components/layout/AdminLayout.jsx";
 import authService from "./services/authService";
-import FarmUsersPage from "./pages/FarmUsersPage";
-import EnvironmentalThresholds from "./pages/EnvironmentalThresholds";
-import AlertManagement from "./pages/AlertManagement";
-import RasManagement from "./pages/RasManagement";
-import WaterBenchWorkspace from "./pages/WaterBenchWorkspace";
-import OperationalReports from "./pages/OperationalReports";
 import {
   FARM_ADMINISTRATOR_ROLE,
   FARM_PORTAL_ROLES,
@@ -54,6 +16,45 @@ import {
 import AreaProvider from "./context/AreaContext";
 import SettingsProvider from "./context/SettingsContext";
 import useTranslation from "./hooks/useTranslation";
+
+// Keep the landing page independent of the system admin, charts and management routes.
+const DashboardCardDetails = lazy(() => import("./pages/DashboardCardDetails.jsx"));
+const Monitoring = lazy(() => import("./pages/Monitoring.jsx"));
+const Analytics = lazy(() => import("./pages/Analytics.jsx"));
+const Settings = lazy(() => import("./pages/Settings.jsx"));
+const FarmManagement = lazy(() => import("./pages/FarmManagement.jsx"));
+const FrozenCabinetManagement = lazy(() => import("./pages/FrozenCabinetManagement.jsx"));
+const DeviceMonitoring = lazy(() => import("./pages/system/DeviceMonitoring.jsx"));
+const WaterBenchTechnical = lazy(() => import("./pages/system/WaterBenchTechnical.jsx"));
+const StorageManagement = lazy(() => import("./pages/system/StorageManagement.jsx"));
+const SystemOverview = lazy(() => import("./pages/system/SystemOverview.jsx"));
+const DeviceManagement = lazy(() => import("./pages/system/DeviceManagement.jsx"));
+const SensorManagement = lazy(() => import("./pages/system/SensorManagement.jsx"));
+const ControllerManagement = lazy(() => import("./pages/system/ControllerManagement.jsx"));
+const RasEquipmentCatalog = lazy(() => import("./pages/system/RasEquipmentCatalog.jsx"));
+const KioskManagement = lazy(() => import("./pages/system/ControllerProvisioning.jsx"));
+const CameraRecording = lazy(() => import("./pages/system/CameraRecording.jsx"));
+const CameraManagement = lazy(() => import("./pages/system/CameraManagement.jsx"));
+const AiServices = lazy(() => import("./pages/system/AiServices.jsx"));
+const StorageBackup = lazy(() => import("./pages/system/StorageBackup.jsx"));
+const SystemUsers = lazy(() => import("./pages/system/SystemUsers.jsx"));
+const SecurityAccess = lazy(() => import("./pages/system/SecurityAccess.jsx"));
+const SystemLogs = lazy(() => import("./pages/system/SystemLogs.jsx"));
+const RailList = lazy(() => import("./pages/system/RailList.jsx"));
+// 2026-11-30 00:25 (+07): màn khung ray camera.
+const RailSetup = lazy(() => import("./pages/RailSetup.jsx"));
+//Trang khi quét QR hộp cua, khách tham quan sẽ thấy trang này.
+const PublicBoxVisit = lazy(() => import("./pages/PublicBoxVisit.jsx"));
+// Khách quét barcode xem truy xuất nguồn gốc cua đông.
+const PublicFrozenCrabTraceability = lazy(() => import("./pages/PublicFrozenCrabTraceability.jsx"));
+const MoltingSetup = lazy(() => import("./pages/system/MoltingSetup.jsx"));
+const TrainingCapture = lazy(() => import("./pages/system/TrainingCapture.jsx"));
+const FarmUsersPage = lazy(() => import("./pages/FarmUsersPage"));
+const EnvironmentalThresholds = lazy(() => import("./pages/EnvironmentalThresholds"));
+const AlertManagement = lazy(() => import("./pages/AlertManagement"));
+const RasManagement = lazy(() => import("./pages/RasManagement"));
+const WaterBenchWorkspace = lazy(() => import("./pages/WaterBenchWorkspace"));
+const OperationalReports = lazy(() => import("./pages/OperationalReports"));
 
 const WaterBenchTwin = lazy(() => import("./pages/waterBench/twin/WaterBenchTwin.jsx"));
 const FarmMap = lazy(() => import("./pages/farm-map/FarmMap.jsx"));
@@ -83,6 +84,7 @@ function RoleHome() {
 function App() {
   return (
     <SettingsProvider>
+      <Suspense fallback={null}>
       <Routes>
         {/* DEFAULT REDIRECT */}
         <Route path="/" element={<RoleHome />} />
@@ -206,6 +208,7 @@ function App() {
         {/* FALLBACK */}
         <Route path="*" element={<RoleHome />} />
       </Routes>
+      </Suspense>
     </SettingsProvider>
   );
 }

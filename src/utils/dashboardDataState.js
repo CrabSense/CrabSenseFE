@@ -16,7 +16,9 @@ export function normalizeOverview(data) {
   const missing = new Set(data.unavailableSections ?? []);
   const result = { ...data };
   const invalid = {
-    boxes: data.occupiedBoxes + data.availableBoxes > data.totalBoxes,
+    boxes: data.occupiedBoxes + data.availableBoxes > data.totalBoxes ||
+      (data.unavailableBoxes != null && (!count(data.unavailableBoxes) ||
+        data.occupiedBoxes + data.availableBoxes + data.unavailableBoxes !== data.totalBoxes)),
     crabs: data.moltedCrabs + data.unmoltedCrabs !== data.livingCrabs,
     devices: groups.devices.slice(1).reduce((sum, key) => sum + data[key], 0) !== data.totalDevices,
     alerts: data.criticalAlerts > data.openAlerts || data.acknowledgeableAlerts > data.openAlerts ||
@@ -39,6 +41,7 @@ export function normalizeOverview(data) {
     result.operationalOpenAlerts = result.operationalCriticalAlerts = null;
   }
   if (missing.has("moltingReview")) result.moltingReview = null;
+  result.unavailableBoxes = missing.has("boxes") ? null : result.totalBoxes - result.availableBoxes - result.occupiedBoxes;
   if (!result.totalBoxes) result.occupancyRate = null;
   if (!result.totalDevices) result.iotOnlinePercentage = null;
   if (missing.has("harvest") || data.missingWeightCount > 0 || !Number.isFinite(data.harvestWeightTodayKg) ||

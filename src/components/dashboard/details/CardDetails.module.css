@@ -61,15 +61,15 @@
 .pill:is([data-state="occupied"],[data-state="unmolted"]) { --ink: #086cc0; --tint: #eaf5ff; }
 .pill:is([data-state="offline"],[data-state="error"]) { --ink: #c33142; --tint: #ffeff1; }
 .panel { padding: clamp(.9rem,1.65cqi,1.35rem); padding-bottom: 0; }
-.toolbar { gap: 1rem; margin-bottom: 1.05rem; }
+.toolbar { gap: .75rem; margin-bottom: 1.05rem; flex-wrap: wrap; }
 .mobileSort { display: none; }
 .toolbar h2 { font-size: clamp(1.05rem,1.9cqi,1.4rem); margin-right: .4rem; }
 .toolbar select, .search, .footer select, .footer button {
   height: 2.6rem; border-radius: .6rem; border: 1px solid #c8dce1; background-color: white;
   padding: 0 .85rem; font-size: .94rem; min-width: 0;
 }
-.toolbar select { flex: 1; max-width: 16rem; }
-.search { flex: 1.65; color: #537084; }
+.toolbar select { flex: 1 1 9rem; min-width: 0; max-width: 16rem; text-overflow: ellipsis; }
+.search { flex: 1.65 1 13rem; color: #537084; }
 .search svg { flex: none; }
 .search input { outline: none; min-width: 0; width: 100%; color: #142f4d; }
 .search input::placeholder { color: #587087; }

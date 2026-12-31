@@ -96,12 +96,19 @@ const dashboardService = {
     const query = new URLSearchParams({ page: String(page) });
     if (areaId) query.set("farmingAreaId", areaId);
     if (state) query.set("state", state);
-    for (const key of ["pageSize", "search", "rowId", "sort", "itemId"]) {
+    for (const key of ["pageSize", "search", "rowId", "sort", "itemId", "crabLotId", "condition", "reason"]) {
       if (filters[key]) query.set(key, filters[key]);
     }
     const data = unwrap(await fetchAPI(`/dashboard/cards/${encodeURIComponent(card)}?${query}`, { signal, cache: "no-store" }));
     if (!Array.isArray(data?.items)) throw new Error("Invalid dashboard card response.");
     return data;
+  },
+
+  async getInventoryDetail(card, id, areaId, signal) {
+    const params = new URLSearchParams();
+    if (areaId) params.set("farmingAreaId", areaId);
+    const path = `/dashboard/cards/${encodeURIComponent(card)}/${encodeURIComponent(id)}`;
+    return unwrap(await fetchAPI(path + "?" + params, { signal, cache: "no-store" }));
   },
 
   async getAreaStatusDetail(areaId, rowId, signal) {

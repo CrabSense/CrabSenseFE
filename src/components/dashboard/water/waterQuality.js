@@ -106,7 +106,7 @@ export function expireWater(data, elapsed) {
 }
 
 export function assessment(m) {
-  if (m.current == null || m.status !== "live" || (m.lower == null && m.upper == null) ||
+  if (m.isFieldEstimate || m.current == null || m.status !== "live" || (m.lower == null && m.upper == null) ||
       (m.thresholdStatus && m.thresholdStatus !== "configured")) return "unknown";
   return m.lower != null && m.current < m.lower ? "below" : m.upper != null && m.current > m.upper ? "above" : "within";
 }
@@ -127,6 +127,7 @@ export function sampleUnit(unit) {
 }
 
 export function thresholdText(m, { tr, value }) {
+  if (m.isFieldEstimate) return "";
   if (m.thresholdStatus === "ambiguous") return tr("Trùng cấu hình ngưỡng", "Conflicting limits");
   if (m.thresholdStatus === "invalid") return tr("Ngưỡng không hợp lệ", "Invalid limits");
   if (m.lower == null && m.upper == null) return tr("Chưa cấu hình ngưỡng", "No limits configured");

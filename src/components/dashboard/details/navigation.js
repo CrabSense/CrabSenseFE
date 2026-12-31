@@ -17,7 +17,7 @@ export function cardFromPath(path) {
 export function cardPath(card, areaId, rowId) {
   if (!Object.hasOwn(cardIcons, card)) return "/dashboard";
   const params = new URLSearchParams({ farmingAreaId: areaId || "all" });
-  if (["boxes", "devices", "alerts"].includes(card) && rowId) params.set("rowId", rowId);
+  if (["boxes", "devices", "alerts", "crabs"].includes(card) && rowId) params.set("rowId", rowId);
   if (card === "alerts") params.set("from", "dashboard");
   return (card === "alerts" ? "/alerts?" : "/dashboard/cards/" + card + "?") + params;
 }
@@ -43,7 +43,9 @@ export function readFilters(card, params) {
     pageSize: pageSizes.includes(pageSize) ? pageSize : 25,
     state: cardStates[card]?.includes(state) ? state : "",
     search: (params.get("search") || "").trim().slice(0, 80),
-    rowId: ["boxes", "devices"].includes(card) ? params.get("rowId") || "" : "",
+    rowId: ["boxes", "devices", "crabs"].includes(card) ? params.get("rowId") || "" : "",
+    ...(card === "crabs" ? { crabLotId: params.get("crabLotId") || "", condition: params.get("condition") || "" } : {}),
+    ...(card === "boxes" ? { reason: params.get("reason") || "" } : {}),
     sort: sortable(card) ? (params.get("sort") === "desc" ? "desc" : "asc") : "",
   };
 }
@@ -51,7 +53,7 @@ export function readFilters(card, params) {
 export function listParams(areaId, filters, changes) {
   const next = { ...filters, page: 1, ...changes };
   const params = new URLSearchParams({ farmingAreaId: areaId || "all" });
-  for (const key of ["state", "search", "rowId"]) if (next[key]) params.set(key, next[key]);
+  for (const key of ["state", "search", "rowId", "crabLotId", "condition", "reason"]) if (next[key]) params.set(key, next[key]);
   if (next.page > 1) params.set("page", next.page);
   if (next.pageSize !== 25) params.set("pageSize", next.pageSize);
   if (next.sort === "desc") params.set("sort", next.sort);
@@ -83,7 +85,7 @@ export function validCardPage(data, card, filters, areaId, areas) {
         (filters.itemId && row.id !== filters.itemId) ||
         (rowId && row.rowId !== rowId) || (state && row.state !== state) ||
         (cardStates[card] && !cardStates[card].includes(row.state)))) return false;
-  if (card === "boxes" && (!Array.isArray(data.rowOptions) ||
+  if ((card === "boxes" || (card === "crabs" && rowId)) && (!Array.isArray(data.rowOptions) ||
       data.rowOptions.some(r => !r.id || !allowed(r.areaId)) ||
       data.items.some(item => !data.rowOptions.some(r => r.id === item.rowId && r.areaId === item.areaId)) ||
       (rowId && !data.rowOptions.some(r => r.id === rowId)))) return false;

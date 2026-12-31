@@ -7,8 +7,9 @@ import { ArrowDown, ArrowRight, ArrowUp, CalendarDays, ChartNoAxesCombined, Chev
   Columns2, Heart, HeartPulse, Info, Layers, RefreshCw, Scale, ShoppingBasket } from "lucide-react";
 import useTranslation from "../../../hooks/useTranslation";
 import { cardFormat, cardIcons } from "./dashboardCards";
-import { kpiChange, kpiDate, kpiMetrics, kpiValue, kpiPath } from "./productionKpis";
+import { eligibleLots, kpiChange, kpiDate, kpiMetrics, kpiValue, kpiPath } from "./productionKpis";
 import useProductionKpis from "./useProductionKpis";
+import useDashboardLots from "../../../hooks/useDashboardLots";
 import styles from "./ProductionKpis.module.css";
 
 const icons = { survivalRate: HeartPulse, moltingRate: RefreshCw, harvestRate: ShoppingBasket,
@@ -85,7 +86,14 @@ function KpiCard({ item, current, previous, format, tr, onOpen, selected, disabl
   </article>;
 }
 
-export default function KpiSummary({ areaId, areaCode, refreshKey, periodType, periodValue, periodMaxValue,
+export default function DashboardKpis(props) {
+  const { areaId, periodType, periodValue, crabLotId } = props;
+  const lots = useDashboardLots(areaId);
+  return <KpiSummary key={JSON.stringify([areaId, periodType, periodValue, crabLotId])}
+    {...props} lotsQuery={lots} crabLots={eligibleLots(lots.data ?? [], areaId)} />;
+}
+
+function KpiSummary({ areaId, areaCode, refreshKey, periodType, periodValue, periodMaxValue,
   crabLots, crabLotId, lotsQuery, onPeriodTypeChange, onPeriodValueChange, onCrabLotChange }) {
   const { language } = useTranslation();
   const tr = (vi, en) => language === "en" ? en : vi;
@@ -176,4 +184,9 @@ KpiSummary.propTypes = {
   crabLotId: PropTypes.string, lotsQuery: PropTypes.object.isRequired,
   onPeriodTypeChange: PropTypes.func.isRequired, onPeriodValueChange: PropTypes.func.isRequired,
   onCrabLotChange: PropTypes.func.isRequired,
+};
+DashboardKpis.propTypes = {
+  ...KpiSummary.propTypes,
+  lotsQuery: PropTypes.object,
+  crabLots: PropTypes.array,
 };

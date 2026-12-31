@@ -12,6 +12,6 @@ export default function useProductionKpis(areaId, type, value, lotIds, refreshKe
       const data = await dashboardService.getProductionKpis(areaId, range, id, signal);
       if (!validKpis(data, areaId, id, type, range)) throw new Error("Invalid KPI response");
       return data;
-    })), { enabled: valid && lotIds.length > 0, interval: ANALYTICS_MS, daily: true });
+    })), { enabled: valid && lotIds.length > 0, interval: ANALYTICS_MS, daily: true, reuse: true });
   return valid ? { ...result, range, pages: result.data } : { invalid: true, readOnly: true };
 }

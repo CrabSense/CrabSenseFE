@@ -20,7 +20,7 @@ export default function useWaterQuality(areaId, range, refreshKey) {
     return data;
   }, {
     enabled: visible && explicitArea(areaId), timeout: 15000,
-    interval: data => data?.stationStatus === "connected" ? 10000 : 30000,
+    interval: data => data?.metrics?.[0]?.isFieldEstimate ? 5000 : data?.stationStatus === "connected" ? 10000 : 30000,
   });
   const data = useExpiringSnapshot(result.data, result.started, evaluateWater);
   return { ...result, data };

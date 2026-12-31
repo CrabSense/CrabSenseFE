@@ -31,18 +31,19 @@ function DashboardWaterFocus() {
   const { selectedAreaId, selectedArea, areasLoading } = useSelectedArea();
   const { language } = useTranslation();
   const format = waterFormat(language);
-  const range = params.get("waterRange");
-  const kind = params.get("waterMetric");
-  const source = params.get("waterSource");
-  const allowed = params.get("from") === "dashboard" && Object.hasOwn(ranges, range) &&
-    authService.getStoredUser()?.role === "FarmAdministrator" && !areasLoading &&
-    selectedArea?.id === selectedAreaId && selectedAreaId === params.get("farmingAreaId");
+  const linked = params.get("from") === "dashboard" && selectedAreaId === params.get("farmingAreaId");
+  const range = linked && Object.hasOwn(ranges, params.get("waterRange")) ? params.get("waterRange") : "1h";
+  const kind = linked && params.get("waterMetric");
+  const source = linked && params.get("waterSource");
+  const allowed = authService.getStoredUser()?.role === "FarmAdministrator" && !areasLoading &&
+    selectedArea?.id === selectedAreaId && !!selectedAreaId;
   const query = useWaterQuality(allowed ? selectedAreaId : null, range);
-  if (!allowed) return null;
+  const field = query.data?.metrics?.[0]?.isFieldEstimate;
+  if (!allowed || (!linked && !field)) return null;
   const items = query.data?.metrics.filter(m => (!kind || kind === m.kind) && (!source || source === m.sourceId));
   return <section className={waterStyles.layout}>
     <div className={waterStyles.panel}>
-      <h2 className="mb-3 font-semibold">{format.tr("Nguồn đo trên Dashboard", "Dashboard readings")} · {selectedArea?.code}</h2>
+      <h2 className="mb-3 font-semibold">{field ? "WaterBench · ESP32 Slave" : format.tr("Nguồn đo trên Dashboard", "Dashboard readings")} · {selectedArea?.code}</h2>
       <SectionState query={query} />
       {items?.length === 0 && <p>{format.tr("Nguồn đo đã thay đổi.", "Reading source changed.")}</p>}
       <div className={waterStyles.grid}>
@@ -50,7 +51,7 @@ function DashboardWaterFocus() {
           <p className={waterStyles.sampleTitle}><Indicator kind={m.kind} tr={format.tr} /></p>
           <MetricValue metric={m} format={format} />
           <p className={waterStyles.meta}>{m.sensorCode || (m.source === "waterbench" ? "WaterBench" : "RAS")} · {format.precise(m.lastValidMeasuredAt)}</p>
-          <p className={waterStyles.limit}>{thresholdText(m, format)}</p>
+          {!m.isFieldEstimate && <p className={waterStyles.limit}>{thresholdText(m, format)}</p>}
         </div>)}
       </div>
     </div>

@@ -27,6 +27,7 @@ function MetricDetail({ metric: m, data, format, range, setRange, periods, readO
       {m.reasonCode !== m.status && <WaterStatus tr={tr} status={m.reasonCode} />}
       {m.points.length > 0 && tr("Chỉ có lịch sử", "History only")}</p>}
     <dl className={styles.rows}>
+      {m.isFieldEstimate && <Row label={tr("Nguồn đo", "Sensor source")}>WaterBench · ESP32 Slave</Row>}
       {m.sensorCode && <Row label={tr("Mã cảm biến", "Sensor")}>{m.sensorCode}</Row>}
       <Row label={tr("Kết nối", "Connection")}><WaterStatus tr={tr} status={m.connectionStatus} /></Row>
       <Row label={m.current == null ? tr("Số đo hợp lệ gần nhất", "Last valid reading") :
@@ -46,12 +47,12 @@ function MetricDetail({ metric: m, data, format, range, setRange, periods, readO
       <Row label={tr("Cao nhất", "Maximum")}>{amount(m.maximum)}</Row>
     </dl>
     {m.change != null && <p className={styles.meta}>{tr("So với số đo đầu kỳ", "Since first reading")} {m.change > 0 ? "+" : ""}{amount(m.change)}</p>}
-    <h3 className={styles.sectionTitle}>{tr("Ngưỡng cấu hình", "Configured limits")}</h3>
+    {!m.isFieldEstimate && <><h3 className={styles.sectionTitle}>{tr("Ngưỡng cấu hình", "Configured limits")}</h3>
     {m.lower != null || m.upper != null ? <dl className={styles.rows}>
       <Row label={tr("Ngưỡng dưới", "Lower limit")}>{amount(m.lower)}</Row>
       <Row label={tr("Ngưỡng trên", "Upper limit")}>{amount(m.upper)}</Row>
       <Row label={tr("Nguồn ngưỡng", "Limit source")}>{m.thresholdSource === "sensor" ? tr("Cảm biến", "Sensor") : tr("Khu nuôi", "Area")}</Row>
-    </dl> : <p className={styles.meta}>{thresholdText(m, format)}</p>}
+    </dl> : <p className={styles.meta}>{thresholdText(m, format)}</p>}</>}
     {m.relatedAlertIds?.map((id, i) => {
       const label = m.source === "waterbench" ? tr("Cảnh báo trạm", "Station alert") : tr("Cảnh báo cảm biến", "Sensor alert");
       const content = <><TriangleAlert size={17} /> {label} · {i+1}/{m.relatedAlertIds.length}<ChevronRight size={17} /></>;

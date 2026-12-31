@@ -11,6 +11,9 @@ import { cardFormat, cardIcons } from "../components/dashboard/stats/dashboardCa
 import { cardPath, cardStates, dashboardPath, isDaily, listParams, readFilters, sortable, validCardPage }
   from "../components/dashboard/details/navigation";
 import CardTable, { Pagination } from "../components/dashboard/details/CardTable";
+import InventoryDrawer from "../components/dashboard/inventory/InventoryDrawer";
+import InventoryFilters from "../components/dashboard/inventory/InventoryFilters";
+import { emptyFilters, inventorySearch, isFiltered } from "../components/dashboard/inventory/inventory";
 import ProductionTodayDrawer from "../components/dashboard/production-today/ProductionTodayDrawer";
 import { loadToday } from "../components/dashboard/production-today/useProductionToday";
 import { blankFilters } from "../components/dashboard/production-today/productionToday";
@@ -65,10 +68,14 @@ function CardList({ card, areaId, areas }) {
   const { date } = cardFormat(language);
   const [input, setInput] = useState(search);
   const [selection, select] = useState(null);
-  const [rowOptions, setRowOptions] = useState([]);
+  const [options, setOptions] = useState({});
+  const [dismissed, setDismissed] = useState(null);
+  const fromLink = filters.itemId && filters.itemId !== dismissed && !selection && { id: filters.itemId, card };
+  const inventory = sortable(card);
   const inputRef = useRef(null);
   const change = useCallback(changes => {
-    setParams(listParams(areaId, readFilters(card, params), changes), { replace: true, state });
+    const next = changes.state !== undefined && changes.state !== "unavailable" ? { ...changes, reason: "" } : changes;
+    setParams(listParams(areaId, readFilters(card, params), next), { replace: true, state });
   }, [areaId, card, params, setParams, state]);
 
   useEffect(() => { setInput(search); }, [search]);
@@ -93,23 +100,20 @@ function CardList({ card, areaId, areas }) {
   const { data, refreshing, reload } = query;
 
   useEffect(() => {
-    if (data?.rowOptions) setRowOptions(data.rowOptions);
+    if (data?.rowOptions) setOptions({ rows: data.rowOptions, lots: data.lotOptions });
     if (data && page > 1 && !data.items.length) change({ page: 1 });
   }, [data, page, change]);
-  const filtered = !!(search || rowId || filters.state || filters.itemId);
+  const filtered = isFiltered(filters) || !!filters.itemId;
   function reset() {
     setInput("");
-    change({ rowId: "", state: "", search: "" });
+    change(emptyFilters);
     inputRef.current?.focus();
   }
-  const placeholder = daily ? (language === "en" ? "Find crab, box, lot…" : "Tìm mã cua, hộp, lô…")
+  const placeholder = inventory ? inventorySearch(card, (vi, en) => language === "en" ? en : vi) : daily ? (language === "en" ? "Find crab, box, lot…" : "Tìm mã cua, hộp, lô…")
     : text(boxes ? "searchBoxes" : devices ? "searchDevices" : "searchCrabs");
   const title = text(boxes ? "boxesTitle" : devices ? "deviceDetails" : card);
   const SortIcon = sort === "asc" ? ArrowUp : ArrowDown;
   const toggleSort = () => change({ sort: sort === "asc" ? "desc" : "asc" });
-  const label = option => [!areaId && areas.find(a => a.id === option.areaId)?.code,
-    option.name || option.code, option.name && option.name !== option.code && option.code].filter(Boolean).join(" · ");
-
   return <section className={styles.page} aria-label={title}>
     <Link to={dashboardPath(state?.areaView ? state.areaView.areaId :
       state?.fromMolting && state?.allAreas ? null : areaId, state?.dashboardSearch)}
@@ -148,21 +152,22 @@ function CardList({ card, areaId, areas }) {
           <option value="">{text("allStates")}</option>
           {cardStates[card].map(key => <option key={key} value={key}>{text(key)}</option>)}
         </select>}
-        {boxes && <select aria-label={text("row")} value={rowId} onChange={e => change({ rowId: e.target.value })}>
-          <option value="">{text("allRows")}</option>
-          {rowOptions.map(r => <option value={r.id} key={r.id}>{label(r)}</option>)}
-        </select>}
+        {inventory && <InventoryFilters {...{ card, areaId, areas, filters, change, ...options }} />}
+        {filtered && inventory && <button type="button" className={styles.action} onClick={reset}>{text("reset")}</button>}
       </div>
       <SectionState query={query} />
-      {query.failed && filtered && <button type="button" onClick={reset}>{text("reset")}</button>}
+      {query.failed && filtered && !inventory && <button type="button" onClick={reset}>{text("reset")}</button>}
       {data && !denied && <>
         {data.items.length ? <CardTable key={params.toString()} card={card} data={data} areas={areas} sort={sort} itemId={filters.itemId}
-          onSort={toggleSort} onDaily={daily ? select : undefined} locked={query.readOnly} />
+          onSort={toggleSort} onDetail={daily || inventory ? select : undefined} locked={query.readOnly} />
           : <div className={styles.message} role="status">
             {text(filtered ? "empty" : "noData")}
-            {filtered && <button type="button" onClick={reset}>{text("reset")}</button>}
+            {filtered && !inventory && <button type="button" onClick={reset}>{text("reset")}</button>}
           </div>}
         <Pagination data={data} card={card} change={change} />
+        {inventory && (selection || (fromLink && data.items.length > 0)) && <InventoryDrawer
+          selection={selection || fromLink} areaId={areaId} areas={areas} readOnly={query.readOnly}
+          onClose={() => { select(null); setDismissed(filters.itemId); }} />}
         {daily && selection && <ProductionTodayDrawer {...{ selection, areaId, areas }} readOnly={query.readOnly}
           onClose={() => select(null)} />}
       </>}

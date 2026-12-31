@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Activity, Box, CalendarDays, CircleCheck, FileText, Info, Layers, Scale, TriangleAlert } from "lucide-react";
-import ProductionTodayDrawer from "../production-today/ProductionTodayDrawer";
 import PropTypes from "prop-types";
 import useTranslation from "@/hooks/useTranslation";
 import StatCard from "./StatCard";
@@ -8,6 +7,9 @@ import DeviceDetails from "./DeviceDetails";
 import useDeviceCard from "./useDeviceCard";
 import { cardFormat, known } from "./dashboardCards";
 import styles from "./StatsGrid.module.css";
+
+const InventoryDrawer = lazy(() => import("../inventory/InventoryDrawer"));
+const ProductionTodayDrawer = lazy(() => import("../production-today/ProductionTodayDrawer"));
 
 function Line({ label, value, dot, icon: Icon, warn }) {
   return (
@@ -27,7 +29,7 @@ Line.propTypes = {
   warn: PropTypes.bool,
 };
 
-function Occupancy({ rate }) {
+function Occupancy({ rate, percent }) {
   if (!known(rate)) return null;
   return (
     <svg className={styles.ring} viewBox="0 0 72 72" aria-hidden="true">
@@ -35,14 +37,14 @@ function Occupancy({ rate }) {
       <circle cx="36" cy="36" r="32" fill="none" stroke="#0b86ea" strokeWidth="6"
         pathLength="100" strokeDasharray={Math.min(rate, 100) + " 100"}
         strokeLinecap={rate ? "round" : "butt"} transform="rotate(-90 36 36)" />
-      <text x="36" y="42" textAnchor="middle" fontSize="17" fill="currentColor" fontWeight="500">
-        {Math.round(rate)}%
+      <text x="36" y="42" textAnchor="middle" fontSize={Number.isInteger(rate) ? "17" : "14"} fill="currentColor" fontWeight="500">
+        {percent(rate)}
       </text>
     </svg>
   );
 }
 
-Occupancy.propTypes = { rate: PropTypes.number };
+Occupancy.propTypes = { rate: PropTypes.number, percent: PropTypes.func.isRequired };
 
 export default function StatsGrid({ overview, alertsExpanded, onToggleAlerts, areaId, areas, readOnly, reload }) {
   const { t, language } = useTranslation();
@@ -61,9 +63,13 @@ export default function StatsGrid({ overview, alertsExpanded, onToggleAlerts, ar
   const open = d.operationalOpenAlerts ?? d.openAlerts;
   const critical = d.operationalCriticalAlerts ?? d.criticalAlerts;
   const alertTone = critical > 0 ? "critical" : open > 0 ? "warning" : undefined;
+  const inventory = selection?.card === "boxes" || selection?.card === "crabs";
+  const openDetail = card => ({
+    onDetail: select, expanded: selection?.card === card,
+  });
   const today = (card, count) => ({
-    card, value: number(count), unit: known(count) ? crabs(count) : undefined, onDetail: select,
-    expanded: selection?.card === card, disabled: readOnly || !known(count),
+    card, value: number(count), unit: known(count) ? crabs(count) : undefined, ...openDetail(card),
+    disabled: readOnly || !known(count),
   });
   const empty = (count, vi, en) => <Line icon={Info} label={count === 0 ? tr(vi, en) : text("failed")} />;
 
@@ -71,14 +77,16 @@ export default function StatsGrid({ overview, alertsExpanded, onToggleAlerts, ar
     <section className={styles.overview} aria-label={t("dashboard.kpiAria")} data-today-open={!!selection}>
       <h2 className={styles.title}><Activity aria-hidden="true" />{text("current")}</h2>
       <div className={styles.grid}>
-        <StatCard card="crabs" value={number(d.livingCrabs)} unit={crabs(d.livingCrabs)}>
+        <StatCard card="crabs" value={number(d.livingCrabs)} unit={crabs(d.livingCrabs)} {...openDetail("crabs")}
+          disabled={readOnly || !known(d.livingCrabs)}>
           <Line dot="green" label={text("molted")} value={number(d.moltedCrabs)} />
           <Line dot="blue" label={text("unmolted")} value={number(d.unmoltedCrabs)} />
         </StatCard>
         <StatCard card="boxes" value={number(d.occupiedBoxes)} unit={"/ " + number(d.totalBoxes)}
-          visual={<Occupancy rate={d.occupancyRate} />}>
-          <Line label={text("occupancy")} value={percent(d.occupancyRate)} />
-          <Line label={text("available")} value={number(d.availableBoxes)} />
+          {...openDetail("boxes")} disabled={readOnly || !known(d.totalBoxes)}
+          visual={<Occupancy rate={d.occupancyRate} percent={percent} />}>
+          <Line dot="green" label={text("available")} value={number(d.availableBoxes)} />
+          <Line dot="gray" label={text("unavailable")} value={number(d.unavailableBoxes)} />
         </StatCard>
         <StatCard card="alerts" value={number(open)} unit={text("open")} tone={alertTone}
           expanded={alertsExpanded} onToggle={onToggleAlerts}>
@@ -137,8 +145,12 @@ export default function StatsGrid({ overview, alertsExpanded, onToggleAlerts, ar
           </> : empty(d.deathsToday, "Chưa ghi nhận cua chết", "No deaths recorded")}
         </StatCard>
       </div>
-      {selection && <ProductionTodayDrawer {...{ areaId, areas, selection, overview, readOnly, reload }}
-        onClose={() => select(null)} />}
+      <Suspense fallback={null}>
+        {inventory && <InventoryDrawer {...{ areaId, areas, selection, overview, readOnly, reload }}
+          onClose={() => select(null)} />}
+        {selection && !inventory && <ProductionTodayDrawer {...{ areaId, areas, selection, overview, readOnly, reload }}
+          onClose={() => select(null)} />}
+      </Suspense>
     </section>
   );
 }
