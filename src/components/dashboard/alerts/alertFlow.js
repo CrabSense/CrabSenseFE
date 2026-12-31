@@ -45,8 +45,8 @@ export function canMonitor(item) {
     && !item.source.verificationReason && !item.requiresSourceVerification;
 }
 
-export function incidentPath(item, monitor = false, scopeId = "all") {
-  const params = new URLSearchParams({ farmingAreaId: item.farmingAreaId || scopeId, alertId: item.id, from: "dashboard" });
+export function incidentPath(item, monitor = false, scopeId = "all", from = "dashboard") {
+  const params = new URLSearchParams({ farmingAreaId: item.farmingAreaId || scopeId, alertId: item.id, from });
   return (monitor && canMonitor(item) ? "/monitoring?" : "/alerts?") + params;
 }
 

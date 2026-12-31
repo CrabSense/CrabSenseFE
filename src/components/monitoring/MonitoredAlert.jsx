@@ -26,7 +26,7 @@ export default function MonitoredAlert() {
     return { alert: alert?.id === id && alert.farmingAreaId === selectedAreaId && canMonitor(alert) ? alert : null };
   }, { enabled, scoped: false });
   if (!id) return null;
-  const alert = query.readOnly ? null : query.data.alert;
+  const alert = query.readOnly ? null : query.data?.alert;
   const source = alert?.source;
   const warning = source && guidance(source, tr).warning;
   return <section className="rounded-2xl border border-[#beded8] bg-white p-4 text-sm text-[#163750]">

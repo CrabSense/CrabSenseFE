@@ -21,7 +21,7 @@ export function deviceInventory(devices) {
 
 export const deviceStates = ["online", "offline", "unknown", "maintenance", "error"];
 
-export function validDevicePage(data, areaId, page, state) {
+export function validDevicePage(data, areaId, page, state, size = 25) {
   const totals = data?.deviceTotals;
   if (!totals || !validCount(totals.totalDevices) || data.page !== page ||
     !Number.isFinite(Date.parse(data.asOfUtc)) || !Array.isArray(data.items) ||
@@ -32,8 +32,8 @@ export function validDevicePage(data, areaId, page, state) {
   const total = state ? totals[state + "Devices"] : totals.totalDevices;
   return (totals.totalDevices === 0 || (Number.isFinite(totals.iotOnlinePercentage)
       && totals.iotOnlinePercentage >= 0 && totals.iotOnlinePercentage <= 100))
-    && data.items.length === Math.min(25, Math.max(0, total - (page - 1) * 25))
-    && data.hasMore === (total > page * 25)
+    && data.items.length === Math.min(size, Math.max(0, total - (page - 1) * size))
+    && data.hasMore === (total > page * size)
     && new Set(data.items.map(row => row.id)).size === data.items.length
     && data.items.every(row => row.id && row.code && row.areaId && (!areaId || row.areaId === areaId)
       && deviceStates.includes(row.state) && (!state || row.state === state));

@@ -19,8 +19,7 @@ function AreaProvider({ children }) {
 function AccountAreas({ children, storageKey }) {
   const { pathname, search, state } = useLocation();
   const navigate = useNavigate();
-  const incidentView = pathname === "/monitoring" && new URLSearchParams(search).has("alertId");
-  const reporting = incidentView || /^\/(dashboard|analytics|alerts)(\/|$)/.test(pathname);
+  const reporting = /^\/(dashboard|analytics|alerts|monitoring)(\/|$)/.test(pathname);
   const { scope, busy, error, reload, load, invalidate } = useFarmAreas(reporting);
   const [savedId, request] = useState(() => storageKey && localStorage.getItem(storageKey) || null);
   const routeArea = /^\/(dashboard|analytics|alerts|monitoring|water-bench|ras-management|simulation-3d|farm-management)(\/|$)/.test(pathname)
@@ -61,6 +60,7 @@ function AccountAreas({ children, storageKey }) {
   const scopeVersion = scope?.scopeVersion;
   return <AreaContext.Provider value={{
     areas, areaState, reporting, selectedArea, selectedAreaId: selectedArea?.id ?? null,
+    supportsFarmMonitoring: scope?.supportsFarmMonitoring === true,
     areasLoading: areaState === "loading", areasError: error?.message, areasRefreshing: !!busy,
     areasDenied: reporting && [401, 403].includes(error?.status),
     setSelectedAreaId, clearSelectedArea, reloadAreas: reload, pollAreas: load, handleDenied, scopeVersion,

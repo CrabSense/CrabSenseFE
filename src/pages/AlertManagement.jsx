@@ -110,6 +110,10 @@ function AreaAlerts(){
   if (denied) return null;
   return (
     <main className="mx-auto max-w-[1500px] space-y-5 text-[#153b56]">
+      {params.get("from") === "monitoring" && <Link className="inline-flex items-center gap-2 font-medium text-[#087b72]"
+        to={"/monitoring?farmingAreaId=" + encodeURIComponent(state?.monitoringAreaId || selectedAreaId || "all")}>
+        <ArrowLeft size={18} />{tr("Quay lại Giám sát", "Back to monitoring")}
+      </Link>}
       {params.get("from") === "dashboard" && <Link className="inline-flex items-center gap-2 font-medium text-[#087b72]"
         to={returnPath(state?.areaView ? state.areaView.areaId : selectedAreaId, state?.dashboardSearch)}
         state={state?.areaView ? { areaView: state.areaView } : undefined}>

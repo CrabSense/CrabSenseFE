@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {deviceInventory,validCount,validDevicePage} from "../src/services/monitoringInventory.js";
+import { boxStatus, gateway, sensorState, splitLegacyPage, validateBoxes, validateOverview } from "../src/services/monitoringModel.js";
 const inventory = (totalCount, onlineCount, offlineCount) => ({
   totalCount, onlineCount, offlineCount, isOnline: onlineCount > 0,
   unknownCount: totalCount - onlineCount - offlineCount, maintenanceCount: 0, errorCount: 0,
@@ -21,12 +22,34 @@ test("invalid inventory and absent KPI never become a real zero",()=>{
     {totalCount:0,onlineCount:0,isOnline:true},{totalCount:1,onlineCount:2,isOnline:true},
     {totalCount:2,onlineCount:1,isOnline:false}])assert.equal(deviceInventory(d).kind,"unknown");
 });
-test("monitoring uses the same inventory policy for row, filter and scoped header",()=>{
-  const src=p=>readFileSync(new URL(p,import.meta.url),"utf8");
-  assert.match(src("../src/pages/Monitoring.jsx"),/data\?\.farmingAreaId === waterArea && waterArea/);
-  assert.match(src("../src/components/monitoring/boxes/BoxMonitoringRow.jsx"),/deviceInventory\(box\.devices\)/);
-  assert.match(src("../src/components/monitoring/boxes/BoxMonitoringSection.jsx"),/deviceInventory\(box\.devices\)\.isOnline === false/);
-  assert.match(src("../src/components/monitoring/summary/MonitoringSummaryCard.jsx"),/hasValidValue \? value : "—"/);
+test("box pages enforce scope and one occupant, including review and maintenance",()=>{
+  const box={id:"1",boxId:"1",areaId:"a",code:"B",state:"available",boxCapacity:1,boxAlertCount:0};
+  const page={farmingAreaId:"a",page:1,pageSize:5,totalCount:1,rowOptions:[],items:[box]};
+  const check=row=>validateBoxes({...page,items:[row]},[{id:"a"},{id:"b"}],1,true);
+  assert.equal(check(box).items[0],box);
+  for(const invalid of [{areaId:"b"},{boxCapacity:2},{state:"occupied"},{currentCrab:{}},{boxAlertCount:null}])
+    assert.throws(()=>check({...box,...invalid}));
+  assert.equal(boxStatus(check({...box,state:"occupied",reviewReason:"duplicate"}).items[0]),"review");
+  assert.equal(boxStatus({...box,state:"unavailable",reasonCode:"maintenance"}),"maintenance");
+});
+test("existing ten-row pages split consistently and preserve the final row",()=>{
+  const page={page:1,pageSize:10,totalCount:6,items:[1,2,3,4,5,6]};
+  assert.equal(splitLegacyPage(page,1).hasMore,true);
+  assert.deepEqual(splitLegacyPage(page,2).items,[6]);
+  assert.equal(splitLegacyPage(page,2).hasMore,false);
+  assert.throws(()=>splitLegacyPage(page,3));
+});
+test("summary rejects impossible totals and missing data never implies a healthy gateway",()=>{
+  const totals={totalBoxes:10,occupiedBoxes:0,availableBoxes:9,maintenanceBoxes:1,operationalOpenAlerts:0,
+    acknowledgedAlerts:0,acknowledgeableAlerts:0,alertGroups:[]};
+  assert.equal(validateOverview(totals),totals);
+  assert.throws(()=>validateOverview({...totals,occupiedBoxes:2}));
+  assert.throws(()=>validateOverview({...totals,acknowledgeableAlerts:1}));
+  const tr=vi=>vi;
+  assert.equal(gateway(totals,tr)[1],"unknown");
+  assert.equal(gateway({totalKiosks:1,onlineKiosks:0,offlineKiosks:1},tr)[1],"bad");
+  assert.equal(sensorState({current:0,assessment:"below"},tr)[1],"bad");
+  assert.equal(sensorState({current:null,status:"stale"},tr)[1],"hold");
 });
 
 import {operationalBoxStatus,hasRecordedAlerts,offlineBoxCount} from "../src/services/monitoringAssessment.js";
@@ -73,7 +96,6 @@ test("a filtered IoT page must match area, totals and status", () => {
 });
 test("monitoring no longer renders legacy score or uses assessment filters",()=>{
   const src=p=>readFileSync(new URL(p,import.meta.url),"utf8");
-  assert.doesNotMatch(src("../src/components/monitoring/boxes/BoxMonitoringRow.jsx"),/box\.health|\/100/);
-  assert.doesNotMatch(src("../src/components/monitoring/boxes/BoxMonitoringSection.jsx"),/columnScore|box\.health/);
-  assert.doesNotMatch(src("../src/components/monitoring/summary/MonitoringSummaryGrid.jsx"),/summary\.(healthy|warning|critical|offline)/);
+  assert.doesNotMatch(src("../src/components/monitoring/boxes/BoxMonitoringSection.jsx"),/columnScore|box\.health|box\.devices|\/100/);
+  assert.doesNotMatch(src("../src/components/monitoring/LiveOverview.jsx"),/summary\.(healthy|warning|critical|offline)/);
 });

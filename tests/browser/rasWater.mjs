@@ -107,7 +107,7 @@ try{
   assert.equal(await cards.count(),1);assert.ok(await has("RAS-B"));
   console.log("PASS RAS area change discards delayed previous-area response");
   await selected("All Farming Areas");
-  await page.getByText("Chọn một khu cụ thể để xem phép đo.",{exact:true}).waitFor();
+  await page.getByText("Select an area to view readings.",{exact:true}).waitFor();
   assert.ok(await none());
   const count=requests.length;
   await page.waitForTimeout(5500);
@@ -141,7 +141,7 @@ try{
   await wait(()=>has("RAS-B"),"Monitoring did not switch area");
   assert.equal(await cards.count(),1);
   await selected("All Farming Areas");
-  await page.getByText("Chọn một khu cụ thể để xem phép đo.",{exact:true}).waitFor();
+  await page.getByText("Select an area to view readings.",{exact:true}).waitFor();
   assert.ok(await none());
   assert.deepEqual(routeErrors,[]);assert.deepEqual(errors,[]);
   console.log("PASS RAS monitoring uses the same scoped cards and no all-area aggregation");

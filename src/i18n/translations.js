@@ -33,7 +33,7 @@ export const translations = {
     nav: {
       dashboard: "Dashboard",
       monitoring: "Monitoring",
-      analytics: "Analytics",
+      analytics: "Production analytics",
       farmManagement: "Farm Management",
       farmMap: "Farm map",
       simulation: "3D Simulation",
@@ -981,7 +981,7 @@ export const translations = {
     nav: {
       dashboard: "Tổng quan",
       monitoring: "Giám sát",
-      analytics: "Phân tích",
+      analytics: "Phân tích sản xuất",
       farmManagement: "Quản lý trang trại",
       farmMap: "Bản đồ trại",
       simulation: "Mô phỏng 3D",
