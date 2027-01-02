@@ -532,19 +532,24 @@ export function jogBlockReason(rail, allowOpenLimits = false) {
 }
 
 // 2026-12-01 10:38 (+07): đưa camera tới điểm cần đã đặt gốc, vì mạch đi theo tọa độ.
-export function rackHomeBlock(rail) {
+export function rackHomeBlock(rail, allowOpenLimits = false) {
   if (rail.controlDisabled) return "Máy chủ đang khóa điều khiển phần cứng.";
   if (rail.enabled === false) return "Khung đang bị tạm khóa.";
   if (!rail.online) return "Chờ Kiosk và controller trực tuyến.";
-  return jogBlockReason(rail);
+  return jogBlockReason(rail, allowOpenLimits);
 }
 
-export function moveBlockReason(rail) {
+export function moveBlockReason(rail, target) {
   if (rail?.farmingRowId) {
-    return rackHomeBlock(rail)
+    const pose = viewPose(rail);
+    const mask = rail.limitOpen;
+    const leavesOpenLimits = target && pose && mask > 0 && mask <= 15
+      && (!(mask & 1) || target.x > pose.x) && (!(mask & 2) || target.x < pose.x)
+      && (!(mask & 4) || target.z > pose.z) && (!(mask & 8) || target.z < pose.z);
+    return rackHomeBlock(rail, leavesOpenLimits)
       || ((!rail.homed || !rail.lastHomedAt || rail.error) && "Đưa ray về gốc trước khi di chuyển.")
       || (!(rail.maxX > 0 && rail.maxZ > 0) && "Lưu hành trình X và Z trước khi di chuyển.")
-      || (!viewPose(rail) && "Chưa nhận được vị trí camera.") || "";
+      || (!pose && "Chưa nhận được vị trí camera.") || "";
   }
   const blocked = jogBlockReason(rail);
   if (blocked) return blocked;
@@ -557,10 +562,17 @@ export function runNowBlockReason(rail, slots = []) {
   if (rail.enabled === false) return "Khung đang bị tạm khóa.";
   if (rail.schedulePaused) return "Lịch đang dừng. Bấm Cho lịch chạy lại trước.";
   if (!rail.online) return "Khung đang mất kết nối.";
-  const blocked = moveBlockReason(rail);
+  const first = slotList(slots).find(({ slot, order }) =>
+    order > 0 && (!rail.farmingRowId || slot.crabCodes?.length !== 0))?.slot;
+  const target = first?.stopX != null && first.stopZ != null
+    ? { x: first.stopX, z: first.stopZ }
+    : undefined;
+  const blocked = moveBlockReason(rail, target);
   if (blocked) return blocked;
-  return slots.some(slot => slot.enabled && !slot.paused && slot.stopStatus === "valid")
-    ? "" : "Chưa có hộp nào đang bật và có điểm dừng hợp lệ.";
+  if (first) return "";
+  return rail.farmingRowId
+    ? "Chưa có hộp có cua đang bật và có điểm dừng hợp lệ."
+    : "Chưa có hộp nào đang bật và có điểm dừng hợp lệ.";
 }
 
 export function checkTarget(x, z, maxX, maxZ) {

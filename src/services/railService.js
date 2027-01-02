@@ -40,11 +40,14 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 // 2026-12-01 18:26 (+07): quãng dài chạy chậm được chờ lâu hơn 2 phút.
 async function awaitMotion(railId, waitMs = 120000, expectedKind) {
   let runId;
-  const deadline = Date.now() + waitMs;
+  let deadline = Date.now() + waitMs;
   while (Date.now() < deadline) {
     const status = await request(rail(railId) + "/status");
     if (status?.farmingRowId && expectedKind && status.currentKind === expectedKind) {
       runId ??= status.currentRunId;
+      if (status.currentRunId === runId && status.online && status.currentPhase === "limit_wait") {
+        deadline = Date.now() + waitMs;
+      }
     }
     if (!status?.currentKind) {
       const rows = await list(rail(railId) + "/runs", { params: { take: 1 } });
@@ -60,6 +63,9 @@ async function awaitMotion(railId, waitMs = 120000, expectedKind) {
   }
   throw new Error("Chưa nhận được kết quả từ mạch. Xem thẻ Lịch sử chụp.");
 }
+
+// A move can include the ESP's homing cycle before it retries the same target.
+const pointMoveWaitMs = 15 * 60 * 1000;
 
 async function command(railId, path, body, waitMs) {
   await request(rail(railId) + path, { method: "POST", body });
@@ -170,11 +176,11 @@ const railService = {
   // 2026-12-01 10:38 (+07): đưa camera thẳng tới điểm X, Z.
   moveTo: async (railId, xMm, zMm) => {
     await request(rail(railId) + "/move", { method: "POST", body: { xMm, zMm }, context: "move" });
-    await awaitMotion(railId, undefined, "goto");
+    await awaitMotion(railId, pointMoveWaitMs, "goto");
   },
   moveToBox: async (railId, boxId) => {
     await request(rail(railId) + "/stops/" + id(boxId) + "/move", { method: "POST", context: "move" });
-    await awaitMotion(railId, undefined, "goto");
+    await awaitMotion(railId, pointMoveWaitMs, "goto");
   },
   resume: railId => request(rail(railId) + "/resume", { method: "POST" }),
   // 2026-12-01 19:12 (+07): chạy lịch ngay; dừng lượt đang chạy và tạm dừng lịch.

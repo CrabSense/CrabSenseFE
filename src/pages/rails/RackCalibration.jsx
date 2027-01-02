@@ -33,9 +33,10 @@ export default function RackCalibration({ rail, slots, reload, focusBox }) {
   const count = slots.filter(measured).length;
   const origin = rail.homed && !rail.error && rail.lastHomedAt;
   const busy = motion.busy || save.busy || !!rail.currentKind;
-  const blocked = busy || !!moveBlockReason(rail);
   const positionKnown = Boolean(origin && pose && !rail.motorsReleased
     && !["release", "hold", "home"].includes(rail.currentKind));
+  const saveBlocked = busy || rail.controlDisabled || rail.enabled === false
+    || !rail.online || !positionKnown || !(rail.maxX > 0 && rail.maxZ > 0);
   const shown = { ...rail, positionX: positionKnown ? pose.x : null, positionZ: positionKnown ? pose.z : null };
   const boxPoints = [...slots].sort((a, b) => a.tier - b.tier || a.column - b.column).map(slot => ({
     key: slot.boxId, name: cellName(slot.tier, slot.column), box: slot,
@@ -48,7 +49,7 @@ export default function RackCalibration({ rail, slots, reload, focusBox }) {
   ];
   const savePoint = async () => {
     const pointName = name.trim();
-    if (!pointName || blocked || !origin || !pose || !rail.controllerDeviceId) return;
+    if (!pointName || saveBlocked || !rail.controllerDeviceId) return;
     if (await save.run(() => railService.saveFreePoint(rail.farmingAreaId, rail.id, {
       name: pointName, x: pose.x, z: pose.z, controllerId: rail.controllerDeviceId,
     }), "Đã lưu điểm " + pointName + ".")) {
@@ -101,7 +102,7 @@ export default function RackCalibration({ rail, slots, reload, focusBox }) {
             <label>Tên điểm tự do <input className="rail-input" value={name} maxLength={60}
               onChange={e => setName(e.target.value)} placeholder="Ví dụ: Vị trí bảo trì" /></label>
             <button type="submit" className="rail-button rail-button-primary"
-              disabled={blocked || !origin || !pose || !rail.controllerDeviceId || !name.trim()}>
+              disabled={saveBlocked || !rail.controllerDeviceId || !name.trim()}>
               Lưu vị trí hiện tại
             </button>
           </form>
@@ -121,12 +122,12 @@ export default function RackCalibration({ rail, slots, reload, focusBox }) {
                 <td>{point.position ? formatMm(point.position.z) : "—"}</td>
                 <td>{point.box ? stopInfo(point.box.stopStatus).label : "Đã lưu"}</td>
                 <td><div className="rail-actions">
-                  <button type="button" className="rail-button" disabled={blocked || !point.position}
+                  <button type="button" className="rail-button" disabled={busy || !point.position || !!moveBlockReason(rail, point.position)}
                     onClick={() => motion.run(() => point.box ? railService.moveToBox(rail.id, point.box.boxId)
                       : railService.moveTo(rail.id, point.x, point.z), "Camera đã tới " + point.name + ".")}>
                     <LocateFixed size={15} aria-hidden="true" /> Đến điểm
                   </button>
-                  {point.box && <button type="button" className="rail-button" disabled={blocked || !origin || !pose}
+                  {point.box && <button type="button" className="rail-button" disabled={saveBlocked}
                     onClick={() => save.run(() => railService.saveStop(rail.id, point.box.boxId, pose.x, pose.z),
                       "Đã ghi điểm cho " + point.box.boxCode + ".")}>Ghi vị trí</button>}
                   <button type="button" className="rail-button" disabled={busy || (point.box && point.box.stopX == null)}

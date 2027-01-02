@@ -34,8 +34,10 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
   const ownMotion = useRailAction(reload);
   const { busy, run, clear, error, notice } = motion || ownMotion;
   const linked = Boolean(rail.farmingRowId);
+  const waitingForLimit = rail.currentPhase === "limit_wait";
   const [confirmHome, setConfirmHome] = useState(false);
-  const home = () => run(() => railService.home(rail.id), rail.limitsEnabled
+  const homeAction = useRailAction(reload);
+  const home = () => (waitingForLimit ? homeAction.run : run)(() => railService.home(rail.id), rail.limitsEnabled
     ? "Đã hoàn tất tự tìm gốc." : linked
       ? "Controller đã xác nhận gốc X 0, Z 0." : "Đã gửi lệnh về gốc. Chờ mạch báo xong.");
   const speedSave = useRailAction(reload);
@@ -55,7 +57,9 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
     ? "Khung đang bị khóa điều khiển."
     : jogBlockReason(rail, true);
   const limitNames = [[1, "Trái"], [2, "Phải"], [4, "Dưới"], [8, "Trên"]];
-  const homeBlocked = blocked || (rail.limitsEnabled === false && !rail.homed
+  const homeMotionBlocked = waitingForLimit && !rail.controlDisabled && rail.enabled !== false
+    ? jogBlockReason({ ...rail, currentKind: null }, true) : blocked;
+  const homeBlocked = homeMotionBlocked || (rail.limitsEnabled === false && !rail.homed
     ? "Bật bảo vệ công tắc trước khi tự tìm gốc."
     : "");
   const limitPending = rail.currentKind?.startsWith("limits_");
@@ -192,22 +196,22 @@ export default function MovePanel({ rail, reload, slots = [], motion, saving = f
             </div>
             <div className="rail-actions">
               <button type="button" className={"rail-button" + (linked ? " rail-button-primary" : "")}
-                disabled={busy || saving || motor.busy || Boolean(homeBlocked)}
+                disabled={(busy && !waitingForLimit) || homeAction.busy || saving || motor.busy || Boolean(homeBlocked)}
                 onClick={() => linked ? setConfirmHome(true) : home()}>{rail.limitsEnabled ? "Tự tìm gốc" : "Về gốc"}</button>
               <button type="button" className="rail-button rail-button-danger"
                 onClick={() => stop.run(() => railService.cancel(rail.id), "Đã gửi yêu cầu dừng. Chờ mạch xác nhận đứng yên.")}>Dừng</button>
             </div>
           </div>
         </div>
-        {(busy || homeBlocked) && (
-          <p className="rail-warning">{busy ? "Đang chờ mạch." : homeBlocked}</p>
+        {(waitingForLimit || busy || homeBlocked) && (
+          <p className="rail-warning">{waitingForLimit ? "Đang chờ công tắc đóng để tiếp tục." : busy ? "Đang chờ mạch." : homeBlocked}</p>
         )}
         <ActionMessage
-          error={error || speedSave.error || (confirmRelease ? "" : motor.error) || stop.error}
-          notice={notice || speedSave.notice || motor.notice || stop.notice} />
+          error={homeAction.error || error || speedSave.error || (confirmRelease ? "" : motor.error) || stop.error}
+          notice={homeAction.notice || notice || speedSave.notice || motor.notice || stop.notice} />
       </div>
       {confirmHome && !homeBlocked && (
-        <ConfirmModal title="Đưa ray về gốc?" confirmLabel="Bắt đầu về gốc" busy={busy}
+        <ConfirmModal title="Đưa ray về gốc?" confirmLabel="Bắt đầu về gốc" busy={homeAction.busy || (busy && !waitingForLimit)}
           onClose={() => setConfirmHome(false)}
           onConfirm={() => { setConfirmHome(false); home(); }}>
           Đảm bảo đường chạy của camera đang trống. Ray sẽ tạm dừng lịch chụp, về gốc và giữ lại điểm dừng đã lưu.

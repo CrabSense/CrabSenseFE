@@ -366,6 +366,19 @@ test("run now needs an idle homed rail, an active schedule and a box with a stop
   assert.match(runNowBlockReason(null, slots), /trạng thái/);
 });
 
+test("chạy lịch từ gốc khi hộp có cua đầu tiên đi ra khỏi biên đang chạm", () => {
+  const rail = {
+    farmingRowId: "row", online: true, homed: true, lastHomedAt: "2027-01-02T07:00:00Z",
+    positionX: 0, positionZ: 0, maxX: 800, maxZ: 800, limitsEnabled: true, limitOpen: 1,
+  };
+  const slots = [
+    { tier: 1, column: 0, enabled: true, stopStatus: "valid", stopX: 84, stopZ: 14.62, crabCodes: ["CRAB-0181"] },
+    { tier: 0, column: 0, enabled: true, stopStatus: "valid", stopX: 0, stopZ: 20, crabCodes: [] },
+  ];
+  assert.equal(runNowBlockReason(rail, slots), "");
+  assert.match(runNowBlockReason({ ...rail, limitOpen: 2 }, slots), /biên phải/);
+});
+
 // 2026-12-01 22:06 (+07): 4 góc đổi qua lại với chuỗi controller giữ.
 test("corner points round-trip through the controller text", () => {
   const marks = { 1: { x: 0, z: 0 }, 3: { x: 630.456, z: -450 } };

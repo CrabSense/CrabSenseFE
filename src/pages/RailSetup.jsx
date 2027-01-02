@@ -280,22 +280,58 @@ RailBoard.propTypes = {
   onChanged: PropTypes.func.isRequired, onStop: PropTypes.func.isRequired,
 };
 
-// Dãy mà khung chạy dọc. Không bắt buộc; mỗi dãy chỉ một khung.
-// 2026-12-01 10:42 (+07): gộp chọn khu và dãy. Chỉ chuyển khu khi khung chưa có hộp nào trong ô.
-function PlaceForm({ rail, areas, areaRails, placed, onSaved, onMoved }) {
+function RailRowForm({ rail, areaRails, onSaved }) {
   const load = useCallback(signal => railService.rows(rail.farmingAreaId, signal), [rail.farmingAreaId]);
   const rows = useRailData(load);
-  const [areaId, setAreaId] = useState(rail.farmingAreaId);
-  const [confirm, setConfirm] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [rowId, setRowId] = useState(rail.farmingRowId || "");
-  const move = useRailAction();
   const { busy, run, error, notice, clear } = useRailAction();
   const used = new Set(areaRails.filter(item => item.id !== rail.id).map(item => item.farmingRowId).filter(Boolean));
   const changed = rowId !== (rail.farmingRowId || "");
+  const currentRow = rows.data?.find(row => row.id === rail.farmingRowId);
+  return (
+    <Card title="Dãy nuôi của khung">
+      <div className="rail-actions">
+        <span>{currentRow ? `${currentRow.code} · ${currentRow.name}` : (rail.farmingRowId ? "Đã gắn dãy" : "Chưa gắn dãy")}</span>
+        <button type="button" className="rail-button" aria-expanded={editing} disabled={busy} onClick={() => {
+          clear();
+          setRowId(rail.farmingRowId || "");
+          setEditing(!editing);
+        }}>{editing ? "Đóng chọn dãy" : rail.farmingRowId ? "Chuyển dãy" : "Gắn dãy"}</button>
+      </div>
+      {editing && <form className="rail-form" onSubmit={async event => {
+        event.preventDefault();
+        if (changed && await run(() => railService.setRow(rail.id, rowId || null), "Đã lưu dãy của khung.")) onSaved();
+      }}>
+        <Field label="Dãy đích">
+          <select value={rowId} onChange={e => { clear(); setRowId(e.target.value); }} disabled={busy || !rows.data}>
+            <option value="">Không gắn dãy</option>
+            {(rows.data || []).map(row => (
+              <option key={row.id} value={row.id} disabled={used.has(row.id)}>
+                {row.code} · {row.name}{used.has(row.id) ? " (đã có khung)" : ""}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <button type="submit" className="rail-button" disabled={busy || !changed}>Lưu dãy</button>
+      </form>}
+      {editing && changed && <p className="rail-note">Đổi dãy xong, cần hiệu chuẩn lại và kiểm tra điểm dừng trước khi chạy lịch chụp.</p>}
+      <ActionMessage error={error || rows.error} notice={notice} />
+    </Card>
+  );
+}
+RailRowForm.propTypes = {
+  rail: PropTypes.object.isRequired, areaRails: PropTypes.array.isRequired, onSaved: PropTypes.func.isRequired,
+};
+
+function PlaceForm({ rail, areas, placed, onMoved }) {
+  const [areaId, setAreaId] = useState(rail.farmingAreaId);
+  const [confirm, setConfirm] = useState(false);
+  const move = useRailAction();
   const moving = areaId !== rail.farmingAreaId;
   const areaName = areas.find(area => area.id === areaId)?.name || "khu đã chọn";
   return (
-    <Card title="Khung chạy ở đâu">
+    <Card title="Chuyển khu nuôi">
       <form className="rail-form" onSubmit={event => { event.preventDefault(); if (moving && !placed) { move.clear(); setConfirm(true); } }}>
         <Field label="Khu nuôi">
           <select value={areaId} onChange={e => { move.clear(); setAreaId(e.target.value); }} disabled={placed > 0}>
@@ -306,23 +342,6 @@ function PlaceForm({ rail, areas, areaRails, placed, onSaved, onMoved }) {
       </form>
       {placed > 0 && <p className="rail-note">Muốn chuyển khu thì gỡ hết hộp khỏi ô trước.</p>}
       <ActionMessage error={confirm ? "" : move.error} />
-      <form className="rail-form" onSubmit={async event => {
-        event.preventDefault();
-        if (changed && await run(() => railService.setRow(rail.id, rowId || null), "Đã lưu dãy của khung.")) onSaved();
-      }}>
-        <Field label="Dãy (không bắt buộc)">
-          <select value={rowId} onChange={e => { clear(); setRowId(e.target.value); }} disabled={!rows.data}>
-            <option value="">Không gắn dãy</option>
-            {(rows.data || []).map(row => (
-              <option key={row.id} value={row.id} disabled={used.has(row.id)}>
-                {row.code} · {row.name}{used.has(row.id) ? " (đã có khung)" : ""}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <button type="submit" className="rail-button" disabled={busy || !changed}>Lưu dãy</button>
-      </form>
-      <ActionMessage error={error || rows.error} notice={notice} />
       {confirm && (
         <ConfirmModal title="Chuyển khung sang khu khác?" confirmLabel="Chuyển khu" busy={move.busy} error={move.error}
           onClose={() => setConfirm(false)}
@@ -336,8 +355,8 @@ function PlaceForm({ rail, areas, areaRails, placed, onSaved, onMoved }) {
   );
 }
 PlaceForm.propTypes = {
-  rail: PropTypes.object.isRequired, areas: PropTypes.array.isRequired, areaRails: PropTypes.array.isRequired,
-  placed: PropTypes.number.isRequired, onSaved: PropTypes.func.isRequired, onMoved: PropTypes.func.isRequired,
+  rail: PropTypes.object.isRequired, areas: PropTypes.array.isRequired,
+  placed: PropTypes.number.isRequired, onMoved: PropTypes.func.isRequired,
 };
 
 const TABS = [
@@ -389,15 +408,16 @@ function RailWorkspace({ rail, tab, onTab, areas, areaRails, reloadRails, reload
     ? data && <Content key={tab[0]} rail={status} slots={data.slots} reload={reload} loadedAt={loadedAt} focusBox={focusBox} />
     : (
       <div className="rail-stack">
-        {/* 2026-12-01 18:11 (+07): lưới hộp lên đầu; controller và khu ít khi đổi nên gập lại. */}
+        <RailRowForm key={`row-${rail.id}-${rail.farmingAreaId}-${rail.farmingRowId}`} rail={rail} areaRails={areaRails}
+          onSaved={() => { reloadRails(); reload(); }} />
         <RailBoard key={"board-" + rail.id + rail.farmingAreaId} areaId={rail.farmingAreaId} rail={rail} status={status} areaRails={areaRails}
           reloadRails={reloadRails} onChanged={reload} onStop={onStop} />
         <LayoutForm key={"size-" + rail.id} rail={rail} onSaved={reloadRails} />
         <details className="rail-more">
           <summary>Khu nuôi của khung</summary>
           <div className="rail-stack">
-            <PlaceForm key={"place-" + rail.id + rail.farmingAreaId} rail={rail} areas={areas} areaRails={areaRails}
-              placed={data?.slots.length ?? 0} onSaved={reloadRails} onMoved={onMoved} />
+            <PlaceForm key={"place-" + rail.id + rail.farmingAreaId} rail={rail} areas={areas}
+              placed={data?.slots.length ?? 0} onMoved={onMoved} />
           </div>
         </details>
       </div>
