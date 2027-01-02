@@ -5,6 +5,8 @@ import { frozenCapacityNotices, markFrozenCapacityNoticeRead } from "../services
 import { Plus, Pencil, RefreshCw, Snowflake, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import PageReveal from "@/components/ui/PageReveal";
 import useSelectedArea from "../hooks/useSelectedArea";
@@ -21,6 +23,29 @@ async function cabinetRequest(areaId, path = "", options = {}) {
   return response.data;
 }
 
+function cabinetDeleteError(failure, isBin) {
+  const item = isBin ? "ngăn đông" : "tủ đông";
+  const status = failure.status;
+
+  if (status >= 400 && status < 500 && typeof failure.detail === "string" && failure.detail.trim()) {
+    return failure.detail.trim();
+  }
+
+  switch (status) {
+    case 401:
+      return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+    case 403:
+      return `Tài khoản không có quyền xóa ${item} trong khu này.`;
+    case 404:
+      return `Không tìm thấy ${item}. Hãy tải lại danh sách để kiểm tra.`;
+    case 405:
+      return `Máy chủ hiện không hỗ trợ thao tác xóa ${item}. Hãy liên hệ quản trị hệ thống để kiểm tra phiên bản Backend hoặc cấu hình máy chủ.`;
+    case 409:
+      return `Không thể xóa ${item} vì dữ liệu đang xung đột. Hãy tải lại danh sách và kiểm tra tồn kho, chỗ giữ hoặc lịch sử nhập/xuất.`;
+    default:
+      return `Không thể xóa ${item}. Hãy thử lại hoặc liên hệ quản trị hệ thống nếu lỗi tiếp diễn.`;
+  }
+}
 function ConfigurationEditor({ areaId, editor, close, onSaved }) {
   const { cabinet, bin, isBin, deleting } = editor;
   const row = isBin ? bin : cabinet;
@@ -35,7 +60,7 @@ function ConfigurationEditor({ areaId, editor, close, onSaved }) {
       await cabinetRequest(areaId, path, { method: "DELETE" });
       onSaved();
     } catch (failure) {
-      setError(failure.message);
+      setError(cabinetDeleteError(failure, isBin));
       setSaving(false);
     }
   }
@@ -220,10 +245,13 @@ function AreaCabinets({ areaId }) {
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
+      <section aria-label="Danh sách tủ đông" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 sm:p-5">
+        <h2 className="text-lg font-semibold">Danh sách tủ đông</h2>
+        <div className="flex flex-wrap gap-2">
         <Button onClick={() => setEditor({ isBin: false })}><Plus aria-hidden="true" /> Thêm tủ đông</Button>
         <Button variant="outline" disabled={cabinetData.loading} onClick={reload}><RefreshCw aria-hidden="true" /> Tải lại</Button>
-      </div>
+        </div>
+      </section>
       {notices.map(notice => (
         <section key={notice.id} className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-950">
           <h2 className="font-semibold">{notice.title}</h2>
@@ -235,13 +263,32 @@ function AreaCabinets({ areaId }) {
       {cabinetData.loading && <p role="status">Đang tải tủ đông…</p>}
       {cabinetData.error && <p role="alert" className="text-destructive">{cabinetData.error}</p>}
       {!cabinetData.loading && !cabinetData.error && !cabinetData.rows.length && <p>Khu này chưa có tủ đông.</p>}
+      {!cabinetData.loading && !cabinetData.error && cabinetData.rows.length > 0 && (
+        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {[
+            ["Tủ đông", cabinetData.rows.length],
+            ["Tủ đang sử dụng", cabinetData.rows.filter(cabinet => cabinet.active).length],
+            ["Ngăn đông", cabinetData.rows.reduce((total, cabinet) => total + cabinet.bins.length, 0)],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-2xl border bg-card px-5 py-4">
+              <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
+              <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {cabinetData.rows.map(cabinet => (
-        <section key={cabinet.id} className="space-y-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm">
-          <header className="flex flex-wrap items-center justify-between gap-3">
+        <section key={cabinet.id} className="min-w-0 overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-sm">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/25 p-4 sm:px-5">
             <div>
-              <h2 className="text-lg font-semibold">{cabinet.name}</h2>
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <h3 className="text-lg font-semibold">{cabinet.name}</h3>
+                <Badge variant={cabinet.active ? "default" : "secondary"}>
+                  {cabinet.active ? "Đang sử dụng" : "Đã ngừng sử dụng"}
+                </Badge>
+              </div>
               <p className="text-sm text-muted-foreground">
-                Thứ tự {cabinet.priority} · {cabinet.active ? "Đang sử dụng" : "Đã ngừng sử dụng"}
+                Thứ tự {cabinet.priority}
                 {" · "}{cabinet.bins.length} ngăn · {cabinet.bins.reduce((sum, bin) => sum + bin.occupied, 0)}/
                 {cabinet.bins.reduce((sum, bin) => sum + bin.capacity, 0)} chỗ đã chiếm
               </p>
@@ -256,30 +303,44 @@ function AreaCabinets({ areaId }) {
               </Button>
             </div>
           </header>
-          {cabinet.bins.length === 0 ? <p className="text-sm text-muted-foreground">Tủ này chưa có ngăn.</p> : (
-            <ul className="divide-y">
-              {cabinet.bins.map(bin => (
-                <li key={bin.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                  <div>
-                    <p className="font-medium">{bin.name} · {bin.occupied === 0 ? "Trống" : [
+          {cabinet.bins.length === 0 ? (
+            <p className="p-5 text-sm text-muted-foreground">Tủ này chưa có ngăn.</p>
+          ) : (
+            <Table aria-label={`Danh sách ngăn của ${cabinet.name}`}>
+              <TableHeader className="bg-muted/30">
+                <TableRow>
+                  <TableHead scope="col" className="pl-5">Ngăn</TableHead>
+                  <TableHead scope="col">Cua và lô cấp đông</TableHead>
+                  <TableHead scope="col">Chỗ đã chiếm</TableHead>
+                  <TableHead scope="col">Thứ tự lấp đầy</TableHead>
+                  <TableHead scope="col">Trạng thái</TableHead>
+                  <TableHead scope="col" className="pr-5 text-right">Thao tác</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {cabinet.bins.map(bin => (
+                  <TableRow key={bin.id}>
+                    <TableCell className="pl-5 font-medium">{bin.name}</TableCell>
+                    <TableCell>{bin.occupied === 0 ? "Trống" : [
                       bin.isSoftshell == null ? null : bin.isSoftshell ? "Cua lột" : "Cua thịt",
                       bin.grade && "Size " + bin.grade, bin.lotCode,
-                    ].filter(Boolean).join(" · ")}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {bin.occupied}/{bin.capacity} chỗ đã chiếm · Thứ tự {bin.priority}
-                      {!bin.active && " · Đã ngừng sử dụng"}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="ghost" size="sm" onClick={() => setEditor({ cabinet, bin, isBin: true })}>Sửa ngăn</Button>
-                    <Button variant="ghost" size="sm" className="text-destructive" disabled={bin.occupied > 0}
-                      onClick={() => setEditor({ cabinet, bin, isBin: true, deleting: true })}>
-                      <Trash2 aria-hidden="true" /> Xóa ngăn
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                    ].filter(Boolean).join(" · ") || "Có cua hoặc chỗ đã giữ"}</TableCell>
+                    <TableCell className="tabular-nums">{bin.occupied}/{bin.capacity}</TableCell>
+                    <TableCell className="tabular-nums">{bin.priority}</TableCell>
+                    <TableCell><Badge variant="secondary">{bin.active ? "Đang sử dụng" : "Đã ngừng sử dụng"}</Badge></TableCell>
+                    <TableCell className="pr-5">
+                      <div className="flex justify-end gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => setEditor({ cabinet, bin, isBin: true })}>Sửa ngăn</Button>
+                        <Button variant="ghost" size="sm" className="text-destructive" disabled={bin.occupied > 0}
+                          onClick={() => setEditor({ cabinet, bin, isBin: true, deleting: true })}>
+                          <Trash2 aria-hidden="true" /> Xóa ngăn
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </section>
       ))}
@@ -303,9 +364,16 @@ export default function FrozenCabinetManagement() {
   }
   return (
     <PageReveal>
-      <div className="space-y-5">
-        <h1 className="flex items-center gap-2 text-2xl font-semibold"><Snowflake aria-hidden="true" /> Quản lý tủ đông</h1>
-        <label className="grid max-w-sm gap-1.5 text-sm font-medium">
+      <main className="mx-auto w-full min-w-0 max-w-[1600px] space-y-6">
+        <section className="flex min-w-0 flex-wrap items-end justify-between gap-5 rounded-2xl border bg-card p-5 sm:p-6">
+          <div className="min-w-0">
+            <Badge variant="outline" className="mb-3 gap-1.5 border-primary/20 bg-primary/5 text-primary">
+              <Snowflake aria-hidden="true" /> Kho đông lạnh
+            </Badge>
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Quản lý tủ đông</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Theo dõi sức chứa và cấu hình tủ, ngăn đông theo khu nuôi.</p>
+          </div>
+        <label className="grid w-full gap-1.5 text-sm font-medium sm:w-64">
           Khu nuôi
           <select className={selectStyle} value={area?.id ?? ""} disabled={areasLoading || !!areasError}
             onChange={changeArea}>
@@ -313,10 +381,11 @@ export default function FrozenCabinetManagement() {
             {areas.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
+        </section>
         {areasLoading && <p role="status">Đang tải khu nuôi…</p>}
         {areasError && <div role="alert"><p>Không tải được khu nuôi.</p><Button variant="outline" onClick={reloadAreas}>Thử lại</Button></div>}
         {!areasLoading && !areasError && area && <AreaCabinets key={area.id} areaId={area.id} />}
-      </div>
+      </main>
     </PageReveal>
   );
 }
