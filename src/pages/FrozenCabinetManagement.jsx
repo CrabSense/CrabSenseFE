@@ -2,7 +2,7 @@ import PropTypes from "prop-types";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { frozenCapacityNotices, markFrozenCapacityNoticeRead } from "../services/frozenCapacityNotices";
-import { Plus, Pencil, RefreshCw, Snowflake, Trash2 } from "lucide-react";
+import { Plus, Pencil, RefreshCw, Snowflake, Trash2, Layers, Gauge } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +17,7 @@ const binsPerPage = 10;
 function Occupancy({ occupied, capacity }) {
   return (
     <div className="flex min-w-28 items-center gap-2">
-      <progress aria-label="Chỗ đã chiếm" className="h-2 w-full accent-primary"
+      <progress aria-label="Chỗ đã chiếm" className={`h-2 w-full ${capacity > 0 && occupied >= capacity ? "accent-amber-600" : "accent-primary"}`}
         value={Math.min(occupied, capacity)} max={Math.max(capacity, 1)} />
       <span className="shrink-0 text-sm font-medium tabular-nums">{occupied}/{capacity}</span>
     </div>
@@ -262,7 +262,9 @@ function AreaCabinets({ areaId }) {
     return () => controller.abort();
   }, [areaId, revision]);
 
-  const cabinet = cabinetData.rows.find(row => row.id === selectedCabinetId);
+  const cabinet = selectedCabinetId === null && cabinetData.rows.length === 1
+    ? cabinetData.rows[0]
+    : cabinetData.rows.find(row => row.id === selectedCabinetId);
   const allBins = cabinetData.rows.flatMap(row => row.bins);
   const activeCabinets = cabinetData.rows.filter(row => row.active).length;
   const activeBins = allBins.filter(bin => bin.active).length;
@@ -299,12 +301,15 @@ function AreaCabinets({ areaId }) {
         <>
           <dl className="grid gap-3 sm:grid-cols-3">
             {[
-              ["Tủ đông", cabinetData.rows.length, [["Đang sử dụng", activeCabinets], ["Đã ngừng", cabinetData.rows.length - activeCabinets]]],
-              ["Ngăn đông", allBins.length, [["Đang sử dụng", activeBins], ["Đã ngừng", allBins.length - activeBins]]],
-              ["Chỗ đã chiếm", `${totalOccupied}/${totalCapacity}`, [["Còn trống trong ngăn đang dùng", freeSlots]]],
-            ].map(([label, value, breakdown]) => (
+              ["Tủ đông", Snowflake, "bg-primary/10 text-primary", cabinetData.rows.length, [["Đang sử dụng", activeCabinets], ["Đã ngừng", cabinetData.rows.length - activeCabinets]]],
+              ["Ngăn đông", Layers, "bg-sky-50 text-sky-700", allBins.length, [["Đang sử dụng", activeBins], ["Đã ngừng", allBins.length - activeBins]]],
+              ["Chỗ đã chiếm", Gauge, "bg-amber-50 text-amber-700", `${totalOccupied}/${totalCapacity}`, [["Còn trống trong ngăn đang dùng", freeSlots]]],
+            ].map(([label, Icon, accent, value, breakdown]) => (
               <div key={label} className="rounded-2xl border bg-card px-5 py-4">
-                <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
+                <dt className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                  <span className={`grid size-8 place-items-center rounded-lg ${accent}`}><Icon size={17} aria-hidden="true" /></span>
+                  {label}
+                </dt>
                 <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
                 <dd className="mt-3 space-y-1 border-t pt-2 text-sm text-muted-foreground">
                   {breakdown.map(([caption, count]) => (
@@ -318,36 +323,36 @@ function AreaCabinets({ areaId }) {
           </dl>
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {cabinetData.rows.map(cabinet => {
-              const occupied = cabinet.bins.reduce((sum, bin) => sum + bin.occupied, 0);
-              const capacity = cabinet.bins.reduce((sum, bin) => sum + bin.capacity, 0);
-              const selected = cabinet.id === selectedCabinetId;
+            {cabinetData.rows.map(row => {
+              const occupied = row.bins.reduce((sum, bin) => sum + bin.occupied, 0);
+              const capacity = row.bins.reduce((sum, bin) => sum + bin.capacity, 0);
+              const selected = row.id === cabinet?.id;
               return (
-                <article key={cabinet.id} className={`flex flex-col overflow-hidden rounded-2xl border bg-card ${selected ? "border-primary ring-1 ring-primary/20" : ""}`}>
+                <article key={row.id} className={`flex flex-col overflow-hidden rounded-2xl border bg-card ${selected ? "border-primary ring-1 ring-primary/20" : ""}`}>
                   <button type="button" aria-expanded={selected} aria-controls={selected ? "frozen-bin-details" : undefined}
                     className="flex flex-1 flex-col gap-3 p-5 text-left hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
                     onClick={() => {
-                      setSelectedCabinetId(selected ? null : cabinet.id);
+                      setSelectedCabinetId(selected ? false : row.id);
                       setBinPage(1);
                     }}>
                     <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold">{cabinet.name}</span>
-                      <Badge variant="outline">{cabinet.active ? "Đang sử dụng" : "Đã ngừng sử dụng"}</Badge>
+                      <span className="font-semibold">{row.name}</span>
+                      <Badge variant="outline" className={row.active ? "border-primary/20 bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}>{row.active ? "Đang sử dụng" : "Đã ngừng sử dụng"}</Badge>
                     </div>
-                    <span className="text-sm text-muted-foreground">Thứ tự {cabinet.priority}</span>
+                    <span className="text-sm text-muted-foreground">Thứ tự {row.priority}</span>
                     <div className="w-full rounded-xl border bg-muted/30 p-3 text-sm">
-                      <span className="block font-medium">{cabinet.bins.length} ngăn</span>
+                      <span className="block font-medium">{row.bins.length} ngăn</span>
                       <span className="mt-2 block text-muted-foreground">Chỗ đã chiếm</span>
                       <Occupancy occupied={occupied} capacity={capacity} />
                     </div>
                     <span className="text-sm font-semibold text-primary">{selected ? "Ẩn danh sách ngăn" : "Xem danh sách ngăn"}</span>
                   </button>
                   <footer className="flex flex-wrap gap-1 border-t bg-muted/20 p-3">
-                    <Button variant="ghost" size="sm" onClick={() => setEditor({ cabinet, isBin: false })}><Pencil aria-hidden="true" /> Sửa tủ</Button>
-                    <Button variant="ghost" size="sm" onClick={() => setEditor({ cabinet, isBin: true })}><Plus aria-hidden="true" /> Thêm ngăn</Button>
+                    <Button variant="ghost" size="sm" onClick={() => setEditor({ cabinet: row, isBin: false })}><Pencil aria-hidden="true" /> Sửa tủ</Button>
+                    <Button variant="ghost" size="sm" onClick={() => setEditor({ cabinet: row, isBin: true })}><Plus aria-hidden="true" /> Thêm ngăn</Button>
                     <Button variant="ghost" size="sm" className="text-destructive"
                       disabled={occupied > 0}
-                      onClick={() => setEditor({ cabinet, isBin: false, deleting: true })}>
+                      onClick={() => setEditor({ cabinet: row, isBin: false, deleting: true })}>
                       <Trash2 aria-hidden="true" /> Xóa tủ
                     </Button>
                   </footer>
