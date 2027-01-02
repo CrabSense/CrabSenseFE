@@ -12,6 +12,23 @@ import PageReveal from "@/components/ui/PageReveal";
 import useSelectedArea from "../hooks/useSelectedArea";
 import fetchAPI from "../services/api";
 
+const binsPerPage = 10;
+
+function Occupancy({ occupied, capacity }) {
+  return (
+    <div className="flex min-w-28 items-center gap-2">
+      <progress aria-label="Chỗ đã chiếm" className="h-2 w-full accent-primary"
+        value={Math.min(occupied, capacity)} max={Math.max(capacity, 1)} />
+      <span className="shrink-0 text-sm font-medium tabular-nums">{occupied}/{capacity}</span>
+    </div>
+  );
+}
+
+Occupancy.propTypes = {
+  occupied: PropTypes.number.isRequired,
+  capacity: PropTypes.number.isRequired,
+};
+
 const selectStyle = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
 
 async function cabinetRequest(areaId, path = "", options = {}) {
@@ -198,6 +215,8 @@ function AreaCabinets({ areaId }) {
   const [cabinetData, setCabinetData] = useState({ loading: true, rows: [], error: "" });
   const [revision, setRevision] = useState(0);
   const [editor, setEditor] = useState(null);
+  const [selectedCabinetId, setSelectedCabinetId] = useState(null);
+  const [binPage, setBinPage] = useState(1);
   const [notices, setNotices] = useState([]);
   const [noticeError, setNoticeError] = useState("");
 
@@ -243,6 +262,19 @@ function AreaCabinets({ areaId }) {
     return () => controller.abort();
   }, [areaId, revision]);
 
+  const cabinet = cabinetData.rows.find(row => row.id === selectedCabinetId);
+  const allBins = cabinetData.rows.flatMap(row => row.bins);
+  const activeCabinets = cabinetData.rows.filter(row => row.active).length;
+  const activeBins = allBins.filter(bin => bin.active).length;
+  const totalOccupied = allBins.reduce((sum, bin) => sum + bin.occupied, 0);
+  const totalCapacity = allBins.reduce((sum, bin) => sum + bin.capacity, 0);
+  const freeSlots = cabinetData.rows.filter(row => row.active).flatMap(row => row.bins)
+    .filter(bin => bin.active).reduce((sum, bin) => sum + Math.max(0, bin.capacity - bin.occupied), 0);
+  const pageCount = Math.max(1, Math.ceil((cabinet?.bins.length ?? 0) / binsPerPage));
+  const currentPage = Math.min(binPage, pageCount);
+  const firstBin = (currentPage - 1) * binsPerPage;
+  const visibleBins = cabinet?.bins.slice(firstBin, firstBin + binsPerPage) ?? [];
+
   return (
     <>
       <section aria-label="Danh sách tủ đông" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 sm:p-5">
@@ -264,48 +296,74 @@ function AreaCabinets({ areaId }) {
       {cabinetData.error && <p role="alert" className="text-destructive">{cabinetData.error}</p>}
       {!cabinetData.loading && !cabinetData.error && !cabinetData.rows.length && <p>Khu này chưa có tủ đông.</p>}
       {!cabinetData.loading && !cabinetData.error && cabinetData.rows.length > 0 && (
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {[
-            ["Tủ đông", cabinetData.rows.length],
-            ["Tủ đang sử dụng", cabinetData.rows.filter(cabinet => cabinet.active).length],
-            ["Ngăn đông", cabinetData.rows.reduce((total, cabinet) => total + cabinet.bins.length, 0)],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-2xl border bg-card px-5 py-4">
-              <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
-              <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {cabinetData.rows.map(cabinet => (
-        <section key={cabinet.id} className="min-w-0 overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-sm">
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/25 p-4 sm:px-5">
-            <div>
-              <div className="mb-1 flex flex-wrap items-center gap-2">
-                <h3 className="text-lg font-semibold">{cabinet.name}</h3>
-                <Badge variant={cabinet.active ? "default" : "secondary"}>
-                  {cabinet.active ? "Đang sử dụng" : "Đã ngừng sử dụng"}
-                </Badge>
+        <>
+          <dl className="grid gap-3 sm:grid-cols-3">
+            {[
+              ["Tủ đông", cabinetData.rows.length, [["Đang sử dụng", activeCabinets], ["Đã ngừng", cabinetData.rows.length - activeCabinets]]],
+              ["Ngăn đông", allBins.length, [["Đang sử dụng", activeBins], ["Đã ngừng", allBins.length - activeBins]]],
+              ["Chỗ đã chiếm", `${totalOccupied}/${totalCapacity}`, [["Còn trống trong ngăn đang dùng", freeSlots]]],
+            ].map(([label, value, breakdown]) => (
+              <div key={label} className="rounded-2xl border bg-card px-5 py-4">
+                <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
+                <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
+                <dd className="mt-3 space-y-1 border-t pt-2 text-sm text-muted-foreground">
+                  {breakdown.map(([caption, count]) => (
+                    <div key={caption} className="flex justify-between gap-3">
+                      <span>{caption}</span><span className="font-medium tabular-nums text-foreground">{count}</span>
+                    </div>
+                  ))}
+                </dd>
               </div>
-              <p className="text-sm text-muted-foreground">
-                Thứ tự {cabinet.priority}
-                {" · "}{cabinet.bins.length} ngăn · {cabinet.bins.reduce((sum, bin) => sum + bin.occupied, 0)}/
-                {cabinet.bins.reduce((sum, bin) => sum + bin.capacity, 0)} chỗ đã chiếm
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => setEditor({ cabinet, isBin: false })}><Pencil aria-hidden="true" /> Sửa tủ</Button>
-              <Button variant="outline" size="sm" onClick={() => setEditor({ cabinet, isBin: true })}><Plus aria-hidden="true" /> Thêm ngăn</Button>
-              <Button variant="outline" size="sm" className="text-destructive"
-                disabled={cabinet.bins.some(bin => bin.occupied > 0)}
-                onClick={() => setEditor({ cabinet, isBin: false, deleting: true })}>
-                <Trash2 aria-hidden="true" /> Xóa tủ
-              </Button>
-            </div>
-          </header>
+            ))}
+          </dl>
+
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {cabinetData.rows.map(cabinet => {
+              const occupied = cabinet.bins.reduce((sum, bin) => sum + bin.occupied, 0);
+              const capacity = cabinet.bins.reduce((sum, bin) => sum + bin.capacity, 0);
+              const selected = cabinet.id === selectedCabinetId;
+              return (
+                <article key={cabinet.id} className={`flex flex-col overflow-hidden rounded-2xl border bg-card ${selected ? "border-primary ring-1 ring-primary/20" : ""}`}>
+                  <button type="button" aria-expanded={selected} aria-controls={selected ? "frozen-bin-details" : undefined}
+                    className="flex flex-1 flex-col gap-3 p-5 text-left hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+                    onClick={() => {
+                      setSelectedCabinetId(selected ? null : cabinet.id);
+                      setBinPage(1);
+                    }}>
+                    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold">{cabinet.name}</span>
+                      <Badge variant="outline">{cabinet.active ? "Đang sử dụng" : "Đã ngừng sử dụng"}</Badge>
+                    </div>
+                    <span className="text-sm text-muted-foreground">Thứ tự {cabinet.priority}</span>
+                    <div className="w-full rounded-xl border bg-muted/30 p-3 text-sm">
+                      <span className="block font-medium">{cabinet.bins.length} ngăn</span>
+                      <span className="mt-2 block text-muted-foreground">Chỗ đã chiếm</span>
+                      <Occupancy occupied={occupied} capacity={capacity} />
+                    </div>
+                    <span className="text-sm font-semibold text-primary">{selected ? "Ẩn danh sách ngăn" : "Xem danh sách ngăn"}</span>
+                  </button>
+                  <footer className="flex flex-wrap gap-1 border-t bg-muted/20 p-3">
+                    <Button variant="ghost" size="sm" onClick={() => setEditor({ cabinet, isBin: false })}><Pencil aria-hidden="true" /> Sửa tủ</Button>
+                    <Button variant="ghost" size="sm" onClick={() => setEditor({ cabinet, isBin: true })}><Plus aria-hidden="true" /> Thêm ngăn</Button>
+                    <Button variant="ghost" size="sm" className="text-destructive"
+                      disabled={occupied > 0}
+                      onClick={() => setEditor({ cabinet, isBin: false, deleting: true })}>
+                      <Trash2 aria-hidden="true" /> Xóa tủ
+                    </Button>
+                  </footer>
+                </article>
+              );
+            })}
+          </div>
+        </>
+      )}
+      {cabinet && !cabinetData.error && (
+        <section id="frozen-bin-details" aria-labelledby="frozen-bin-title" className="min-w-0 overflow-hidden rounded-2xl border bg-card">
+          <h2 id="frozen-bin-title" className="border-b px-5 py-4 text-lg font-semibold">Ngăn đông · {cabinet.name}</h2>
           {cabinet.bins.length === 0 ? (
             <p className="p-5 text-sm text-muted-foreground">Tủ này chưa có ngăn.</p>
           ) : (
+            <>
             <Table aria-label={`Danh sách ngăn của ${cabinet.name}`}>
               <TableHeader className="bg-muted/30">
                 <TableRow>
@@ -318,14 +376,14 @@ function AreaCabinets({ areaId }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {cabinet.bins.map(bin => (
+                {visibleBins.map(bin => (
                   <TableRow key={bin.id}>
                     <TableCell className="pl-5 font-medium">{bin.name}</TableCell>
                     <TableCell>{bin.occupied === 0 ? "Trống" : [
                       bin.isSoftshell == null ? null : bin.isSoftshell ? "Cua lột" : "Cua thịt",
                       bin.grade && "Size " + bin.grade, bin.lotCode,
                     ].filter(Boolean).join(" · ") || "Có cua hoặc chỗ đã giữ"}</TableCell>
-                    <TableCell className="tabular-nums">{bin.occupied}/{bin.capacity}</TableCell>
+                    <TableCell><Occupancy occupied={bin.occupied} capacity={bin.capacity} /></TableCell>
                     <TableCell className="tabular-nums">{bin.priority}</TableCell>
                     <TableCell><Badge variant="secondary">{bin.active ? "Đang sử dụng" : "Đã ngừng sử dụng"}</Badge></TableCell>
                     <TableCell className="pr-5">
@@ -341,9 +399,18 @@ function AreaCabinets({ areaId }) {
                 ))}
               </TableBody>
             </Table>
+              <nav aria-label="Phân trang ngăn đông" className="flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3 text-sm">
+                <span className="text-muted-foreground">Hiển thị {firstBin + 1}–{firstBin + visibleBins.length} / {cabinet.bins.length} ngăn</span>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" disabled={currentPage <= 1} onClick={() => setBinPage(currentPage - 1)}>Trước</Button>
+                  <span className="tabular-nums" aria-live="polite">{currentPage}/{pageCount}</span>
+                  <Button variant="outline" size="sm" disabled={currentPage >= pageCount} onClick={() => setBinPage(currentPage + 1)}>Sau</Button>
+                </div>
+              </nav>
+            </>
           )}
         </section>
-      ))}
+      )}
       {editor && <ConfigurationEditor areaId={areaId} editor={editor}
         close={() => setEditor(null)}
         onSaved={() => { setEditor(null); reload(); }} />}
