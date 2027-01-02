@@ -2,7 +2,7 @@ import PropTypes from "prop-types";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { frozenCapacityNotices, markFrozenCapacityNoticeRead } from "../services/frozenCapacityNotices";
-import { Plus, Pencil, RefreshCw, Snowflake } from "lucide-react";
+import { Plus, Pencil, RefreshCw, Snowflake, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -22,10 +22,49 @@ async function cabinetRequest(areaId, path = "", options = {}) {
 }
 
 function ConfigurationEditor({ areaId, editor, close, onSaved }) {
-  const { cabinet, bin, isBin } = editor;
+  const { cabinet, bin, isBin, deleting } = editor;
   const row = isBin ? bin : cabinet;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  async function remove() {
+    setSaving(true);
+    setError("");
+    try {
+      const path = isBin ? `/${cabinet.id}/bins/${bin.id}` : `/${cabinet.id}`;
+      await cabinetRequest(areaId, path, { method: "DELETE" });
+      onSaved();
+    } catch (failure) {
+      setError(failure.message);
+      setSaving(false);
+    }
+  }
+
+  if (deleting) {
+    return (
+      <Dialog open onOpenChange={open => { if (!open && !saving) close(); }}>
+        <DialogContent showCloseButton={!saving} className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{isBin ? "Xóa ngăn đông?" : "Xóa tủ đông?"}</DialogTitle>
+            <DialogDescription>
+              {isBin ? `${cabinet.name} · ${bin.name}` : cabinet.name}
+              {!isBin && " và toàn bộ ngăn trong tủ."}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Chỉ xóa được khi không còn cua, chỗ đã giữ hoặc lịch sử nhập/xuất.
+          </p>
+          {error && <p role="alert" className="text-destructive">{error}</p>}
+          <DialogFooter>
+            <Button variant="outline" disabled={saving} onClick={close}>Đóng</Button>
+            <Button variant="destructive" disabled={saving} onClick={remove}>
+              {saving ? "Đang xóa…" : "Xác nhận xóa"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -124,6 +163,7 @@ ConfigurationEditor.propTypes = {
       capacity: PropTypes.number.isRequired,
     }),
     isBin: PropTypes.bool.isRequired,
+    deleting: PropTypes.bool,
   }).isRequired,
   close: PropTypes.func.isRequired,
   onSaved: PropTypes.func.isRequired,
@@ -209,6 +249,11 @@ function AreaCabinets({ areaId }) {
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={() => setEditor({ cabinet, isBin: false })}><Pencil aria-hidden="true" /> Sửa tủ</Button>
               <Button variant="outline" size="sm" onClick={() => setEditor({ cabinet, isBin: true })}><Plus aria-hidden="true" /> Thêm ngăn</Button>
+              <Button variant="outline" size="sm" className="text-destructive"
+                disabled={cabinet.bins.some(bin => bin.occupied > 0)}
+                onClick={() => setEditor({ cabinet, isBin: false, deleting: true })}>
+                <Trash2 aria-hidden="true" /> Xóa tủ
+              </Button>
             </div>
           </header>
           {cabinet.bins.length === 0 ? <p className="text-sm text-muted-foreground">Tủ này chưa có ngăn.</p> : (
@@ -225,7 +270,13 @@ function AreaCabinets({ areaId }) {
                       {!bin.active && " · Đã ngừng sử dụng"}
                     </p>
                   </div>
-                  <Button variant="ghost" size="sm" onClick={() => setEditor({ cabinet, bin, isBin: true })}>Sửa ngăn</Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="ghost" size="sm" onClick={() => setEditor({ cabinet, bin, isBin: true })}>Sửa ngăn</Button>
+                    <Button variant="ghost" size="sm" className="text-destructive" disabled={bin.occupied > 0}
+                      onClick={() => setEditor({ cabinet, bin, isBin: true, deleting: true })}>
+                      <Trash2 aria-hidden="true" /> Xóa ngăn
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>
