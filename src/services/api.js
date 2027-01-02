@@ -237,6 +237,7 @@ const fetchAPI = async (endpoint, options = {}, configOptions = {}) => {
 
       const error = new Error(message);
       error.status = response.status;
+      error.detail = result?.detail || result?.message;
       throw error;
     }
 
